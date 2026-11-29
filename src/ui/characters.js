@@ -32,7 +32,7 @@ const NOTES = {
 
 // 전신 그림 등록 (prepare_sprite.py 가 출력한 footX 값)
 const SPRITES = {
-  'orthodox-sword': { image: 'assets/characters/orthodox-sword.webp', footX: 0.4073 },
+  'orthodox-sword': { image: 'assets/characters/orthodox-sword.webp', footX: 0.4073, attack: { image: 'assets/characters/orthodox-sword-attack.webp', footX: 0.4061, scale: 0.88 } },
   'orthodox-fist': { image: 'assets/characters/orthodox-fist.webp', footX: 0.4856 },
   'orthodox-assassin': { image: 'assets/characters/orthodox-assassin.webp', footX: 0.508 },
   'demonic-sword': { image: 'assets/characters/demonic-sword.webp', footX: 0.6196 },
