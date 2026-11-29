@@ -33,13 +33,13 @@ const NOTES = {
 // 전신 그림 등록 (prepare_sprite.py 가 출력한 footX 값)
 const SPRITES = {
   'orthodox-sword': { image: 'assets/characters/orthodox-sword.webp', footX: 0.4073, attack: { image: 'assets/characters/orthodox-sword-attack.webp', footX: 0.4061, scale: 0.88 } },
-  'orthodox-fist': { image: 'assets/characters/orthodox-fist.webp', footX: 0.4856 },
-  'orthodox-assassin': { image: 'assets/characters/orthodox-assassin.webp', footX: 0.508 },
+  'orthodox-fist': { image: 'assets/characters/orthodox-fist.webp', footX: 0.4856, attack: { image: 'assets/characters/orthodox-fist-attack.webp', footX: 0.4909 } },
+  'orthodox-assassin': { image: 'assets/characters/orthodox-assassin.webp', footX: 0.508, attack: { image: 'assets/characters/orthodox-assassin-attack.webp', footX: 0.4519 } },
   'demonic-sword': { image: 'assets/characters/demonic-sword.webp', footX: 0.6196 },
   'demonic-assassin': { image: 'assets/characters/demonic-assassin.webp', footX: 0.5228, face: { size: 0.29 } },
   'unorthodox-sword': { image: 'assets/characters/unorthodox-sword.webp', footX: 0.6678 },
   'unorthodox-fist': { image: 'assets/characters/unorthodox-fist.webp', footX: 0.4995 },
-  'unorthodox-assassin': { image: 'assets/characters/unorthodox-assassin.webp', footX: 0.4988, face: { size: 0.29 } },
+  'unorthodox-assassin': { image: 'assets/characters/unorthodox-assassin.webp', footX: 0.4988, face: { size: 0.29 }, attack: { image: 'assets/characters/unorthodox-assassin-attack.webp', footX: 0.6347 } },
   'demonic-fist': { image: 'assets/characters/demonic-fist.webp', footX: 0.4562 },
 };
 
