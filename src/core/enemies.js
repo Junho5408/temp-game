@@ -13,6 +13,7 @@
 // art 는 src/ui/characters.js 의 디자인 키
 // 지도에서 위층으로 갈수록 체력과 기세가 붙어서 나옴 (run.js 의 scaleForRow)
 
+import { applyEnemyBalance9 } from './balance-8e.js';
 export const TRAITS = {
   ironBody: { name: '철포삼', glyph: '鐵', desc: '매 턴 처음 받는 일격의 피해가 절반' },
   venom: { name: '독수', glyph: '毒', desc: '공격이 맞을 때마다 중독 1' },
@@ -294,7 +295,7 @@ Object.assign(ENEMIES, {
 Object.assign(ENEMIES, {
   gwimyeon: {
     name: '귀면', title: '혈영대주', art: 'boss-gwimyeon', tier: 'boss',
-    maxHp: 235, evasion: 20, pointMax: 34, // 점혈로 귀면멸살을 너무 쉽게 지우지 않게 (BUG-057)
+    maxHp: 235, evasion: 20, pointMax: 34, // 점혈로 귀면멸살을 너무 쉽게 지우지 않게 (BUG-057). 체력·반격·2단계 피해는 balance-8e.js applyEnemyBalance9 가 덮어씀 (BUG-076)
     traits: ['feint', 'killer'],
     clue: 'sender',
     pattern: [
@@ -655,6 +656,8 @@ ENEMIES.baekri = {
   },
 };
 export const TRUE_BOSS = 'baekri';
+
+applyEnemyBalance9(ENEMIES); // BUG-075·076 귀면·백리현 수치 (balance-8e.js)
 
 for (const [id, e] of Object.entries(ENEMIES)) e.id = id;
 

@@ -65,3 +65,20 @@ export function applyBalance8E(CARDS) {
   set('dMagiRecoil', { riposte: 6 }, { riposte: 8 });
   set('uAlleyBoss', { power: { riposte: 3 } }, { power: { riposte: 4 } });
 }
+
+// QA qa-20261130-0100 · BUG-075·076 (사용자 승인 "추천안대로")
+// 귀면·백리현의 위험이 "반격 자세" 하나에 몰려 있어서, 의도를 읽으면 너무 쉽고 안 읽으면 너무 어려웠음.
+// 반격 벌점은 줄이고(10→6) 반격과 상관없는 압박(체력·2단계 피해)을 늘림. enemies.js 가 마지막에 한 번 적용.
+export function applyEnemyBalance9(ENEMIES) {
+  const counter = (def, n) => {
+    for (const act of [...def.pattern, ...(def.phase2?.pattern ?? [])]) if (act.counter) act.counter = n;
+  };
+  const g = ENEMIES.gwimyeon;
+  counter(g, 6);
+  g.maxHp = 270; // 235 → 270
+  const p2 = Object.fromEntries(g.phase2.pattern.map((a) => [a.name, a]));
+  p2['혈영난무'].damage = 6; // 5×5 → 6×5
+  p2['귀면멸살'].damage = 46; // 40 → 46
+  p2['혈인'].damage = 17; // 14 → 17
+  counter(ENEMIES.baekri, 6); // BUG-075: 진엔딩 연전의 백리현도 반격 6
+}
