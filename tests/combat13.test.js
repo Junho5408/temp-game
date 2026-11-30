@@ -291,10 +291,10 @@ test('마삼: 돌진 뒤 철포삼이 꺼지고 무방비, 다 막으면 두 차
   }
 });
 
-test('쌍도귀: 살기 개방 턴에 18 피해면 기세를 못 얻음', () => {
+test('쌍도귀: 살기 개방 턴에 24 피해면 기세를 못 얻음', () => {
   const s = fight('twinBlade');
   setIntent(s, '살기 개방');
-  setHand(s, ['strike', 'strike', 'strike']);
+  setHand(s, ['strike', 'strike', 'strike', 'strike']);
   playAll(s);
   assert.ok(s.enemy.foiled);
   nextTurn(s);

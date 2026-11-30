@@ -5,11 +5,12 @@
 - 상세 기획: docs/SPEC.md / 스토리: docs/STORY.md / 계획: docs/PLAN.md / 일지: docs/PROGRESS.md
 
 ## 현재 상태
-- 진행 중: 12단계 인연과 여러 결말 완료 → 다음 13단계(전투 깊이, 계획 승인 필요) 또는 최종 QA (11단계 백 일 달력·날짜 사건·회귀 지식 완료, BUG-078~089 처리) (8단계 류파 개편 완료) — 세력 3 × 계열 3(검객·권사·살수) = 9개 길, 길마다 기본 + 류파 3개
+- 진행 중: 13단계 전투 깊이 (docs/PLAN-13.md) — 13-A 엔진·13-B 고수 12명 완료, 사용자 플레이 확인 뒤 13-C 두목 → 13-D. 12단계 인연과 여러 결말 완료 (11단계 백 일 달력·날짜 사건·회귀 지식 완료, BUG-078~089 처리) (8단계 류파 개편 완료) — 세력 3 × 계열 3(검객·권사·살수) = 9개 길, 길마다 기본 + 류파 3개
 - 류파: src/core/schools.js (SCHOOLS[세력-계열]), 카드 데이터 src/core/rework-<세력>[-<계열>].js (cards.js 의 REWORK_LIST 순서로 적용, REWORKS[세력].decks/basic → routes.js classes). 판은 run.cls, 보상은 cardPool(세력·계열) + pickFromPool(류파 쏠림 SCHOOL_WEIGHT 3)
 - 새 규칙: 반격 riposte · 호신 guard (적 차례 동안, 내 턴 시작에 0, 다 막은 타는 안 맞은 것) · 발도 opener (턴 첫 초식)
 - 주인공 그림: heroArt(세력, 계열) + HERO_READY (src/ui/characters.js), 적 전용 예전 그림은 foe-<세력>-<계열>. 선택 화면 초상은 tools/art/hero_portrait.py. 주인공 9칸 모두 같은 얼굴, 공격 자세 그림(<키>-attack.webp, SPRITES[키].attack) 주인공 9장 + 두목·고수 19명 모두 (Canva 생성: docs/art/prompts-*-attack.md, 흰 배경은 tools/art/white_to_green.py)
 - QA 티켓: BUG-001~066 처리 (BUG-064 보류), BUG-067~089 처리 (qa-20261130-0100·1400) — docs/qa/tickets/INDEX.md. 기준: 기본 봇 1구역 35~45%, 나머지 30~60% / smart 봇(--smart=1) 각 구역 80% 이하. 밸런스 조정 모음 src/core/balance-8e.js
+- 전투 깊이(13단계): battle.js 응수 react·끊기 foil·고유 게이지 rule(enemies.js RULES)·철포삼 꺼짐 ironOff·포박 bind, 화면 rulePreview·reactLines, 상태 응수(체력·마기·호신)는 턴 끝 판정, 응수 위력 상한 REACT_CAP 6, 스모크·테스트는 muteEnemyRules
 - 인연: src/core/bonds.js (meta.bonds, BOND_THRESHOLD, FINALE_EFFECT, finaleAllies) ← events.js api.addBond → run.pendingBonds. 그날 밤 run.allies, 대사 script.js finaleLines·withFragments·ENDING_TITLES, 기록 meta.endings. 다른 길 인물 장면 bokiRoad·rivalGate·rivalHall·soohaHall·rivalRiver·soohaCaptive
 - 다음 할 일: 13단계(전투 깊이) 계획 → 개발을 다 끝낸 뒤 최종 QA 한 번 (볼 곳: 인연 문턱 시점·인연 효과 최종 승률, 마교 권사 진엔딩 22% 안팎 — 백리현 쪽, 날짜 창 이동 뒤 1구역 돌파율, 오래 머문다 봇 승률, BUG-064 다른 카드). GitHub Pages 는 이미 켜져 있음(https://junho5408.github.io/temp-game/)
 - 백 일 달력: src/core/calendar.js (NODE_DAYS, DAY_LIMIT 100 → run.phase 'nightfall' → beginNight), 날짜 사건 events.js dated:[시작,끝] + run.js markDated(금색 緣 칸), 회귀 지식 meta.foes·meta.dated → createRun knownFoes·nemesis·knownDated → battle foresight(foresightPreview, 나를 죽인 적 허초 무효는 고수·두목만). 100일이면 그 구역 두목 → 그날 밤(nightBound), 오래 머문다는 절반 회복·구역마다 한 번

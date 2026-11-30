@@ -203,8 +203,8 @@ Object.assign(ENEMIES, {
       { name: '회전 난도', damage: 4, hits: 4 },
       { name: '귀두참', damage: 24, charge: true, breakAt: 16 },
     ],
-    // 13-B 살기 끊기 (12 는 봇이 91% 채워 판단이 안 됨 → 18)
-    foil: { move: '살기 개방', dmg: 18, label: '18 피해 → 무산', text: '살기를 끊었다! 쌍도귀가 기세를 얻지 못한다' },
+    // 13-B 살기 끊기 (12·18 은 봇이 80~90% 채워 판단이 안 됨 → 24)
+    foil: { move: '살기 개방', dmg: 24, label: '24 피해 → 무산', text: '살기를 끊었다! 쌍도귀가 기세를 얻지 못한다' },
   },
   poisonKing: {
     name: '당철', title: '만독수', art: 'elite-poison-king', tier: 'elite',
