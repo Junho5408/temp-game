@@ -1356,3 +1356,47 @@ export function withFragments(base, kind, meta = {}, run = null) {
   lines.splice(at, 0, ...frags.flatMap((f) => f.lines));
   return lines;
 }
+
+// ── 15단계 중원 지도 판 ─────────────────────────
+// 운봉 여인숙에서 첫날 아침 (회귀 직후 wakeLines 다음)
+export function worldStartLines(meta) {
+  if ((meta.worldRuns ?? 0) <= 1) {
+    return [
+      { who: 'narr', text: '― 第 一 日 ―' },
+      { who: 'narr', text: '운봉 여인숙의 다락방. 창밖으로 산안개가 걷히고 있다.' },
+      { who: 'me', text: '(백 일. 그날 밤 청운객잔까지 남은 날이다.)', thought: true },
+      { who: 'me', text: '(이번엔 닥치는 대로 싸우며 버티지 않는다. 몸을 만들고, 배울 곳에서 배운다.)', thought: true },
+      { who: 'narr', text: '뒤뜰에는 낡은 목인장 하나. 산길 아래로 성도와 흑도 거리로 갈리는 길이 보인다.' },
+    ];
+  }
+  return [
+    { who: 'narr', text: '― 第 一 日 ―' },
+    { who: 'me', text: '(…또 이 다락방. 백 일이 다시 시작됐다.)', thought: true },
+    { who: 'me', text: '(어디서 무엇을 익힐지, 이번 백 일은 그것부터 정한다.)', thought: true },
+  ];
+}
+
+// 100일: 어디에 있든 청운 마을로
+export function worldNightfallLines() {
+  return [
+    { who: 'narr', text: '― 第 百 日 ―' },
+    { who: 'narr', text: '저녁부터 비가 내리기 시작했다.' },
+    { who: 'me', text: '(…시간이 다 됐다. 하던 일을 놓고 청운 마을로 간다.)', thought: true },
+    { who: 'me', text: '(준비가 됐든 안 됐든, 그날 밤은 기다려 주지 않는다.)', thought: true },
+  ];
+}
+
+// 청운 마을 둘러보기 (10~22일만) — 이야기 인물은 17단계에 장소로 옮김
+export function villageLines(run) {
+  return [
+    { who: 'narr', text: '청운 마을. 객잔 처마 밑에서 점소이가 비질을 하고, 장꾼들이 소금 짐을 푼다.' },
+    { who: 'me', text: `(${100 - run.day}일 뒤, 이 거리가 피로 젖는다. 지금은 아무도 모른다.)`, thought: true },
+    { who: 'me', text: '(객잔의 앞문과 쪽문, 부엌으로 난 뒷길. 눈에 새겨 둔다.)', thought: true },
+  ];
+}
+
+// 지도 위 이름 (위쪽 막대)
+export function worldZoneName(placeName, day) {
+  const act = day <= 41 ? '一幕' : day <= 71 ? '二幕' : '三幕';
+  return `${act} · ${placeName}`;
+}

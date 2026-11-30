@@ -81,7 +81,8 @@ async function startLife(page) {
 (async () => {
   const dir = outDir('smoke');
   const { server, url } = await startServer();
-  const { browser, page, errors } = await openGame(url);
+  // F01~F15 는 옛 3구역 지도 판 (?mode=zones) — 새 생의 기본은 15단계 중원 지도 판 (F16)
+  const { browser, page, errors } = await openGame(`${url}?mode=zones`);
 
   await check('F01', '타이틀 화면이 뜨고 오류가 없음', page, errors, dir, async () => {
     await setSave(page, null);
@@ -347,6 +348,75 @@ async function startLife(page) {
     await page.waitForTimeout(600);
     const meta = await page.evaluate(() => window.__game.meta);
     expect(!meta.prologueDone && meta.runs === 0, JSON.stringify(meta));
+  });
+
+  await check('F16', '중원 지도 판: 계열 3칸 → 여인숙 → 수련 → 이동 → (습격·기연) → 100일 그날 밤', page, errors, dir, async () => {
+    await page.goto(url);
+    await setSave(page, META_AFTER_PROLOGUE);
+    await page.click('#flow .title-actions .btn');
+    await page.waitForTimeout(500);
+    await skipDialogue(page);
+    await page.waitForSelector('#flow .select-grid', { timeout: 8000 });
+    const cells = await page.$$('#flow .sg-cell');
+    expect(cells.length === 3, `계열 칸 ${cells.length}`);
+    await page.click('#flow .panel-actions .btn');
+    await page.waitForTimeout(400);
+    await skipDialogue(page);
+    await page.waitForTimeout(500);
+    const runState = () => page.evaluate(() => {
+      const r = window.__game.run;
+      return r ? { mode: r.mode, phase: r.phase, place: r.place, faction: r.faction, day: r.day, final: !!r.encounter?.final } : null;
+    });
+    let st = await runState();
+    expect(st.mode === 'world' && st.phase === 'place' && st.place === 'inn' && st.faction === null, JSON.stringify(st));
+    expect(await page.isVisible('.place-side'), '장소 메뉴 없음');
+    await page.click('.place-act >> nth=0');
+    await page.waitForTimeout(800);
+    const body = await page.evaluate(() => window.__game.run.stats.body);
+    expect(body > 10, `수련 뒤 근골 ${body}`);
+    // 이동 몇 번: 습격이면 이기고, 기연·보상은 첫 선택
+    for (let i = 0; i < 16; i++) {
+      st = await runState();
+      if (st.phase === 'place') {
+        if (i >= 8) break;
+        const node = await page.$('.place-node.available');
+        if (!node) break;
+        await node.click();
+        await page.waitForTimeout(1300);
+      } else if (st.phase === 'battle') {
+        await winBattle(page);
+      } else if (st.phase === 'treasure' || st.phase === 'reward') {
+        const c = await page.$('#panel .card');
+        if (c) await c.click();
+        else await page.click('#panel .panel-actions .btn');
+        await page.waitForTimeout(500);
+      } else if (st.phase === 'event') {
+        await page.click('#panel .choice >> nth=0').catch(() => {});
+        await page.waitForTimeout(500);
+        await page.click('#panel .panel-actions .btn').catch(() => {});
+        await page.waitForTimeout(500);
+      } else break;
+      await skipDialogue(page);
+    }
+    // 새로고침해도 이어짐
+    await page.reload();
+    await page.waitForTimeout(900);
+    await page.click('#flow .title-actions .btn');
+    await page.waitForTimeout(900);
+    st = await runState();
+    expect(st && st.mode === 'world', `이어하기 ${JSON.stringify(st)}`);
+    if (st.phase !== 'place') return '장소가 아닌 단계에서 이어짐 — 그날 밤 확인은 건너뜀';
+    // 100일 → 그날 밤
+    await page.evaluate(() => { window.__game.run.day = 99; });
+    const node = await page.$('.place-node.available');
+    expect(!!node, '갈 곳 없음');
+    await node.click();
+    await page.waitForTimeout(1500);
+    await skipDialogue(page);
+    await page.waitForTimeout(1500);
+    st = await runState();
+    expect(st.final && st.place === 'village', `그날 밤 ${JSON.stringify(st)}`);
+    return '';
   });
 
   await browser.close();

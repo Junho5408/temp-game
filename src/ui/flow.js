@@ -128,7 +128,8 @@ export function renderRecord(meta, onBack) {
 // ── 세력 · 계열 선택 + 들고 갈 기억 ─────────────────────────
 // 계열은 만들어진 것(routes.js classes.ready)이면 처음부터, 세력은 회귀 기록에 따라 열림
 
-export function renderSelect(meta, onDepart) {
+// world: 15단계 중원 지도 판 — 세력 없이 계열 셋만 고름 (세력은 관문에서 맹세할 때)
+export function renderSelect(meta, onDepart, { world = false } = {}) {
   const el = overlay();
   el.classList.add('flow-panel');
   const slots = memorySlots(meta, 1); // 곧 시작할 판 기준
@@ -137,8 +138,8 @@ export function renderSelect(meta, onDepart) {
 
   el.innerHTML = `
     <div class="panel-box select">
-      <h2>이번 생은 어디로 갈 것인가</h2>
-      <p class="panel-sub">세력과 무공 계열을 고르시오 · <span class="passive">${PASSIVE_TEXT.orthodox}</span></p>
+      <h2>${world ? '이번 생은 무엇으로 싸울 것인가' : '이번 생은 어디로 갈 것인가'}</h2>
+      <p class="panel-sub">${world ? '무공 계열을 고르시오 · <span class="passive">세력은 정하지 않는다. 어디서 무엇을 배우고 누구 편에 서느냐로 갈린다</span>' : `세력과 무공 계열을 고르시오 · <span class="passive">${PASSIVE_TEXT.orthodox}</span>`}</p>
       <div class="select-body">
         <div class="select-grid"></div>
         <div class="memory-area">
@@ -158,9 +159,10 @@ export function renderSelect(meta, onDepart) {
     grid.append(h);
   }
   for (const [fid, f] of Object.entries(FACTIONS)) {
+    if (world && fid !== 'orthodox') continue; // 무소속 한 줄 (그림은 정파 그림 — 맹세하면 그 편 그림으로)
     const label = document.createElement('div');
     label.className = 'sg-faction';
-    label.textContent = f.name;
+    label.textContent = world ? '무소속' : f.name;
     label.style.color = f.color;
     grid.append(label);
     for (const cid of Object.keys(CLASSES)) {
@@ -173,11 +175,11 @@ export function renderSelect(meta, onDepart) {
       b.type = 'button';
       b.className = `sg-cell${open ? '' : ' locked'}${key === pick ? ' picked' : ''}`;
       b.disabled = !open;
-      b.innerHTML = `<img src="${d.portrait}" alt=""><span>${d.title}</span>${open ? '' : `<em>${why}</em>`}`;
+      b.innerHTML = `<img src="${d.portrait}" alt=""><span>${world ? `떠돌이 ${CLASSES[cid].name}` : d.title}</span>${open ? '' : `<em>${why}</em>`}`;
       b.addEventListener('click', () => {
         pick = key;
         grid.querySelectorAll('.sg-cell').forEach((x) => x.classList.toggle('picked', x === b));
-        el.querySelector('.passive').textContent = PASSIVE_TEXT[fid];
+        if (!world) el.querySelector('.passive').textContent = PASSIVE_TEXT[fid];
         markForeign();
       });
       grid.append(b);
@@ -204,7 +206,7 @@ export function renderSelect(meta, onDepart) {
     const [f, c] = pick.split('-');
     for (const face of row.querySelectorAll('.card[data-card]')) {
       const def = CARDS[face.dataset.card];
-      const tag = def.faction !== f ? `${FACTIONS[def.faction]?.name ?? ''} 무공` : def.cls !== c ? `${CLASSES[def.cls]?.name ?? ''} 무공` : '';
+      const tag = !world && def.faction !== f ? `${FACTIONS[def.faction]?.name ?? ''} 무공` : def.cls !== c ? `${CLASSES[def.cls]?.name ?? ''} 무공` : '';
       face.classList.toggle('foreign', !!tag);
       if (tag) face.dataset.foreign = `다른 길 · ${tag}`;
       else delete face.dataset.foreign;

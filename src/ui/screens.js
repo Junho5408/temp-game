@@ -289,7 +289,7 @@ export function renderRest(run, { onHeal, onUpgrade, onLeave, onLong }) {
 }
 
 // 덱에서 카드 고르기 (연마·제거 공용)
-function pickCard(run, title, cards, faceOpts, onPick, onBack) {
+export function pickCard(run, title, cards, faceOpts, onPick, onBack) {
   const { body, actions } = openPanel(title, faceOpts.preview ? '연마 후 모습으로 보여줍니다' : '');
   body.classList.add('card-grid');
   for (const card of cards) {

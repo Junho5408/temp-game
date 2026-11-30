@@ -13,6 +13,7 @@ export function createMeta() {
     version: META_VERSION,
     prologueDone: false,
     runs: 0, // 회귀 후 시작한 판 수
+    worldRuns: 0, // 그중 중원 지도 판 (15단계)
     deaths: 0,
     clears: { zone1: 0, zone2: 0, zone3: 0, final: 0, trueEnd: 0 },
     memories: [], // 기억한 무공 id (중복 없음)
@@ -43,6 +44,7 @@ export function parseMeta(text) {
     const meta = { ...base };
     meta.prologueDone = data.prologueDone === true;
     meta.runs = count(data.runs);
+    meta.worldRuns = count(data.worldRuns);
     meta.deaths = count(data.deaths);
     meta.bestFloor = count(data.bestFloor);
     meta.clears = { ...base.clears };
@@ -120,8 +122,9 @@ export function finishPrologue(meta) {
   meta.prologueDone = true;
 }
 
-export function startNewRun(meta) {
+export function startNewRun(meta, { world = false } = {}) {
   meta.runs += 1;
+  if (world) meta.worldRuns = (meta.worldRuns ?? 0) + 1;
 }
 
 // abandoned: 이어하지 않고 버린 판 — 전투 중 저장이어도 그 적에게 쓰러진 것이 아님 (BUG-074)

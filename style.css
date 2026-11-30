@@ -1281,3 +1281,45 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
 .st.rule { background: rgba(120, 80, 20, .55); border-color: #e0b062; color: #ffe0a0; }
 .st.rule.done { opacity: .6; }
 .popup.st-rule { color: #ffd27a; }
+
+/* 15단계 중원 지도 */
+#map-screen.world::before { right: 360px; }
+.place-node {
+  position: absolute; transform: translate(-50%, -50%);
+  min-width: 58px; padding: 5px 8px; border-radius: 6px;
+  border: 1px solid var(--brass-dim); background: rgba(30, 24, 18, .92); color: #d9c9a3;
+  font-family: var(--serif); font-weight: 900; font-size: 14px; line-height: 1.1; cursor: default;
+}
+.place-node small { display: block; font-family: inherit; font-weight: 400; font-size: 10px; color: #f0d48c; margin-top: 2px; }
+.place-node.current { border-color: #f2c14e; background: #5a3d16; color: #fff3cf; box-shadow: 0 0 14px rgba(242, 193, 78, .55); }
+.place-node.available { cursor: pointer; border-color: #f0d48c; animation: pulse 1.6s ease-in-out infinite; }
+.place-node.available:hover { background: #4a3a22; }
+.place-node.locked { opacity: .45; filter: grayscale(.8); }
+.place-node:disabled:not(.current) { cursor: default; }
+.map-lines line.near { stroke: rgba(201, 164, 90, .45); }
+.map-lines .road-days { fill: #f0d48c; font-size: 11px; text-anchor: middle; paint-order: stroke; stroke: #000; stroke-width: 3px; }
+.place-side {
+  position: absolute; right: 22px; top: 48px; bottom: 18px; width: 330px; padding: 12px 14px; overflow-y: auto;
+  border: 1px solid var(--brass-dim); background: linear-gradient(170deg, rgba(48, 40, 30, .85), rgba(20, 17, 14, .92));
+}
+.place-side h3 { margin: 0; font-family: var(--serif); font-weight: 900; font-size: 22px; color: #f1dfb2; }
+.place-desc { margin: 4px 0 6px; font-size: 12px; color: #cdbd99; line-height: 1.45; }
+.place-day { font-family: var(--serif); font-weight: 900; color: var(--bone); margin-bottom: 6px; }
+.place-day small { font-weight: 400; font-size: 11px; color: var(--brass); margin-left: 6px; }
+.stat-row, .fatigue { display: grid; grid-template-columns: 66px 1fr 44px; align-items: center; gap: 6px; font-size: 12px; color: #e4d5b0; margin: 2px 0; }
+.stat-row i, .fatigue i { height: 7px; background: rgba(0, 0, 0, .5); border: 1px solid #000; }
+.stat-row i b, .fatigue i b { display: block; height: 100%; background: linear-gradient(90deg, #a77d34, #f2c14e); }
+.fatigue i b { background: linear-gradient(90deg, #4f7d9a, #8cc4e0); }
+.fatigue i b.high { background: linear-gradient(90deg, #9a4f4f, #e08c8c); }
+.stat-row em, .fatigue em { font-style: normal; text-align: right; font-weight: 700; }
+.stat-row sup { color: #f2c14e; font-size: 9px; }
+.place-actions { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
+.place-act { text-align: left; padding: 7px 10px; font-size: 13px; }
+.place-act small { display: block; font-size: 11px; color: #d8c79c; font-weight: 400; }
+.place-act.mini { padding: 4px 10px; margin-top: -3px; opacity: .9; }
+.place-act.mini small { display: inline; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 rgba(240, 212, 140, 0); } 50% { box-shadow: 0 0 12px rgba(240, 212, 140, .6); } }
+.act-row { display: flex; gap: 4px; }
+.act-row .place-act:not(.mini) { flex: 1; }
+.place-act.mini { margin-top: 0; flex: 0 0 auto; min-width: 46px; text-align: center; padding: 4px 6px; }
+.place-act { padding: 5px 9px; }

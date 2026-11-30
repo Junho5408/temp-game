@@ -11,7 +11,7 @@
 // gate: 열리는 조건 설명 (16단계 관문 — 15단계에서는 잠김)
 export const PLACES = {
   inn: {
-    name: '운봉 여인숙', short: '여인숙', lean: null, x: 18, y: 70,
+    bg: 'inn', name: '운봉 여인숙', short: '여인숙', lean: null, x: 18, y: 70,
     desc: '회귀한 아침에 눈을 뜨는 산자락 여인숙. 뒤뜰에 낡은 목인장이 서 있다.',
     facilities: ['rest', 'train'], restCost: 2,
     train: [
@@ -20,36 +20,36 @@ export const PLACES = {
     ],
   },
   city: {
-    name: '성도', short: '성도', lean: 'orthodox', x: 40, y: 58,
+    bg: 'arena', name: '성도', short: '성도', lean: 'orthodox', x: 40, y: 58,
     desc: '사람과 소문이 모이는 큰 고을. 비무대에서는 젊은 무인들이 날마다 겨룬다.',
     facilities: ['rest', 'train', 'shop'], restCost: 5,
     train: [{ id: 'arena', name: '비무대 연습', main: 'agility', sub: 'power', grade: 'mid' }],
   },
   heukdo: {
-    name: '흑도 거리', short: '흑도', lean: 'unorthodox', x: 30, y: 82,
+    bg: 'alley', name: '흑도 거리', short: '흑도', lean: 'unorthodox', x: 30, y: 82,
     desc: '도박장과 뒷골목. 주먹으로 시비를 가리는 곳이라 몸 쓰는 법은 빨리 는다.',
     facilities: ['rest', 'train', 'shop'], restCost: 5,
     train: [{ id: 'brawl', name: '뒷골목 주먹다짐', main: 'power', sub: 'body', grade: 'mid' }],
   },
   village: {
-    name: '청운 마을', short: '청운', lean: null, x: 58, y: 74,
+    bg: 'inn', name: '청운 마을', short: '청운', lean: null, x: 58, y: 74,
     desc: '청운객잔이 있는 작은 마을. 백 일째 밤, 모든 것이 이곳에서 일어난다.',
     facilities: ['talk'], window: [10, 22],
   },
   bandit: {
-    name: '녹림 산채', short: '산채', lean: null, x: 50, y: 38, gate: '녹림 산채 토벌·가입 (다음 단계에 열림)',
+    bg: 'forest', name: '녹림 산채', short: '산채', lean: null, x: 50, y: 38, gate: '녹림 산채 토벌·가입 (다음 단계에 열림)',
   },
   huashan: {
-    name: '화산', short: '화산', lean: 'orthodox', x: 64, y: 22, gate: '녹림 산채를 토벌하면 길이 열린다',
+    bg: 'forest', name: '화산', short: '화산', lean: 'orthodox', x: 64, y: 22, gate: '녹림 산채를 토벌하면 길이 열린다',
   },
   cult: {
-    name: '마교 총단', short: '총단', lean: 'demonic', x: 10, y: 30, gate: '30일부터 혈공 장로의 시험 (다음 단계에 열림)',
+    bg: 'altar', name: '마교 총단', short: '총단', lean: 'demonic', x: 10, y: 30, gate: '30일부터 혈공 장로의 시험 (다음 단계에 열림)',
   },
   alliance: {
-    name: '무림맹 지부', short: '맹 지부', lean: 'orthodox', x: 76, y: 52, gate: '비무대회 입상 또는 정파 맹세',
+    bg: 'hall', name: '무림맹 지부', short: '맹 지부', lean: 'orthodox', x: 76, y: 52, gate: '비무대회 입상 또는 정파 맹세',
   },
   northPass: {
-    name: '북쪽 관문', short: '관문', lean: 'orthodox', x: 86, y: 18, gate: '61일 뒤, 정파 편의 전선',
+    bg: 'gate', name: '북쪽 관문', short: '관문', lean: 'orthodox', x: 86, y: 18, gate: '61일 뒤, 정파 편의 전선',
   },
 };
 export const PLACE_IDS = Object.keys(PLACES);

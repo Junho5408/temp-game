@@ -23,7 +23,13 @@ import {
   PROLOGUE_INTRO, PROLOGUE_AFTER_THUG, PROLOGUE_DEATH, TUTORIAL_1_HINTS, TUTORIAL_2_HINTS,
   wakeLines, deathLines, CLUES, zone1Start, battleIntro, battleOutro, npcIntro,
   zoneIntro, zoneClearLines, zoneName, zoneBackground, trueBridgeLines, trueEndingLines, ENDING, SPEAKERS, nightfallLines, endingFragments, finaleLines, withFragments,
+  worldStartLines, worldNightfallLines, villageLines, worldZoneName,
 } from './story/script.js';
+import { PLACES } from './core/world.js';
+import { travel, trainMany, rest, openShop } from './core/travel.js';
+import { STAT_INFO } from './core/stats.js';
+import { renderWorld, hideWorld } from './ui/world.js';
+import { canUpgrade } from './core/cards.js';
 import { playDialogue } from './ui/dialogue.js';
 import {
   renderTitle, renderRecord, renderSelect, renderMemoryPick, playRegression, hideFlow,
@@ -37,10 +43,12 @@ import { ROUTES } from './core/routes.js';
 import { josa } from './core/josa.js';
 import {
   cardFace, renderMap, hideMap, renderReward, renderTreasure, renderRest, renderShop, renderEvent, renderEnd,
-  openDeck, closePanel, fitCardText } from './ui/screens.js';
+  openDeck, closePanel, fitCardText, pickCard } from './ui/screens.js';
 
 let PLAYER_ART = 'orthodox-sword'; // 판의 세력·계열에 맞춘 주인공 그림 (8단계, heroArt)
 const SAVE_KEY = 'temp-game.meta.v1';
+// ?mode=zones: 옛 3구역 지도로 새 생을 시작 (15~17단계 동안 옛 기능 점검용 — 17-D 에서 지움)
+const LEGACY_ZONES = new URLSearchParams(location.search).get('mode') === 'zones';
 const RUN_KEY = 'temp-game.run.v1'; // 판 중간 저장
 const STATUS_INFO = {
   strength: { glyph: '勢', name: '기세', tip: '공격 피해 +' },
@@ -170,7 +178,11 @@ function showTitle() {
   }
   const saved = meta.prologueDone ? loadRun() : null;
   renderTitle(meta, {
-    saved: saved ? { zone: `${ROUTES[saved.faction]?.name ?? '정파'} · ${zoneName(saved.faction, saved.zone)}`, hp: saved.hp, maxHp: saved.maxHp } : null,
+    saved: saved ? {
+      zone: saved.mode === 'world' ? `${ROUTES[saved.faction]?.name ?? '무소속'} · ${PLACES[saved.place]?.name ?? ''} · 第 ${saved.day} 日`
+        : `${ROUTES[saved.faction]?.name ?? '정파'} · ${zoneName(saved.faction, saved.zone)}`,
+      hp: saved.hp, maxHp: saved.maxHp,
+    } : null,
     onContinue: () => {
       hideFlow();
       run = saved;
@@ -255,29 +267,41 @@ async function beginLife() {
   setScreen('story');
   await playDialogue(wakeLines(meta.runs + 1, meta));
   setScreen('title');
+  // 15단계: 새 생은 중원 지도 판 — 계열만 고름 (세력은 관문에서 맹세할 때)
   renderSelect(meta, (artKey, memories) => {
     if (!validateLoadout(meta, memories, 1)) return;
     hideFlow();
-    startNewRun(meta);
+    startNewRun(meta, { world: !LEGACY_ZONES });
     saveMeta();
     run = createRun({
-      seed: (Math.random() * 2 ** 31) | 0, extraCards: memories, faction: artKey.split('-')[0], cls: artKey.split('-')[1], knownClues: meta.clues,
+      mode: LEGACY_ZONES ? 'zones' : 'world',
+      faction: artKey.split('-')[0],
+      seed: (Math.random() * 2 ** 31) | 0, extraCards: memories, cls: artKey.split('-')[1], knownClues: meta.clues,
       // 회귀 지식 (11-C): 싸워 본 적·나를 죽인 적·본 적 있는 날짜 사건
       knownFoes: meta.foes, nemesis: ENEMIES[meta.lastDeath]?.art ?? null, knownDated: meta.dated,
     });
-    run.art = artKey;
     applyZoneLook();
     startZone();
-  });
+  }, { world: !LEGACY_ZONES });
 }
 
 // 구역에 맞는 이름과 배경
 function applyZoneLook() {
-  const hero = heroArt(run.faction, run.cls ?? 'sword');
+  const hero = heroArt(run.faction ?? 'orthodox', run.cls ?? 'sword'); // 맹세 전에는 정파 그림 (DESIGN-14)
   if (hero !== PLAYER_ART) {
     PLAYER_ART = hero;
     SPEAKERS.me.art = hero;
     scene.setPlayer(hero);
+  }
+  if (run.mode === 'world') {
+    // 중원 지도 판: 이름·배경은 지금 있는 곳 (길 위 습격은 숲길)
+    const place = PLACES[run.place];
+    const night = run.zone >= 3;
+    setZone(night ? '청운객잔 · 그날 밤' : worldZoneName(place.name, run.day));
+    const bg = night ? 'inn' : run.encounter?.road ? 'forest' : place.bg ?? 'arena';
+    scene.setBackground(bg);
+    playMusic(night ? 'boss' : bg);
+    return;
   }
   setZone(zoneName(run.faction, run.zone));
   scene.setBackground(zoneBackground(run.faction, run.zone));
@@ -287,7 +311,7 @@ function applyZoneLook() {
 async function startZone() {
   renderRunInfo();
   setScreen('story');
-  await playDialogue(zone1Start(meta, run.faction));
+  await playDialogue(run.mode === 'world' ? worldStartLines(meta) : zone1Start(meta, run.faction));
   show();
 }
 
@@ -328,9 +352,14 @@ async function showStep() {
   applyZoneLook();
   renderRunInfo();
   closePanel();
-  if (run.phase !== 'map') hideMap();
+  if (run.phase !== 'map' && run.phase !== 'place') hideMap();
+  if (run.phase !== 'place') hideWorld();
   if (run.phase !== 'battle') scene.clearEnemy();
   switch (run.phase) {
+    case 'place':
+      setScreen('map');
+      renderWorld(run, worldHandlers());
+      break;
     case 'map':
       setScreen('map');
       renderMap(run, (id) => {
@@ -510,9 +539,9 @@ async function showStep() {
       show();
       break;
     case 'nightfall':
-      // 100일: 남은 칸을 건너뛰고 이 구역 두목 → 이기면 그날 밤 (11단계, BUG-082)
+      // 100일: 남은 칸을 건너뛰고 이 구역 두목 → 이기면 그날 밤 (11단계, BUG-082). 중원 지도 판은 곧장 청운객잔
       setScreen('story');
-      await playDialogue(nightfallLines(run.zone, run.faction));
+      await playDialogue(run.mode === 'world' ? worldNightfallLines() : nightfallLines(run.zone, run.faction));
       beginNight(run, meta);
       applyZoneLook();
       saveRun();
@@ -532,6 +561,51 @@ async function showStep() {
     default:
       break;
   }
+}
+
+// ── 15단계 중원 지도 판: 장소에서 하는 일 ─────────────────────────
+function worldHandlers() {
+  return {
+    onTravel: async (to) => {
+      const r = travel(run, to);
+      if (!r) return;
+      if (r.kind === 'ambush') showBanner(`길 위 습격! · ${r.days}일`, '#ff9a7a', 1400);
+      else if (r.kind === 'event') showBanner(`길 위에서 · ${r.days}일`, '#f2c14e', 1200);
+      else if (r.kind === 'arrive') showBanner(`${PLACES[to].name} · ${r.days}일`, '#f4ead8', 1100);
+      show();
+    },
+    onTrain: (id, times) => {
+      const r = trainMany(run, id, times);
+      if (!r) return;
+      const t = r.train;
+      sfx('buff');
+      showBanner(`修 ${STAT_INFO[t.main].name} +${r.main}${t.sub ? ` · ${STAT_INFO[t.sub].name} +${r.sub}` : ''} · ${r.sessions * 2}일${r.interrupted ? ' — 수련 중에 무슨 일이' : ''}`, '#f2c14e', 1700);
+      show();
+    },
+    onRest: ({ rough, upgrade }) => {
+      const done = (uid) => {
+        const r = rest(run, { rough, upgradeUid: uid });
+        if (r) {
+          sfx('heal');
+          showBanner(`息 체력 +${r.healed} · 피로 −${r.fatigue}${r.upgraded ? ` · 『${CARDS[r.upgraded].name}』 복습` : ''}`, '#9fe0a0', 1500);
+        }
+        show();
+      };
+      const cards = run.deck.filter(canUpgrade);
+      if (upgrade && cards.length) {
+        setScreen('panel');
+        pickCard(run, '복습할 무공을 고르시오', cards, { preview: true }, done, () => show());
+      } else done(null);
+    },
+    onShop: () => {
+      if (openShop(run)) show();
+    },
+    onTalk: async () => {
+      setScreen('story');
+      await playDialogue(villageLines(run));
+      show();
+    },
+  };
 }
 
 async function onDeath() {
@@ -590,7 +664,8 @@ function renderRunInfo() {
   // 백 일 달력 (11단계): 남은 열흘부터 붉게
   const day = Math.min(run.day ?? 1, DAY_LIMIT);
   $('run-day').textContent = run.zone >= 3 ? '第 百 日 · 밤' : `第 ${day} 日`;
-  $('run-day').title = run.zone >= 3 ? '그날 밤' : `백 일 달력: 그날 밤까지 ${daysLeft(run)}일 (100일이 되면 남은 칸을 건너뛰고 그날 밤이 온다)`;
+  $('run-day').title = run.zone >= 3 ? '그날 밤' : run.mode === 'world' ? `백 일 달력: 그날 밤까지 ${daysLeft(run)}일 (100일이 되면 어디에 있든 청운객잔으로)`
+    : `백 일 달력: 그날 밤까지 ${daysLeft(run)}일 (100일이 되면 남은 칸을 건너뛰고 그날 밤이 온다)`;
   $('run-day').classList.toggle('late', run.zone < 3 && daysLeft(run) <= 10);
   $('deck-button').textContent = `덱 ${run.deck.length}`;
 }
