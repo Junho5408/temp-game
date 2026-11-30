@@ -61,12 +61,15 @@ test('심법 유지로 반격·호신이 매 턴', () => {
   assert.equal(s.player.status.guard, 3);
 });
 
-test('계열: 판은 계열을 기억하고, 보상은 내 세력·계열 무공만', () => {
-  for (const f of FACTION_IDS) {
-    const run = createRun({ seed: 1, faction: f, cls: 'sword' });
-    assert.equal(run.cls, 'sword');
+test('계열: 판은 계열을 기억하고, 보상은 내 계열 무공만 (배운 류파가 다른 계열이어도)', () => {
+  for (const cls of CLASS_IDS) {
+    const run = createRun({ seed: 1, cls });
+    assert.equal(run.cls, cls);
+    run.learned = Object.values(SCHOOLS).flat().map((sc) => sc.id); // 모든 류파를 배운 판
     for (const r of ['common', 'uncommon', 'rare']) {
-      assert.ok(cardPool(run, r).every((id) => CARDS[id].faction === f && CARDS[id].cls === 'sword'));
+      const pool = cardPool(run, r);
+      assert.ok(pool.length > 0, `${cls} ${r}`);
+      assert.ok(pool.every((id) => CARDS[id].cls === cls), `${cls} ${r}`);
     }
   }
   // 없는 계열은 검객으로
@@ -127,6 +130,7 @@ test('8-B·8-C 류파 재편: 열린 계열마다 기본 + 류파 3개, 류파�
       assert.ok(ROUTES[f].classes[cls].ready);
       const run = createRun({ seed: 3, faction: f, cls });
       assert.equal(run.cls, cls);
+      run.learned = SCHOOLS[`${f}-${cls}`].map((sc) => sc.id); // 그 칸의 류파를 모두 배운 판
       assert.ok(['common', 'uncommon', 'rare'].every((r) => cardPool(run, r).length >= 8), `${f}-${cls} 보상 후보`);
     }
   }

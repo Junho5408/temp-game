@@ -128,7 +128,7 @@ export function cardPool(run, rarity) {
       && ((factions.has(CARDS[id].faction) && !CARDS[id].school) || (CARDS[id].school && learned.has(CARDS[id].school))));
     const pool = pick(rarity);
     // 류파를 배우기 전에는 고급·희귀가 없음 → 일반으로 (리뷰 15: 객잔 빈칸·두목 보상 0장)
-    return pool.length || rarity === 'common' ? pool : pick('common');
+    return pool.length || !['uncommon', 'rare'].includes(rarity) ? pool : pick('common');
   }
   return cardsByRarity(rarity).filter((id) => CARDS[id].faction === run.faction && CARDS[id].cls === cls);
 }
@@ -299,8 +299,7 @@ export function addCard(run, id, upgraded = false) {
   return card;
 }
 
-// 한 칸을 마치고 지도로: 100일이 되었으면 남은 칸을 건너뛰고 그날 밤으로 (nightfall → beginNight)
-// BUG-082: 100일이 와도 그 구역 두목은 거침 — nightfall → beginNight 가 그 구역 두목 칸으로 보내고, 두목을 이기면 그날 밤
+// 한 일을 마치고 그 장소로 (이름은 옛 지도 때의 것): 100일이면 그날 밤(nightfall → beginNight)
 export function toMap(run, { quiet = false } = {}) {
   if (run.mode === 'world') {
     // 중원 지도 판: 한 일을 마치면 그 장소로. 100일이면 어디에 있든 그날 밤 (nightfall → beginNight → startNight)
@@ -563,9 +562,6 @@ function startNight(run, meta) {
   run.place = NIGHT_PLACE;
   run.day = DAY_LIMIT; // 길·수련이 100일을 넘겨도 그날 밤은 100일 (리뷰 15)
   run.zone = ZONE_COUNT;
-  run.position = null;
-  run.visited = [];
-  run.day = Math.max(run.day, DAY_LIMIT);
   run.encounter = { enemyId: routeOf(run).finalBoss, tier: 'boss', final: true, scale: { hp: 1, strength: 0 } };
   run.trueEnding = !!meta && hasTrueClues(meta.clues ?? []);
   // 인연 (12단계): 문턱을 넘은 인물이 그날 밤을 바꿈
@@ -579,8 +575,7 @@ function startNight(run, meta) {
   run.phase = 'battle';
 }
 
-// 100일: 3구역을 다 끝내지 못했어도 그날 밤이 온다. 남은 일반 칸은 건너뛰고 이 구역 두목부터 (BUG-082 A안 —
-// 두목을 건너뛰면 오히려 이득이었음). 두목을 이기면 advanceZone 이 숨을 한 번 고르고 그날 밤으로
+// 100일: 어디에서 무엇을 하던 중이든 그날 밤 청운객잔으로
 export function beginNight(run, meta = null) {
   if (run.phase !== 'nightfall') return false;
   startNight(run, meta); // 어디에 있든 청운객잔으로

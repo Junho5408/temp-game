@@ -8,6 +8,7 @@ import { CARDS, cardStats } from '../src/core/cards.js';
 import { FACTION_IDS, ROUTES } from '../src/core/routes.js';
 import { createRun, cardPool, startEncounter, finishBattle } from '../src/core/run.js';
 import { EVENTS } from '../src/core/events.js';
+import { SCHOOLS } from '../src/core/schools.js';
 
 function battle(opts = {}) {
   const s = createBattle({ enemyId: 'dummy', seed: 1, luck: false, ...opts });
@@ -16,33 +17,45 @@ function battle(opts = {}) {
 }
 const hand = (s, ids) => { s.hand = ids.map((id, i) => ({ uid: 900 + i, id, upgraded: false })); s.player.energy = 9; };
 
-test('공용 무공 없음: 모든 무공은 한 세력 것이고, 판마다 자기 세력 무공만 나옴', () => {
+test('공용 무공 없음: 모든 무공은 한 세력 것이고, 판에는 무소속 기본 + 입문한 세력 무공만 나옴', () => {
   for (const c of Object.values(CARDS)) {
     if (c.rarity === 'curse') continue;
     assert.ok(FACTION_IDS.includes(c.faction), c.id);
   }
-  for (const f of FACTION_IDS) {
+  // 시작 덱은 늘 무소속 기본 (정파 계열 기본, 류파 없음)
+  for (const f of [null, ...FACTION_IDS]) {
     const run = createRun({ seed: 1, faction: f });
-    assert.ok(run.deck.every((c) => CARDS[c.id].faction === f), f);
+    assert.ok(run.deck.every((c) => CARDS[c.id].faction === 'orthodox' && !CARDS[c.id].school), String(f));
+  }
+  for (const f of FACTION_IDS) {
+    const school = SCHOOLS[`${f}-sword`][0].id;
+    const run = createRun({ seed: 1 });
+    run.learned = [school];
     for (const r of ['common', 'uncommon', 'rare']) {
       const pool = cardPool(run, r);
       assert.ok(pool.length >= 3, `${f} ${r}`);
-      assert.ok(pool.every((id) => CARDS[id].faction === f));
+      assert.ok(pool.some((id) => CARDS[id].school === school), `${f} ${r} 류파`);
+      assert.ok(pool.every((id) => (CARDS[id].faction === 'orthodox' && !CARDS[id].school)
+        || (CARDS[id].faction === f && (!CARDS[id].school || CARDS[id].school === school))), `${f} ${r}`);
     }
   }
-  assert.equal(cardPool(createRun({ seed: 1 }), 'curse').length, 0);
+  // 입마 같은 저주 무공은 보상에 나오지 않음 (curse 를 물으면 일반으로 대신함)
+  assert.ok(cardPool(createRun({ seed: 1 }), 'curse').every((id) => CARDS[id].rarity !== 'curse'));
 });
 
-test('수련동 명상: 세력의 기본 무공을 덜어 냄', () => {
-  for (const f of FACTION_IDS) {
-    const run = createRun({ seed: 1, faction: f });
-    const basic = ROUTES[f].basic;
-    const n = run.deck.filter((c) => c.id === basic).length;
-    run.phase = 'event';
-    run.event = { id: 'cave' };
-    const api = { removeFirst: (id) => { const i = run.deck.findIndex((c) => c.id === id); if (i < 0) return false; run.deck.splice(i, 1); return true; } };
-    EVENTS.cave.options[0].effect(run, run.rng, api);
-    assert.equal(run.deck.filter((c) => c.id === basic).length, n - 1, f);
+test('수련동 명상: 무소속·정파 판은 기본 무공을 덜어 냄', () => {
+  for (const f of [null, 'orthodox']) {
+    for (const cls of ['sword', 'fist', 'assassin']) {
+      const run = createRun({ seed: 1, faction: f, cls });
+      const basic = ROUTES.orthodox.classes[cls].basic;
+      const n = run.deck.filter((c) => c.id === basic).length;
+      assert.ok(n > 0, `${f} ${cls}`);
+      run.phase = 'event';
+      run.event = { id: 'cave' };
+      const api = { removeFirst: (id) => { const i = run.deck.findIndex((c) => c.id === id); if (i < 0) return false; run.deck.splice(i, 1); return true; } };
+      EVENTS.cave.options[0].effect(run, run.rng, api);
+      assert.equal(run.deck.filter((c) => c.id === basic).length, n - 1, `${f} ${cls}`);
+    }
   }
 });
 

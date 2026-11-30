@@ -29,9 +29,10 @@ test('BUG-067: 이벤트마다 그 순간의 체력·턴 — 연타는 한 타�
 });
 
 test('BUG-068: finishBattle 은 한 전투에 한 번만 (두 번째는 무시)', async () => {
-  const { createRun, startEncounter, finishBattle, enterNode, availableNodes } = await import('../src/core/run.js');
+  const { createRun, startEncounter, finishBattle } = await import('../src/core/run.js');
+  const { startAmbush } = await import('../src/core/travel.js');
   const run = createRun({ seed: 3 });
-  enterNode(run, availableNodes(run)[0].id);
+  startAmbush(run, 'low');
   const b = startEncounter(run);
   b.phase = 'won';
   const gold = run.gold;

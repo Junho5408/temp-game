@@ -5,18 +5,17 @@ import { TRUE_CLUES, hasTrueClues } from '../src/core/routes.js';
 import { ENEMIES, TRUE_BOSS } from '../src/core/enemies.js';
 import { createMeta, parseMeta, serializeMeta, recordRunEnd } from '../src/core/meta.js';
 import {
-  createRun, startEncounter, finishBattle, advanceZone, serializeRun, parseRun, TRUE_BOSS_HEAL,
+  createRun, startEncounter, finishBattle, beginNight, serializeRun, parseRun, TRUE_BOSS_HEAL,
 } from '../src/core/run.js';
 import { CLUES, battleIntro, battleOutro } from '../src/story/script.js';
 
 const ALL = Object.values(TRUE_CLUES);
 
-// 마지막 구역을 막 돌파한 판
+// 100일에 이른 중원 지도 판 (그날 밤 직전)
 function lastZoneRun(seed = 3) {
   const run = createRun({ seed });
-  run.zone = 2;
-  run.zonesCleared = 3;
-  run.phase = 'zoneClear';
+  run.day = 100;
+  run.phase = 'nightfall';
   return run;
 }
 
@@ -39,7 +38,7 @@ test('단서가 모자라면 귀면을 쓰러뜨리는 것으로 끝 (일반 엔
   const meta = createMeta();
   meta.clues = ALL.slice(0, 2);
   const run = lastZoneRun();
-  advanceZone(run, meta);
+  assert.ok(beginNight(run, meta));
   assert.equal(run.trueEnding, false);
   winBattle(run);
   assert.equal(run.phase, 'victory');
@@ -53,7 +52,7 @@ test('단서를 모두 모았으면 귀면 뒤에 백리현이 나오고, 이기
   const meta = createMeta();
   meta.clues = [...ALL];
   const run = lastZoneRun();
-  advanceZone(run, meta);
+  assert.ok(beginNight(run, meta));
   assert.equal(run.trueEnding, true);
   assert.equal(run.encounter.enemyId, 'gwimyeon');
   run.hp = 20;
@@ -78,9 +77,9 @@ test('단서를 모두 모았으면 귀면 뒤에 백리현이 나오고, 이기
   assert.equal(saved.clears.trueEnd, 1);
 });
 
-test('meta 없이 넘어가면 (옛 호출) 일반 판', () => {
+test('meta 없이 그날 밤에 들면 일반 판', () => {
   const run = lastZoneRun();
-  advanceZone(run);
+  assert.ok(beginNight(run));
   assert.equal(run.trueEnding, false);
 });
 

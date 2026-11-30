@@ -500,6 +500,7 @@ async function startLife(page) {
     expect(await page.isVisible('#panel .card'), '배울 무공 후보 없음');
     await page.click('#panel .card >> nth=0');
     await page.waitForTimeout(600);
+    await skipStory(page); // 흑도에 머무는 동안 이야기 기연이 끼어들 수 있음 (17-B)
     let r = await page.evaluate(() => ({ learned: window.__game.run.learned, phase: window.__game.run.phase }));
     expect(r.learned.length === 1 && r.phase === 'place', JSON.stringify(r));
     await edit({ place: 'bandit', day: 16, hp: 70 });
@@ -519,7 +520,8 @@ async function startLife(page) {
         if (c) await c.click();
         else await page.click('#panel .panel-actions .btn');
         await page.waitForTimeout(500);
-      } else break;
+      } else if (r.phase === 'event') await skipStory(page);
+      else break;
       await skipDialogue(page);
     }
     r = await page.evaluate(() => ({ faction: window.__game.run.faction, gates: window.__game.run.gates }));

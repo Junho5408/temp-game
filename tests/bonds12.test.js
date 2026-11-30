@@ -1,7 +1,7 @@
 // 12-A 인연 엔진
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, chooseEventOption, serializeRun, parseRun, advanceZone, startEncounter } from '../src/core/run.js';
+import { createRun, chooseEventOption, serializeRun, parseRun, beginNight, startEncounter } from '../src/core/run.js';
 import { EVENTS, EVENT_IDS } from '../src/core/events.js';
 import { createMeta, addBonds, parseMeta, serializeMeta } from '../src/core/meta.js';
 import { finaleAllies, BOND_THRESHOLD } from '../src/core/bonds.js';
@@ -9,17 +9,17 @@ import { createBattle, startPlayerTurn, playCard } from '../src/core/battle.js';
 import { ENEMIES } from '../src/core/enemies.js';
 
 test('api.addBond: 한 사건에서 같은 인물은 한 번, pendingBonds 로 회귀 기록에', () => {
-  EVENTS.__b = { title: 't', text: '', options: [{ label: 'a', effect: (run, rng, api) => { api.addBond('sooha'); api.addBond('sooha'); api.addBond('boki', 2); api.addBond('nobody'); return 'ok'; } }] };
+  EVENTS.__b = { title: 't', text: '', options: [{ label: 'a', effect: (run, rng, api) => { api.addBond('sooha', 2); api.addBond('sooha'); api.addBond('boki'); api.addBond('nobody'); return 'ok'; } }] };
   EVENT_IDS.push('__b');
   try {
-    const run = createRun({ seed: 1 });
+    const run = createRun({ seed: 1, faction: 'orthodox' }); // 정파 맹세: 진소하 한 생 상한 3
     run.phase = 'event';
     run.event = { id: '__b', result: null };
     chooseEventOption(run, 0);
-    assert.deepEqual(run.pendingBonds, [{ id: 'sooha', n: 1 }, { id: 'boki', n: 2 }]);
+    assert.deepEqual(run.pendingBonds, [{ id: 'sooha', n: 2 }, { id: 'boki', n: 1 }]);
     const meta = createMeta();
     assert.ok(addBonds(meta, run.pendingBonds));
-    assert.deepEqual(meta.bonds, { sooha: 1, yeonhwa: 0, boki: 2 });
+    assert.deepEqual(meta.bonds, { sooha: 2, yeonhwa: 0, boki: 1 });
     const back = parseMeta(serializeMeta(meta));
     assert.deepEqual(back.bonds, meta.bonds);
     assert.deepEqual(parseRun(serializeRun(run)).pendingBonds, run.pendingBonds);
@@ -34,9 +34,9 @@ test('그날 밤: 문턱을 넘은 인연만 효과 (진소하 귀면 체력 ×0
   meta.bonds = { sooha: BOND_THRESHOLD.sooha, yeonhwa: BOND_THRESHOLD.yeonhwa, boki: BOND_THRESHOLD.boki - 1 };
   assert.deepEqual(finaleAllies(meta), ['sooha', 'yeonhwa']);
   const run = createRun({ seed: 2 });
-  run.zone = 2;
-  run.phase = 'zoneClear';
-  advanceZone(run, meta);
+  run.day = 100;
+  run.phase = 'nightfall';
+  assert.ok(beginNight(run, meta));
   assert.ok(run.encounter.final);
   assert.deepEqual(run.allies, ['sooha', 'yeonhwa']);
   assert.equal(run.encounter.scale.hp, 0.85);
@@ -60,9 +60,9 @@ test('그날 밤: 문턱을 넘은 인연만 효과 (진소하 귀면 체력 ×0
 
 test('인연 없으면 그날 밤은 그대로', () => {
   const run = createRun({ seed: 3 });
-  run.zone = 2;
-  run.phase = 'zoneClear';
-  advanceZone(run, createMeta());
+  run.day = 100;
+  run.phase = 'nightfall';
+  assert.ok(beginNight(run, createMeta()));
   assert.deepEqual(run.allies, []);
   assert.equal(run.encounter.scale.hp, 1);
 });

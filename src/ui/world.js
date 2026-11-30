@@ -157,6 +157,7 @@ function statRows(run) {
 export function hideWorld() {
   const el = $('map-screen');
   el.classList.remove('world');
+  el.hidden = true; // 17-D: 옛 hideMap 이 하던 일 (전투·기연 화면을 가리지 않게)
 }
 
 // 배우기: 후보 무공 중 하나 (건너뛰어도 날·사례는 이미 씀)

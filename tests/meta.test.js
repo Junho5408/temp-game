@@ -74,22 +74,23 @@ test('들고 갈 기억 검사: 슬롯 초과·기억 안 한 무공·중복은 
   assert.equal(validateLoadout(m, ['flash', 'flash']), false);
 });
 
-test('판 결과 기록: 죽음 수, 최고 층, 1구역 돌파 수', () => {
+test('판 결과 기록: 죽음 수, 최고 층(지낸 날), 그날 밤 승리 수', () => {
   const m = createMeta();
   startNewRun(m);
   const run = createRun({ seed: 3 });
-  run.position = '7-1';
+  run.day = 21;
   run.phase = 'defeat';
   recordRunEnd(m, run);
   assert.equal(m.deaths, 1);
-  assert.equal(m.bestFloor, 8);
-  run.zonesCleared = 3;
-  run.zone = 3;
+  assert.equal(m.bestFloor, 8); // 21일 × 0.39 = 8층
+  run.day = 100;
   run.phase = 'victory';
   recordRunEnd(m, run);
-  assert.equal(m.clears.zone1, 1);
-  assert.equal(m.clears.zone3, 1);
+  assert.equal(m.bestFloor, 39);
   assert.equal(m.clears.final, 1);
+  assert.equal(m.clears.zone1, 0); // 중원 지도 판에는 구역 돌파가 없음
+  assert.equal(m.routeStats.orthodox.runs, 2); // 무소속은 정파 기록으로
+  assert.equal(m.routeStats.orthodox.wins, 1);
 });
 
 test('프롤로그 적은 지도에 나오지 않고 전투는 정상 동작', () => {

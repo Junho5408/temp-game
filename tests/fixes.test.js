@@ -85,12 +85,12 @@ test('BUG-004: 깨진 판 저장 거르기', () => {
   assert.equal(parseRun(save({ phase: 'treasure', treasureChoice: null })), null);
   assert.equal(parseRun(save({ phase: 'shop', shop: null })), null);
   assert.equal(parseRun(save({ phase: 'weird' })), null);
-  assert.equal(parseRun(save({ zone: 9 })), null);
-  assert.equal(parseRun(save({ zone: 1.5 })), null);
+  assert.equal(parseRun(save({ place: 'nope' })), null);
   assert.equal(parseRun(save({ hp: 'x' })), null);
   assert.equal(parseRun(save({ gold: -5 })), null);
-  assert.equal(parseRun(save({ map: {} })), null);
-  assert.equal(parseRun('{"v":1,"deck":[],"map":{}}'), null);
+  assert.equal(parseRun(save({ deck: [] })), null);
+  assert.equal(parseRun(save({ v: 1 })), null); // 지운 옛 판 저장(v1)은 읽지 않음
+  assert.equal(parseRun('{"v":2,"deck":[],"place":"inn"}'), null);
 });
 
 test('BUG-004: 회귀 기록의 이상한 값은 기본값으로', () => {

@@ -31,23 +31,14 @@ test('BUG-026: 입마가 암기보다 앞에 있어도 (지는 중이 아니면)
   assert.equal(s.player.magi, 1);
 });
 
-test('BUG-028: 지도 제목은 세력·구역 이름, 안내의 두목도 세력마다', async () => {
-  const { mapHeader, zoneName } = await import('../src/story/script.js');
-  for (const f of ['orthodox', 'unorthodox', 'demonic']) {
-    for (const z of [0, 1, 2, 3]) assert.equal(mapHeader(f, z).title, zoneName(f, z));
-  }
-  assert.match(mapHeader('unorthodox', 0).hint, /흑도 맹주가 기다린다/);
-  assert.ok(!mapHeader('demonic', 0).hint.includes('우승 후보'));
-});
-
 test('BUG-029: 말이 안 되는 판 저장은 고치거나 거름', async () => {
   const { createRun, serializeRun, parseRun } = await import('../src/core/run.js');
   const good = createRun({ seed: 4, faction: 'unorthodox' });
   const save = (patch) => JSON.stringify({ ...JSON.parse(serializeRun(good)), ...patch });
   assert.equal(parseRun(save({ hp: 0 })), null);
   assert.equal(parseRun(save({ hp: 999 })).hp, good.maxHp);
-  assert.equal(parseRun(save({ position: '99-9' })), null);
-  assert.ok(parseRun(save({ position: good.map.rows[0][0].id })));
+  assert.equal(parseRun(save({ place: 'nope' })), null);
+  assert.ok(parseRun(save({ place: good.place })));
   assert.equal(parseRun(save({ phase: 'shop', shop: { items: [{ kind: 'card', id: 'nope', price: 5 }] } })), null);
   assert.equal(parseRun(save({ phase: 'shop', shop: { items: [null] } })), null);
   assert.equal(parseRun(save({ phase: 'battle', encounter: { enemyId: 'dummy', tier: 'normal', scale: null } })), null);
@@ -55,15 +46,15 @@ test('BUG-029: 말이 안 되는 판 저장은 고치거나 거름', async () =>
 });
 
 test('BUG-030: 백리현 등장 장면 표시가 판 저장에 남고, 보지 못한 엔딩은 회귀 기록에 남음', async () => {
-  const { createRun, serializeRun, parseRun, startEncounter, finishBattle, advanceZone } = await import('../src/core/run.js');
+  const { createRun, serializeRun, parseRun, startEncounter, finishBattle, beginNight } = await import('../src/core/run.js');
   const { createMeta, parseMeta, serializeMeta, recordRunEnd, clearPendingEnding } = await import('../src/core/meta.js');
   const meta = createMeta();
   meta.clues = ['traitor', 'payer', 'request'];
   const run = createRun({ seed: 3 });
-  run.zone = 2;
-  run.zonesCleared = 3;
-  run.phase = 'zoneClear';
-  advanceZone(run, meta);
+  run.day = 100;
+  run.phase = 'nightfall';
+  assert.ok(beginNight(run, meta));
+  assert.equal(run.trueEnding, true);
   const win = (r) => { const b = startEncounter(r); b.enemy.hp = 0; b.phase = 'won'; finishBattle(r, b); };
   win(run);
   const back = parseRun(serializeRun(run));

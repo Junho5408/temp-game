@@ -1375,7 +1375,8 @@ export const EVENTS = {
         label: '명상한다',
         hint: '기본 무공 1장 제거 · 체력 +8',
         effect(run, rng, api) {
-          const basic = classOf(run).basic;
+          // 덱의 기본 무공은 늘 무소속 기본(정파 계열 기본) — 맹세한 편의 기본이 아님 (17-D)
+          const basic = classOf({ faction: 'orthodox', cls: run.cls }).basic;
           const removed = api.removeFirst(basic);
           heal(run, 8);
           return removed

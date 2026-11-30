@@ -8,8 +8,9 @@ import { cardStats, CARDS } from '../src/core/cards.js';
 import { ENEMIES } from '../src/core/enemies.js';
 import { ROUTES } from '../src/core/routes.js';
 import {
-  createRun, enterNode, startEncounter, finishBattle, chooseEventOption, cardPool,
+  createRun, startEncounter, finishBattle, chooseEventOption, cardPool, worldStoryOpen,
 } from '../src/core/run.js';
+import { startGate } from '../src/core/gates.js';
 
 function battle(opts = {}) {
   const s = createBattle({ enemyId: 'dummy', seed: 1, luck: false, ...opts });
@@ -17,14 +18,6 @@ function battle(opts = {}) {
   return s;
 }
 const hand = (s, ids) => { s.hand = ids.map((id, i) => ({ uid: 900 + i, id, upgraded: false })); s.player.energy = 9; };
-
-test('사파 검객 시작 덱: 정파와 겹치는 무공 없음 (기본 도법·칼등 치기·막베기·눈치 걸음, 8-B)', () => {
-  const run = createRun({ seed: 1, faction: 'unorthodox' });
-  const ids = run.deck.map((c) => c.id);
-  assert.ok(ids.every((id) => CARDS[id].faction === 'unorthodox' && CARDS[id].cls === 'sword'));
-  assert.equal(ids.filter((id) => id === 'uSaber').length, 5);
-  assert.equal(run.deck.length, 10);
-});
 
 test('독 바른 칼: 맞으면 중독, 모래 뿌리기: 심법으로 흐트러짐', () => {
   const s = battle();
@@ -74,26 +67,32 @@ test('독낭: 적에게 거는 중독 +1 (BUG-036)', () => {
   assert.equal(s.enemy.status.poison, 3);
 });
 
-test('사파 무공·보물은 정파 판에 나오지 않음', () => {
+test('사파 무공은 정파 류파만 배운 판에 나오지 않음', () => {
   const sapa = Object.values(CARDS).filter((c) => c.faction === 'unorthodox').map((c) => c.id);
   assert.ok(sapa.length >= 16);
-  for (const r of ['common', 'uncommon', 'rare']) {
-    assert.ok(cardPool(createRun({ seed: 1 }), r).every((id) => !sapa.includes(id)));
+  for (const learned of [[], ['hwasan']]) {
+    const run = createRun({ seed: 1 });
+    run.learned = learned;
+    for (const r of ['common', 'uncommon', 'rare']) {
+      assert.ok(cardPool(run, r).every((id) => !sapa.includes(id)));
+    }
   }
 });
 
-test('사파 루트: 구역마다 사파용 적이 나오고, 열려 있음', () => {
+test('사파 루트: 열려 있고, 흑도 맹주는 조광, 사파 전선 끝은 무림맹 장로(돈을 준 쪽)', () => {
   assert.ok(ROUTES.unorthodox.ready);
-  const run = createRun({ seed: 3, faction: 'unorthodox' });
-  run.map.rows[0][0].type = 'boss';
-  enterNode(run, run.map.rows[0][0].id);
+  const run = createRun({ seed: 3 });
+  run.place = 'heukdo';
+  run.day = 10;
+  run.gateProgress.gangBoss = 1;
+  assert.ok(startGate(run, 'gangBoss'));
   assert.equal(run.encounter.enemyId, 'gangLord');
-  run.zone = 2;
-  run.phase = 'map';
-  run.position = null;
-  run.map.rows[0][0].type = 'boss';
-  enterNode(run, run.map.rows[0][0].id);
-  assert.equal(run.encounter.enemyId, 'allianceElder');
+  const u = createRun({ seed: 3, faction: 'unorthodox' });
+  u.place = 'alliance';
+  u.day = 61;
+  u.gateProgress.frontAlliance = 1;
+  assert.ok(startGate(u, 'frontAlliance'));
+  assert.equal(u.encounter.enemyId, 'allianceElder');
   assert.equal(ENEMIES.allianceElder.clue, 'payer');
 });
 
@@ -112,14 +111,16 @@ test('사파 단서: 객잔 주인(기연), 돈을 준 쪽(무림맹 장로)', (
   assert.ok(run.cluesFound.includes('payer'));
 });
 
-test('사파 이야기 기연은 사파 판에서만', async () => {
+test('객잔 주인의 빚(사파 이야기 기연)은 흑도 거리에서 5일부터', async () => {
   const { EVENTS } = await import('../src/core/events.js');
-  const run = createRun({ seed: 5 }); // 정파
-  run.seenEvents = ['juno'];
-  run.map.rows[3][0].type = 'event';
-  run.position = run.map.rows[2][0].id;
-  run.map.rows[2][0].next = [run.map.rows[3][0].id];
-  enterNode(run, run.map.rows[3][0].id);
-  assert.notEqual(run.event.id, 'innkeeperDebt');
   assert.equal(EVENTS.innkeeperDebt.route, 'unorthodox');
+  const run = createRun({ seed: 5 });
+  run.day = 5;
+  assert.ok(worldStoryOpen(run, 'innkeeperDebt', 'heukdo'));
+  assert.ok(!worldStoryOpen(run, 'innkeeperDebt', 'inn'));
+  run.day = 4;
+  assert.ok(!worldStoryOpen(run, 'innkeeperDebt', 'heukdo'));
+  run.day = 5;
+  run.seenEvents.push('innkeeperDebt');
+  assert.ok(!worldStoryOpen(run, 'innkeeperDebt', 'heukdo'));
 });

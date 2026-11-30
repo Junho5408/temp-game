@@ -7,7 +7,7 @@ import {
 import { cleanSettings, DEFAULT_SETTINGS } from '../src/core/settings.js';
 import { josa } from '../src/core/josa.js';
 import {
-  createRun, addItem, swapRewardItem, restHeal, leaveRest,
+  createRun, addItem, swapRewardItem,
 } from '../src/core/run.js';
 import { BAG_SIZE } from '../src/core/items.js';
 
@@ -80,13 +80,4 @@ test('BUG-025: 같은 물품 칸과는 바꿔 넣지 않음 (기회 유지)', ()
   assert.equal(run.reward.itemKept, false);
   assert.ok(swapRewardItem(run, 1));
   assert.deepEqual(run.bag, ['geumchang', 'geumchang', 'smoke']);
-});
-
-test('BUG-025: 체력이 가득하면 휴식은 아무것도 바꾸지 않고, 지나가기는 따로', () => {
-  const run = createRun({ seed: 3 });
-  run.phase = 'rest';
-  assert.equal(restHeal(run), false);
-  assert.equal(run.phase, 'rest');
-  assert.ok(leaveRest(run));
-  assert.equal(run.phase, 'map');
 });

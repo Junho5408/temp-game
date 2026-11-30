@@ -159,7 +159,7 @@ test('100일이면 어디에 있든 그날 밤 (청운객잔)', () => {
   assert.equal(run.place, 'village');
 });
 
-test('저장 v2: 불러오면 같은 판, 망가진 값은 바로잡거나 버림, 옛 v1 도 그대로 읽음', () => {
+test('저장 v2: 불러오면 같은 판, 망가진 값은 바로잡거나 버림, 옛 v1 은 읽지 않음', () => {
   const run = world(7);
   train(run, 'woodman');
   if (run.phase === 'event') { chooseEventOption(run, 0); leaveEvent(run); }
@@ -179,8 +179,9 @@ test('저장 v2: 불러오면 같은 판, 망가진 값은 바로잡거나 버�
   const fixed = parseRun(JSON.stringify(odd));
   assert.equal(fixed.stats.body, 10);
   assert.deepEqual(fixed.gates, ['bandit']);
-  const old = createRun({ seed: 2 });
-  assert.equal(parseRun(serializeRun(old)).mode, undefined);
+  const old = JSON.parse(text);
+  old.v = 1;
+  assert.equal(parseRun(JSON.stringify(old)), null);
 });
 
 test('적 세기는 날짜로, 막(幕)은 41·71일에 바뀜', () => {

@@ -51,20 +51,6 @@ test('BUG-050: 무공을 직접 주는 기연은 9개 길 모두 내 세력·계
   }
 });
 
-test('BUG-051: 계열 없는 옛 저장은 덱으로 계열을 짐작', () => {
-  for (const f of FACTION_IDS) {
-    for (const cls of Object.keys(ROUTES[f].classes)) {
-      const run = createRun({ seed: 2, faction: f, cls });
-      const data = JSON.parse(serializeRun(run));
-      delete data.cls;
-      delete data.art;
-      const back = parseRun(JSON.stringify(data));
-      assert.equal(back.cls, cls, `${f}-${cls}`);
-      assert.ok(cardPool(back, 'common').every((id) => CARDS[id].cls === cls));
-    }
-  }
-});
-
 test('BUG-052: 계열 값이 toString·배열·숫자면 되돌림, 보상 풀이 비지 않음', () => {
   for (const bad of ['toString', 'constructor', '__proto__', ['fist'], 123]) {
     const run = createRun({ seed: 3, faction: 'demonic', cls: 'fist' });

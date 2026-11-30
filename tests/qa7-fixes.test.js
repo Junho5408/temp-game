@@ -1,57 +1,37 @@
 // qa-20261130-1400 티켓 (BUG-078~089) 규칙 확인
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, serializeRun, parseRun, availableNodes, enterNode, leaveShop } from '../src/core/run.js';
+import { createRun, serializeRun, parseRun } from '../src/core/run.js';
 import { runFloor } from '../src/core/meta.js';
 import { createBattle, startPlayerTurn, foresightPreview, endPlayerTurn, runEnemyTurn, intentPreview } from '../src/core/battle.js';
 import { ENEMIES } from '../src/core/enemies.js';
 import { CARDS } from '../src/core/cards.js';
 import { TREASURES } from '../src/core/items.js';
-import { NODE_TYPES } from '../src/core/map.js';
 
-function datedSave(mut) {
+// 17-D: 옛 지도 칸 type·dated 검사(BUG-080 앞부분)는 옛 3구역 지도 판과 함께 지움
+function worldSave(mut) {
   const run = createRun({ seed: 21, faction: 'orthodox' });
-  enterNode(run, availableNodes(run)[0].id);
-  run.encounter = null;
-  run.phase = 'shop';
-  run.shop = { items: [] };
   run.day = 16;
-  leaveShop(run);
   const data = JSON.parse(serializeRun(run));
   mut(data);
   return parseRun(JSON.stringify(data));
 }
 
-test('BUG-080: 지도 칸 type·dated, event id, day 를 불러올 때 확인', () => {
-  const host = (d) => d.map.rows.flat().find((n) => n.dated);
-  // 모르는 칸 종류면 저장을 버림
-  assert.equal(datedSave((d) => { d.map.rows[3][0].type = 'bogus'; }), null);
-  // 모르는 날짜 사건·다른 세력 사건은 원래 칸으로
-  for (const bad of ['bogus', 'toString', 123, {}, 'wanderer', 'datedBokiErrand']) {
-    const back = datedSave((d) => { host(d).dated = bad; });
-    assert.ok(back, String(bad));
-    for (const n of back.map.rows.flat()) {
-      assert.ok(Object.hasOwn(NODE_TYPES, n.type));
-      if (n.dated) assert.equal(n.dated, 'datedCraneGuest');
-    }
-  }
+test('BUG-080: event id, day 를 불러올 때 확인', () => {
+  assert.ok(worldSave(() => {}));
   // 기연 id 가 프로토타입 키면 버림
-  assert.equal(datedSave((d) => { d.phase = 'event'; d.event = { id: 'constructor' }; }), null);
-  // 창 밖(30일)이면 금색 칸이 사라짐
-  const late = datedSave((d) => { d.day = 30; });
-  assert.ok(!late.map.rows.flat().some((n) => n.dated));
-  // 100일이 지난 지도 저장은 그날 밤으로, 큰 수는 깎음
+  assert.equal(worldSave((d) => { d.phase = 'event'; d.event = { id: 'constructor' }; }), null);
+  // 100일이 지난 저장은 그날 밤으로, 큰 수는 깎음
   for (const day of [100, 150, 1e9]) {
-    const back = datedSave((d) => { d.day = day; });
+    const back = worldSave((d) => { d.day = day; });
     assert.equal(back.phase, 'nightfall', String(day));
     assert.ok(back.day <= 110);
   }
 });
 
-test('BUG-081: 3구역 두목을 깨고 들어간 그날 밤은 39층', () => {
+test('BUG-081: 그날 밤(100일)은 39층', () => {
   const run = createRun({ seed: 5 });
-  run.zone = 2;
-  run.position = '12-0';
+  run.day = 100;
   assert.equal(runFloor(run), 39);
 });
 

@@ -1,4 +1,4 @@
-// 5-B: 남은 낮음 티켓 (BUG-010, 011, 012, 013, 015)
+// 5-B: 남은 낮음 티켓 (BUG-010, 011, 013, 015)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -7,7 +7,7 @@ import {
 import { cardStats } from '../src/core/cards.js';
 import { BAG_SIZE } from '../src/core/items.js';
 import {
-  createRun, addItem, chooseEventOption, finishBattle, startEncounter, swapRewardItem, canRestHeal, restHeal,
+  createRun, addItem, chooseEventOption, finishBattle, startEncounter, swapRewardItem,
 } from '../src/core/run.js';
 
 test('BUG-010: 행낭이 가득하면 약초 노파 금창약 선택 불가, 줄 보물이 없으면 주노 "한 수" 불가', () => {
@@ -28,15 +28,6 @@ test('BUG-011: 첫 턴 보물 이벤트가 나옴 (화면이 연출할 수 있�
   const s = createBattle({ enemyId: 'dummy', seed: 1, luck: false, treasures: ['stoneMilk'] });
   startPlayerTurn(s);
   assert.ok(takeEvents(s).some((e) => e.type === 'treasure' && e.id === 'stoneMilk'));
-});
-
-test('BUG-012: 체력이 가득하면 휴식 불가', () => {
-  const run = createRun({ seed: 2 });
-  run.phase = 'rest';
-  assert.equal(canRestHeal(run), false);
-  run.hp = 40;
-  assert.equal(canRestHeal(run), true);
-  assert.ok(restHeal(run) > 0);
 });
 
 test('BUG-013: 행낭이 가득할 때 떨어진 물품과 바꿔 넣기', () => {

@@ -7,8 +7,9 @@ import {
 import { cardStats, CARDS } from '../src/core/cards.js';
 import { ROUTES } from '../src/core/routes.js';
 import {
-  createRun, enterNode, chooseEventOption, cardPool,
+  createRun, chooseEventOption, cardPool, startEncounter, finishBattle,
 } from '../src/core/run.js';
+import { GATES, startGate } from '../src/core/gates.js';
 
 function battle(opts = {}) {
   const s = createBattle({ enemyId: 'dummy', seed: 1, luck: false, ...opts });
@@ -16,13 +17,6 @@ function battle(opts = {}) {
   return s;
 }
 const hand = (s, ids) => { s.hand = ids.map((id, i) => ({ uid: 900 + i, id, upgraded: false })); s.player.energy = 9; };
-
-test('마교 검객 시작 덱: 정파와 겹치는 무공 없음 (마검 베기·혈참·혈무·마기 흡수·천마심법, 8-B)', () => {
-  const ids = createRun({ seed: 1, faction: 'demonic' }).deck.map((c) => c.id);
-  assert.equal(ids.length, 10);
-  assert.ok(ids.every((id) => CARDS[id].faction === 'demonic' && CARDS[id].cls === 'sword'));
-  assert.equal(ids.filter((id) => id === 'dMaCut').length, 4);
-});
 
 test('혈검: 체력 3을 내고 피해 12', () => {
   const s = battle();
@@ -74,25 +68,35 @@ test('천마 혈옥: 혈 무공 피해 +3, 마령 가면: 첫 턴 적 흐트러�
   assert.equal(cardPreviewDamage(s, cardStats({ id: 'bloodClaw' })), 7);
 });
 
-test('마교 무공은 마교 판에서만', () => {
+test('마교 무공은 마교 류파에 입문해야 (사파 류파·마교 맹세만으로는 안 나옴)', () => {
   const demonic = Object.values(CARDS).filter((c) => c.faction === 'demonic').map((c) => c.id);
   assert.ok(demonic.length >= 16);
+  const sapa = createRun({ seed: 1 });
+  sapa.learned = ['heukdo'];
+  const sworn = createRun({ seed: 1, faction: 'demonic' });
+  const learned = createRun({ seed: 1 });
+  learned.learned = ['cheonma'];
   for (const r of ['common', 'uncommon', 'rare']) {
-    assert.ok(cardPool(createRun({ seed: 1, faction: 'unorthodox' }), r).every((id) => !demonic.includes(id)));
+    assert.ok(cardPool(sapa, r).every((id) => !demonic.includes(id)));
+    assert.ok(cardPool(sworn, r).every((id) => !demonic.includes(id)));
   }
+  assert.ok(cardPool(learned, 'rare').some((id) => demonic.includes(id)));
 });
 
-test('마교 루트: 열려 있고, 구역 두목은 연화 → 조광 → 우문혁', () => {
+test('마교 루트: 열려 있고, 마교 서열전 끝은 연화 → 넘으면 마교에 맹세', () => {
   assert.ok(ROUTES.demonic.ready);
-  const bosses = [];
-  for (let z = 0; z < 3; z++) {
-    const run = createRun({ seed: 9, faction: 'demonic' });
-    run.zone = z;
-    run.map.rows[0][0].type = 'boss';
-    enterNode(run, run.map.rows[0][0].id);
-    bosses.push(run.encounter.enemyId);
-  }
-  assert.deepEqual(bosses, ['rivalProdigy', 'gangLordD', 'allianceElderD']);
+  const run = createRun({ seed: 9 });
+  run.place = 'cult';
+  run.day = 30;
+  run.gateProgress.cultTrial = GATES.cultTrial.steps.length - 1;
+  assert.ok(startGate(run, 'cultTrial'));
+  assert.equal(run.encounter.enemyId, 'rivalProdigy');
+  const b = startEncounter(run);
+  b.enemy.hp = 0;
+  b.phase = 'won';
+  finishBattle(run, b);
+  assert.equal(run.faction, 'demonic');
+  assert.ok(run.gatesDone.includes('cultTrial'));
 });
 
 test('마교 단서: 혈영대 막사의 서찰 (두 선택지 모두)', () => {
