@@ -16,7 +16,7 @@ export const WORLD_EVENTS = {
   soohaCaptive: { place: ['cult'], from: 45, side: ['demonic'] },
   soohaHall: { place: ['alliance'], from: 64, side: ['unorthodox'] },
   // 흑도·마교 쪽 인물
-  innkeeperDebt: { place: ['heukdo'], from: 5 },
+  innkeeperDebt: { place: ['heukdo'], from: 5, side: [null, 'unorthodox'] }, // 원래 사파 이야기 — 정파·마교에 맹세한 뒤엔 없음 (사용자 결정)
   cultElder: { place: ['cult'], from: 30, side: [null, 'demonic'] },
   // 복이: 청운 마을·길
   bokiRoad: { place: ['village', 'beggars'], from: 25 },
