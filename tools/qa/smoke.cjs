@@ -374,38 +374,46 @@ async function startLife(page) {
     await page.waitForTimeout(800);
     const body = await page.evaluate(() => window.__game.run.stats.body);
     expect(body > 10, `수련 뒤 근골 ${body}`);
-    // 이동 몇 번: 습격이면 이기고, 기연·보상은 첫 선택
-    for (let i = 0; i < 16; i++) {
-      st = await runState();
-      if (st.phase === 'place') {
-        if (i >= 8) break;
-        const node = await page.$('.place-node.available');
-        if (!node) break;
-        await node.click();
-        await page.waitForTimeout(1300);
-      } else if (st.phase === 'battle') {
-        await winBattle(page);
-      } else if (st.phase === 'treasure' || st.phase === 'reward') {
-        const c = await page.$('#panel .card');
-        if (c) await c.click();
-        else await page.click('#panel .panel-actions .btn');
-        await page.waitForTimeout(500);
-      } else if (st.phase === 'event') {
-        await page.click('#panel .choice >> nth=0').catch(() => {});
-        await page.waitForTimeout(500);
-        await page.click('#panel .panel-actions .btn').catch(() => {});
-        await page.waitForTimeout(500);
-      } else break;
-      await skipDialogue(page);
+    // 장소가 아닌 단계(습격·보상·기연·객잔)는 하나씩 넘김 — 없는 단추를 누르며 기다리지 않게 page.$ 로 확인
+    const clickIf = async (sel) => {
+      const el = await page.$(sel);
+      if (!el) return false;
+      await el.click();
+      await page.waitForTimeout(450);
+      return true;
+    };
+    const settle = async () => {
+      for (let k = 0; k < 12; k++) {
+        await skipDialogue(page);
+        const cur = await runState();
+        if (!cur || cur.phase === 'place' || cur.final) return cur;
+        if (cur.phase === 'battle') await winBattle(page);
+        else if (cur.phase === 'treasure' || cur.phase === 'reward') {
+          if (!(await clickIf('#panel .card-row .card, #panel .choice-row .choice, #panel .card'))) await clickIf('#panel .panel-actions .btn');
+        } else if (cur.phase === 'event') {
+          if (!(await clickIf('#panel .event-options .option:not([disabled])'))) await clickIf('#panel .btn');
+        } else if (cur.phase === 'shop') await clickIf('#panel .panel-actions .btn');
+        else await page.waitForTimeout(400);
+      }
+      return runState();
+    };
+    for (let i = 0; i < 6; i++) {
+      st = await settle();
+      if (st.phase !== 'place') break;
+      const node = await page.$('.place-node.available');
+      if (!node) break;
+      await node.click();
+      await page.waitForTimeout(1300);
     }
+    st = await settle();
+    expect(st.phase === 'place', `장소로 돌아오지 않음 ${JSON.stringify(st)}`);
     // 새로고침해도 이어짐
     await page.reload();
     await page.waitForTimeout(900);
     await page.click('#flow .title-actions .btn');
     await page.waitForTimeout(900);
     st = await runState();
-    expect(st && st.mode === 'world', `이어하기 ${JSON.stringify(st)}`);
-    if (st.phase !== 'place') return '장소가 아닌 단계에서 이어짐 — 그날 밤 확인은 건너뜀';
+    expect(st && st.mode === 'world' && st.phase === 'place', `이어하기 ${JSON.stringify(st)}`);
     // 100일 → 그날 밤
     await page.evaluate(() => { window.__game.run.day = 99; });
     const node = await page.$('.place-node.available');
