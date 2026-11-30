@@ -72,19 +72,19 @@ const NPCS = {
   // sprite: null 이면 그림 대기 중 (전투는 실루엣, 대사는 한자 인장)
   'boss-gang': {
     title: '흑도 맹주 조광', note: '사파 1구역 두목. 곰방대와 대감도, 금니', cls: 'sword', color: '#8e7050',
-    sprite: { image: 'assets/characters/boss-gang.webp', footX: 0.4409 },
+    sprite: { image: 'assets/characters/boss-gang.webp', footX: 0.4409, attack: { image: 'assets/characters/boss-gang-attack.webp', footX: 0.4592 } },
   },
   'boss-elder': {
     title: '무림맹 장로 우문혁', note: '사파·마교 3구역 두목. 쇠지팡이와 호신강기', cls: 'fist', color: '#3e7cc8',
-    sprite: { image: 'assets/characters/boss-elder.webp', footX: 0.4883 },
+    sprite: { image: 'assets/characters/boss-elder.webp', footX: 0.4883, attack: { image: 'assets/characters/boss-elder-attack.webp', footX: 0.4123 } },
   },
   'boss-baekri': {
     title: '무림맹 부맹주 백리현', note: '진엔딩 최종 두목. 청명검이라 불리는 존경받는 고수, 흰 학 문양', cls: 'sword', color: '#d8dde4',
-    sprite: { image: 'assets/characters/boss-baekri.webp', footX: 0.6488 },
+    sprite: { image: 'assets/characters/boss-baekri.webp', footX: 0.6488, attack: { image: 'assets/characters/boss-baekri-attack.webp', footX: 0.4292 } },
   },
   'boss-rival': {
     title: '마교 서열 1위 연화', note: '마교 1구역 두목. 붉은 곡도를 쓰는 젊은 천재', cls: 'sword', color: '#c22a36',
-    sprite: { image: 'assets/characters/boss-rival.webp', footX: 0.5391 },
+    sprite: { image: 'assets/characters/boss-rival.webp', footX: 0.5391, attack: { image: 'assets/characters/boss-rival-attack.webp', footX: 0.4341 } },
   },
   'npc-boki': {
     title: '청운객잔 점소이 복이', note: '겁 많고 수다스러운 점소이. "손님, 국수 한 그릇 더 하실래요?"', cls: 'fist', color: '#c8a878',
@@ -112,55 +112,55 @@ const NPCS = {
   },
   'boss-spy': {
     title: '비무대회 우승 후보 연무혁', note: '정파 1구역 두목. 우승 후보로 위장한 마교 첩자, 검과 철선', cls: 'sword', color: '#9aa0b8',
-    sprite: { image: 'assets/characters/boss-spy.webp', footX: 0.4233 },
+    sprite: { image: 'assets/characters/boss-spy.webp', footX: 0.4233, attack: { image: 'assets/characters/boss-spy-attack.webp', footX: 0.4518 } },
   },
   'boss-blood-elder': {
     title: '혈마 장로 위극', note: '정파 3구역 두목. 팔꿈치까지 핏빛으로 물든 장법', cls: 'fist', color: '#7a1a28',
-    sprite: { image: 'assets/characters/boss-blood-elder.webp', footX: 0.4519 },
+    sprite: { image: 'assets/characters/boss-blood-elder.webp', footX: 0.4453, attack: { image: 'assets/characters/boss-blood-elder-attack.webp', footX: 0.4472 } },
   },
   'elite-masked': {
     title: '정체불명의 복면객 무명', note: '정파 1구역 고수. 그날 밤 자객들과 같은 귀면 가면', cls: 'assassin', color: '#b83040',
-    sprite: { image: 'assets/characters/elite-masked.webp', footX: 0.5301, face: { x: 0.56, y: 0.12 } },
+    sprite: { image: 'assets/characters/elite-masked.webp', footX: 0.5301, face: { x: 0.56, y: 0.12 }, attack: { image: 'assets/characters/elite-masked-attack.webp', footX: 0.3483 } },
   },
   'elite-one-eye': {
     title: '외눈 살수 독안귀', note: '꿰맨 흉터 눈, 독 바른 비도', cls: 'assassin', color: '#6a5a48',
-    sprite: { image: 'assets/characters/elite-one-eye.webp', footX: 0.4381, face: { x: 0.46, y: 0.1 } },
+    sprite: { image: 'assets/characters/elite-one-eye.webp', footX: 0.4381, face: { x: 0.46, y: 0.1 }, attack: { image: 'assets/characters/elite-one-eye-attack.webp', footX: 0.4196 } },
   },
   'elite-axe-lord': {
     title: '도끼파 두목 마삼', note: '사파 1구역 고수. 배불뚝이, 손도끼 두 자루', cls: 'fist', color: '#a0603a',
-    sprite: { image: 'assets/characters/elite-axe-lord.webp', footX: 0.4386 },
+    sprite: { image: 'assets/characters/elite-axe-lord.webp', footX: 0.4386, attack: { image: 'assets/characters/elite-axe-lord-attack.webp', footX: 0.3938 } },
   },
   'elite-heaven-demon': {
     title: '마교 검각 장로 천마검귀', note: '정파 3구역 고수. 은발 노검객, 붉은 기운의 검은 검', cls: 'sword', color: '#8a1a2a',
-    sprite: { image: 'assets/characters/elite-heaven-demon.webp', footX: 0.2748 },
+    sprite: { image: 'assets/characters/elite-heaven-demon.webp', footX: 0.2748, attack: { image: 'assets/characters/elite-heaven-demon-attack.webp', footX: 0.3423 } },
   },
   'elite-blood-wolf': {
     title: '혈영대 부대주 혈랑', note: '3구역 고수. 늑대 털 깃, 귀면 가면을 허리에 참', cls: 'assassin', color: '#7a2a30',
-    sprite: { image: 'assets/characters/elite-blood-wolf.webp', footX: 0.4823, face: { x: 0.64, y: 0.1 } },
+    sprite: { image: 'assets/characters/elite-blood-wolf.webp', footX: 0.4823, face: { x: 0.64, y: 0.1 }, attack: { image: 'assets/characters/elite-blood-wolf-attack.webp', footX: 0.4185 } },
   },
   'elite-poison-king': {
     title: '만독수 당철', note: '2구역 고수. 보라색으로 물든 독 손, 약병 주머니', cls: 'fist', color: '#7a5aa0',
-    sprite: { image: 'assets/characters/elite-poison-king.webp', footX: 0.4108 },
+    sprite: { image: 'assets/characters/elite-poison-king.webp', footX: 0.4108, attack: { image: 'assets/characters/elite-poison-king-attack.webp', footX: 0.4603 } },
   },
   'elite-twin-blade': {
     title: '녹림 행동대장 쌍도귀', note: '2구역 고수. 흉터투성이 팔, 대도 두 자루', cls: 'sword', color: '#8a6040',
-    sprite: { image: 'assets/characters/elite-twin-blade.webp', footX: 0.4996, face: { x: 0.47, y: 0.05 } },
+    sprite: { image: 'assets/characters/elite-twin-blade.webp', footX: 0.4996, face: { x: 0.47, y: 0.05 }, attack: { image: 'assets/characters/elite-twin-blade-attack.webp', footX: 0.4091 } },
   },
   'elite-patrol-captain': {
     title: '무림맹 순찰대장 한소', note: '사파 3구역 고수. 흰 학 견장, 은빛 비도와 승표', cls: 'assassin', color: '#6f8fb8',
-    sprite: { image: 'assets/characters/elite-patrol-captain.webp', footX: 0.4839 },
+    sprite: { image: 'assets/characters/elite-patrol-captain.webp', footX: 0.4839, attack: { image: 'assets/characters/elite-patrol-captain-attack.webp', footX: 0.3538 } },
   },
   'elite-iron-instructor': {
     title: '철권문 교두 석무', note: '3구역 고수. 철장갑, 깊은 마보 자세', cls: 'fist', color: '#d8dde4',
-    sprite: { image: 'assets/characters/elite-iron-instructor.webp', footX: 0.4772 },
+    sprite: { image: 'assets/characters/elite-iron-instructor.webp', footX: 0.4772, attack: { image: 'assets/characters/elite-iron-instructor-attack.webp', footX: 0.4826 } },
   },
   'elite-twin-fang': {
     title: '혈영대 견습 살수 쌍아', note: '마교 1구역 고수. 쌍상투 소녀, 송곳니 단검 두 자루', cls: 'assassin', color: '#7a1a28',
-    sprite: { image: 'assets/characters/elite-twin-fang.webp', footX: 0.4904, face: { x: 0.47, y: 0.02 } },
+    sprite: { image: 'assets/characters/elite-twin-fang.webp', footX: 0.4904, face: { x: 0.47, y: 0.02 }, attack: { image: 'assets/characters/elite-twin-fang-attack.webp', footX: 0.3762 } },
   },
   'elite-red-lash': {
     title: '마교 검각 제자 적편', note: '마교 1구역 고수. 붉은 기운의 채찍검', cls: 'sword', color: '#c22a36',
-    sprite: { image: 'assets/characters/elite-red-lash.webp', footX: 0.4643 },
+    sprite: { image: 'assets/characters/elite-red-lash.webp', footX: 0.4643, attack: { image: 'assets/characters/elite-red-lash-attack.webp', footX: 0.3585 } },
   },
   'npc-drunk-thug': {
     title: '술 취한 흑도 주먹패 왕삼', note: '프롤로그 첫 상대. 호리병을 든 주정뱅이', cls: 'fist', color: '#8e7050',
@@ -172,11 +172,11 @@ const NPCS = {
   },
   'boss-nokrim': {
     title: '녹림 총채주 곽패', note: '2구역 두목. 개산부를 휘두르는 산군',
-    cls: 'fist', color: '#8e7050', sprite: { image: 'assets/characters/boss-nokrim.webp', footX: 0.4055, face: { x: 0.33, y: 0.1 } },
+    cls: 'fist', color: '#8e7050', sprite: { image: 'assets/characters/boss-nokrim.webp', footX: 0.4055, face: { x: 0.33, y: 0.1 }, attack: { image: 'assets/characters/boss-nokrim-attack.webp', footX: 0.4046 } },
   },
   'boss-gwimyeon': {
     title: '혈영대주 귀면', note: '그날 밤 나를 벤 자. 뿔 달린 귀면 가면과 쌍도',
-    cls: 'assassin', color: '#c22a36', sprite: { image: 'assets/characters/boss-gwimyeon.webp', footX: 0.469 },
+    cls: 'assassin', color: '#c22a36', sprite: { image: 'assets/characters/boss-gwimyeon.webp', footX: 0.469, attack: { image: 'assets/characters/boss-gwimyeon-attack.webp', footX: 0.4591 } },
   },
   'npc-juno': {
     title: '주노(酒老)', note: '늘 취해 있는 노고수. 회차가 바뀌어도 나를 알아보는 듯하다',
