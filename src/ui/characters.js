@@ -38,7 +38,7 @@ const SPRITES = {
   'demonic-sword': { image: 'assets/characters/demonic-sword.webp', footX: 0.6196 },
   'demonic-assassin': { image: 'assets/characters/demonic-assassin.webp', footX: 0.5228, face: { size: 0.29 } },
   'unorthodox-sword': { image: 'assets/characters/unorthodox-sword.webp', footX: 0.6678 },
-  'unorthodox-fist': { image: 'assets/characters/unorthodox-fist.webp', footX: 0.4995 },
+  'unorthodox-fist': { image: 'assets/characters/unorthodox-fist.webp', footX: 0.4995, attack: { image: 'assets/characters/unorthodox-fist-attack.webp', footX: 0.4536, scale: 0.85 } },
   'unorthodox-assassin': { image: 'assets/characters/unorthodox-assassin.webp', footX: 0.4988, face: { size: 0.29 }, attack: { image: 'assets/characters/unorthodox-assassin-attack.webp', footX: 0.6347 } },
   'demonic-fist': { image: 'assets/characters/demonic-fist.webp', footX: 0.4562 },
 };
