@@ -9,7 +9,7 @@ import { restHealAmount } from '../core/run.js';
 import { daysLeft } from '../core/calendar.js';
 import { canUpgrade, CARDS } from '../core/cards.js';
 import {
-  gatesAt, teachableSchools, entryFee, learnDays, FACTION_NAMES,
+  gatesAt, teachableSchools, entryFee, learnDays, FACTION_NAMES, nextGateStep,
 } from '../core/gates.js';
 import { schoolName } from '../core/schools.js';
 
@@ -114,8 +114,10 @@ export function renderWorld(run, handlers) {
   for (const g of gatesAt(run)) {
     if (g.done) continue;
     const n = g.gate.steps.length;
-    const next = g.gate.stepNames?.[g.step] ?? `${g.step + 1}번째`;
-    add(`<b>${g.gate.front ? '戰' : '關'}</b> ${g.gate.name} <small>${g.open ? `${g.step}/${n} · 다음: ${next} · 1일${g.gate.expel ? ' · 지면 쫓겨남' : ' · 지면 죽음'}` : g.why}</small>`,
+    const at = nextGateStep(run, g.id);
+    const shortcut = at > g.step ? ' · 지름길(지난 생)' : '';
+    const next = g.gate.stepNames?.[at] ?? `${at + 1}번째`;
+    add(`<b>${g.gate.front ? '戰' : '關'}</b> ${g.gate.name} <small>${g.open ? `${g.step}/${n} · 다음: ${next}${shortcut} · 1일${g.gate.expel ? ' · 지면 쫓겨남' : ' · 지면 죽음'}` : g.why}</small>`,
       () => handlers.onGate(g.id), { disabled: !g.open, title: g.gate.desc, cls: g.gate.front ? 'front' : 'gate' });
   }
   // 배우기 (16단계): 이곳 류파 중 내 계열

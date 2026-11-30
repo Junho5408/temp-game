@@ -195,7 +195,10 @@ for (let seed = 1; seed <= N; seed++) {
     if (run.phase !== 'place') { settle(run); continue; }
     const day = run.day;
     const before = run.phase;
-    if (!oneDay(run) || (run.day === day && run.phase === before)) {
+    const acted = oneDay(run);
+    settle(run);
+    if (run.faction && oathDay === null) oathDay = run.day; // 맹세한 날 (리뷰 16: 다음 행동 뒤에 재면 늦게 잼)
+    if (!acted || (run.day === day && run.phase === before)) {
       // 할 일이 없으면(쉴 곳 없음·막힌 곳) 쉬거나 이웃으로
       if (!rest(run, { rough: true })) {
         const o = travelOptions(run).find((x) => x.open);

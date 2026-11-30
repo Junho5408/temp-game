@@ -197,7 +197,9 @@ export function pickFromPool(run, pool) {
 
 // 세력 고유 규칙으로 바뀐 객잔 값
 function shopPrice(run, price) {
-  const off = Math.min(0.6, (routeOf(run).passive.shopDiscount ?? 0)
+  // 중원 지도 판: 사파 맹세 할인은 흑도 시전에서만 (DESIGN-14 맹세 특전)
+  const factionOff = run.mode === 'world' && run.place !== 'heukdo' ? 0 : (routeOf(run).passive.shopDiscount ?? 0);
+  const off = Math.min(0.6, factionOff
     + run.treasures.reduce((a, t) => a + (TREASURES[t]?.fx?.shopDiscount ?? 0), 0));
   return Math.max(1, Math.round(price * (1 - off)));
 }
@@ -341,9 +343,15 @@ function parseWorldRun(data) {
   run.gatesDone = run.gatesDone.filter((id) => Object.hasOwn(GATES, id));
   const gp = {};
   for (const [id, n] of Object.entries(run.gateProgress && typeof run.gateProgress === 'object' ? run.gateProgress : {})) {
-    if (Object.hasOwn(GATES, id) && Number.isInteger(n) && n >= 0) gp[id] = Math.min(n, GATES[id].steps.length);
+    if (!Object.hasOwn(GATES, id) || !Number.isInteger(n) || n < 0) continue;
+    if (n >= GATES[id].steps.length) {
+      // 다 넘은 진행인데 목록에 없으면 넘은 것으로 (리뷰 16: 없는 칸을 시작하다 멈춤)
+      gp[id] = GATES[id].steps.length;
+      if (!run.gatesDone.includes(id)) run.gatesDone.push(id);
+    } else gp[id] = n;
   }
   run.gateProgress = gp;
+  for (const k of ['encounter', 'event']) if (run[k] && run[k].gateStep !== undefined && !Number.isInteger(run[k].gateStep)) delete run[k].gateStep;
   run.learned = run.learned.filter((sch) => Object.values(CARDS).some((c) => c.school === sch));
   run.bag = run.bag.filter((id) => CONSUMABLES[id]).slice(0, BAG_SIZE);
   run.treasures = run.treasures.filter((id) => TREASURES[id]);
@@ -643,8 +651,9 @@ export function finishBattle(run, battle) {
   if (battle.phase === 'lost') {
     battle.finished = true;
     if (run.mode === 'world' && GATES[run.encounter?.gate]?.expel) {
-      // 관문·시험에서 지면 죽지 않고 쫓겨남 (DESIGN-14 결정 2)
+      // 관문·시험에서 지면 죽지 않고 쫓겨남 (DESIGN-14 결정 2). 싸움 중 쓴·번 은자는 그대로 (리뷰 16)
       run.bag = [...battle.bag];
+      run.gold = Math.max(0, run.gold + (battle.goldGained ?? 0));
       expelFromGate(run);
       return;
     }
@@ -671,8 +680,9 @@ export function finishBattle(run, battle) {
   const clue = ENEMIES[run.encounter.enemyId].clue;
   if (clue && !run.cluesFound.includes(clue)) run.cluesFound.push(clue);
   const gate = run.mode === 'world' ? run.encounter.gate : null;
+  const gateStep = run.encounter.gateStep;
   run.encounter = null;
-  if (gate) advanceGate(run, gate); // 관문 한 칸을 넘음 (16단계)
+  if (gate) advanceGate(run, gate, gateStep); // 관문 한 칸을 넘음 (16단계)
   if (final) {
     // 진엔딩 조건을 갖춘 판: 귀면 뒤에 백리현이 나타남 (잃은 체력의 TRUE_BOSS_HEAL 회복)
     if (run.trueEnding && beaten !== TRUE_BOSS) {
@@ -1011,8 +1021,9 @@ export function chooseEventOption(run, index) {
 export function leaveEvent(run) {
   if (run.phase !== 'event' || !run.event.result) return false;
   const gate = run.mode === 'world' ? run.event.gate : null;
+  const gateStep = run.event.gateStep;
   run.event = null;
-  if (gate) advanceGate(run, gate); // 관문의 이야기 칸 (혈영대 막사)
+  if (gate) advanceGate(run, gate, gateStep); // 관문의 이야기 칸 (혈영대 막사)
   toMap(run);
   return true;
 }

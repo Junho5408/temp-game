@@ -15,7 +15,7 @@ import { statPerks } from './stats.js';
 // skipKnown: 지난 생에 넘어 본 관문이면 이 칸부터 (회귀 지식 — 지름길)
 export const GATES = {
   tourney: {
-    name: '비무대회', place: 'city', window: [14, 22], expel: true, skipKnown: 1,
+    name: '비무대회', place: 'city', window: [14, 22], until: 25, expel: true, skipKnown: 1, // 예선은 14~22일에 들어가고, 결승은 25일 무렵까지
     desc: '후기지수 비무대회. 예선 → 본선 → 결승. 입상하면 무림맹 지부, 우승하면 남궁세가 초청장',
     steps: [{ pool: ['ironFist', 'ronin', 'inspector'] }, { enemy: 'masked' }, { enemy: 'spy' }],
     stepNames: ['예선', '본선', '결승'],
@@ -46,19 +46,19 @@ export const GATES = {
   },
   // 3막 전선 (편마다 하나) — 핵심 단서. 지면 죽음
   frontNorth: {
-    name: '북쪽 관문 전선', place: 'northPass', from: 61, need: 'orthodox', front: true,
+    name: '북쪽 관문 전선', place: 'northPass', from: 61, until: 90, need: 'orthodox', front: true,
     desc: '정마 전선. 혈마 장로를 막아 선다 — 배신자의 흔적',
     steps: [{ enemy: 'bloodWolf' }, { enemy: 'bloodElder' }],
     stepNames: ['혈영대 부대주', '혈마 장로'],
   },
   frontAlliance: {
-    name: '무림맹 지부 습격', place: 'alliance', from: 61, need: 'unorthodox', front: true,
+    name: '무림맹 지부 습격', place: 'alliance', from: 61, until: 90, need: 'unorthodox', front: true,
     desc: '연합의 습격에 섞여 지부를 친다 — 돈을 댄 자의 장부',
     steps: [{ enemy: 'patrolCaptain' }, { enemy: 'allianceElder' }],
     stepNames: ['순찰대장', '맹 장로'],
   },
   frontCamp: {
-    name: '혈영대 막사', place: 'cult', from: 61, need: 'demonic', front: true,
+    name: '혈영대 막사', place: 'cult', from: 61, until: 90, need: 'demonic', front: true,
     desc: '교주의 명 없이 움직이는 혈영대의 막사 — 누가 그들을 불렀나',
     steps: [{ enemy: 'bloodWolfD' }, { event: 'bloodCamp' }],
     stepNames: ['혈영대 부대주', '막사 안'],
@@ -93,6 +93,14 @@ export function schoolFaction(school) {
 export function gateState(run, id) {
   return (run.gateProgress ?? {})[id] ?? 0;
 }
+// 다음에 싸울 칸: 넘은 칸 수, 아직 하나도 못 넘었으면 지름길(지난 생에 넘어 본 관문) — 화면과 startGate 가 같이 씀
+// 지름길은 실제로 이기기 전까지는 진행으로 치지 않음 (리뷰 16: 지고 쫓겨나도 반대쪽 관문이 잠기던 문제)
+export function nextGateStep(run, id) {
+  const g = GATES[id];
+  const done = gateState(run, id);
+  if (done === 0 && g.skipKnown && (run.knownGates ?? []).includes(id)) return g.skipKnown;
+  return done;
+}
 export function gateDone(run, id) {
   return (run.gatesDone ?? []).includes(id);
 }
@@ -110,9 +118,12 @@ export function gatesAt(run, placeId = run.place) {
 export function gateOpen(run, id) {
   const g = GATES[id];
   if (gateDone(run, id)) return { open: false, why: '이미 넘었다', done: true };
-  if (g.window && (run.day < g.window[0] || run.day > g.window[1])) {
+  if (gateState(run, id) >= g.steps.length) return { open: false, why: '이미 넘었다', done: true };
+  // 창(window)은 첫 칸에 들어갈 때만, 그 뒤로는 until 까지 (비무대회 결승 25일 무렵)
+  if (g.window && gateState(run, id) === 0 && (run.day < g.window[0] || run.day > g.window[1])) {
     return { open: false, why: run.day < g.window[0] ? `${g.window[0]}일에 열린다` : '이번 생에는 이미 끝났다' };
   }
+  if (g.until && run.day > g.until) return { open: false, why: '이번 생에는 이미 끝났다' };
   if (g.from && run.day < g.from) return { open: false, why: `${g.from}일부터` };
   if (g.need && run.faction !== g.need) return { open: false, why: `${FACTION_NAMES[g.need]} 편만` };
   if (g.oath && run.faction && run.faction !== g.oath) return { open: false, why: `이미 ${FACTION_NAMES[run.faction]}에 맹세했다` };
@@ -125,14 +136,13 @@ export function startGate(run, id) {
   if (run.mode !== 'world' || run.phase !== 'place' || !gateOpen(run, id).open) return false;
   const g = GATES[id];
   run.gateProgress ??= {};
-  // 회귀 지식: 지난 생에 넘어 본 관문은 지름길
-  if (!run.gateProgress[id] && g.skipKnown && (run.knownGates ?? []).includes(id)) run.gateProgress[id] = g.skipKnown;
-  const i = run.gateProgress[id] ?? 0;
+  const i = nextGateStep(run, id); // 회귀 지식: 지난 생에 넘어 본 관문은 지름길
   const step = g.steps[i];
+  if (!step) return false;
   run.day += GATE_STEP_DAYS;
   if (step.event) {
     run.seenEvents.push(step.event);
-    run.event = { id: step.event, result: null, gate: id };
+    run.event = { id: step.event, result: null, gate: id, gateStep: i };
     run.phase = 'event';
     return true;
   }
@@ -140,7 +150,7 @@ export function startGate(run, id) {
   const enemyId = pool[Math.floor(run.rng() * pool.length)];
   const tier = ENEMIES[enemyId].tier;
   run.lastEnemy = enemyId;
-  run.encounter = { enemyId, tier, scale: gateScale(run.day, tier), gate: id };
+  run.encounter = { enemyId, tier, scale: gateScale(run.day, tier), gate: id, gateStep: i };
   run.phase = 'battle';
   return true;
 }
@@ -153,10 +163,10 @@ export function gateScale(day, tier) {
 }
 
 // 관문 한 칸을 넘음 (run.js finishBattle·leaveEvent 가 부름). 결과 문장들
-export function advanceGate(run, id) {
+export function advanceGate(run, id, step = null) {
   const g = GATES[id];
   run.gateProgress ??= {};
-  const i = (run.gateProgress[id] ?? 0) + 1;
+  const i = Math.max(run.gateProgress[id] ?? 0, Number.isInteger(step) ? step : run.gateProgress[id] ?? 0) + 1;
   run.gateProgress[id] = i;
   const notes = [];
   const ms = g.milestones?.[i];

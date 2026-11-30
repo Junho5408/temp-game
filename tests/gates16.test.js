@@ -223,7 +223,7 @@ test('관문 중간 저장·불러오기: 진행·맹세·배운 류파가 남�
   bad.learned = ['hwasan', 'fake'];
   const fixed = parseRun(JSON.stringify(bad));
   assert.deepEqual(fixed.gateProgress, { banditRaid: 2 });
-  assert.deepEqual(fixed.gatesDone, ['tourney']);
+  assert.deepEqual(fixed.gatesDone, ['tourney', 'banditRaid'], '다 넘은 진행이면 넘은 것으로');
   assert.deepEqual(fixed.learned, ['hwasan']);
 });
 
@@ -243,4 +243,63 @@ test('길 목록: 맹세에 따라 적대가 된 곳은 못 감', () => {
   run.day = 40;
   run.gates.push('alliance');
   assert.equal(travelOptions(run).find((o) => o.to === 'alliance').open, false);
+});
+
+test('리뷰 16: 지름길로 들어가 져도 반대쪽 관문은 열려 있고, 이기면 그 칸까지 넘은 것', () => {
+  const run = world({ knownGates: ['banditRaid'] });
+  run.day = 20;
+  run.place = 'bandit';
+  playStep(run, 'banditRaid', { lose: true });
+  assert.equal(run.gateProgress.banditRaid ?? 0, 0);
+  assert.equal(gateOpen(run, 'banditJoin').open, true);
+  run.hp = run.maxHp;
+  playStep(run, 'banditRaid');
+  assert.ok(run.gatesDone.includes('banditRaid'), '지름길: 총채주 한 판으로 넘음');
+});
+
+test('리뷰 16: 관문에서 져도 싸움 중 쓴 은자는 나감, 비무대회 결승은 25일까지, 전선은 90일까지', () => {
+  const run = world();
+  run.place = 'city';
+  run.day = 15;
+  run.gold = 100;
+  startGate(run, 'tourney');
+  const b = startEncounter(run);
+  b.goldGained = -60;
+  b.phase = 'lost';
+  finishBattle(run, b);
+  assert.equal(run.gold, 40);
+  const t = world();
+  t.place = 'city';
+  t.gateProgress = { tourney: 2 };
+  t.day = 24;
+  assert.equal(gateOpen(t, 'tourney').open, true, '결승은 창 뒤에도');
+  t.day = 26;
+  assert.equal(gateOpen(t, 'tourney').open, false);
+  t.gateProgress = {};
+  t.day = 23;
+  assert.equal(gateOpen(t, 'tourney').open, false, '예선은 22일까지');
+  const f = world();
+  f.faction = 'orthodox';
+  f.day = 91;
+  assert.equal(gateOpen(f, 'frontNorth').open, false);
+});
+
+test('리뷰 16: 다 넘은 진행이 든 망가진 저장은 넘은 것으로, 사파 할인은 흑도에서만', async () => {
+  const run = world();
+  const bad = JSON.parse(serializeRun(run));
+  bad.gateProgress = { tourney: 3 };
+  bad.gatesDone = [];
+  const back = parseRun(JSON.stringify(bad));
+  assert.ok(back.gatesDone.includes('tourney'));
+  assert.equal(gateOpen(back, 'tourney').open, false);
+  const { makeShop } = await import('../src/core/run.js');
+  const u = world();
+  u.faction = 'unorthodox';
+  u.place = 'city';
+  const a = makeShop(u).items.map((i) => i.price);
+  const v = world();
+  v.faction = 'unorthodox';
+  v.place = 'heukdo';
+  const c = makeShop(v).items.map((i) => i.price);
+  assert.ok(c.reduce((x, y) => x + y, 0) < a.reduce((x, y) => x + y, 0));
 });

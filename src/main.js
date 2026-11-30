@@ -440,6 +440,7 @@ async function showStep() {
         if (battleCtx) battleCtx.shown = { gold: Math.max(0, run.gold + (b.goldGained ?? 0)) };
         finishBattle(run, b);
         newClues = collectClues({ banner: false });
+        if (run.mode === 'world' && learnAll(meta, 'gates', run.gatesDone)) saveMeta(); // 넘은 관문 (그날 밤 직전에 넘어도 남게 — 리뷰 16)
         if (learnAll(meta, 'foes', run.knownFoes)) saveMeta(); // 싸워 본 고수·두목 (11-C)
         if (run.phase === 'defeat') {
           // 쓰러짐: 기억 후보까지 바로 기록 (새로고침하면 기억 고르기로 — BUG-002)
