@@ -48,6 +48,17 @@ function classCard(run, rng, rarity = 'uncommon') {
   return list.length ? list[Math.floor(rng() * list.length)] : null;
 }
 // 행낭이 가득 찼을 때 꼬리말
+// 무작위 카드 n장 연마 (soohaCamp·cave 와 같은 방식)
+function upgradeMany(run, rng, n) {
+  const names = [];
+  for (let i = 0; i < n; i++) {
+    const name = upgradeOne(run, rng);
+    if (!name) break;
+    names.push(name);
+  }
+  return names;
+}
+
 function bagFull(kept, name) {
   return kept ? '' : ` (행낭이 가득 차 ${josa(name, '은/는')} 두고 왔다.)`;
 }
@@ -166,6 +177,7 @@ export const EVENTS = {
         hint: '체력 +10 · 행낭에 연막탄',
         needClue: 'envoy',
         effect(run, rng, api) {
+          api.addBond('sooha', 1); // 12단계 인연
           const healed = heal(run, 10);
           const kept = api.addItem('smoke');
           return '"무림맹 사람이 뭘 그리 서두르나." 사내가 우뚝 멈췄다. "…내가 맹 사람인 걸 어찌 아시오?"\n'
@@ -189,6 +201,7 @@ export const EVENTS = {
         label: '그날 밤에 대해 경고한다',
         hint: '행낭에 연막탄 · 그는 믿을까?',
         effect(run, rng, api) {
+          api.addBond('sooha', 1); // 12단계 인연
           const kept = api.addItem('smoke');
           return `"백 일 뒤 청운객잔에 가지 마시오." 진소하는 한참 나를 보더니 연막탄 하나를 건넸다.\n"이상한 사람이군. 쓸 일이 생기면 쓰시오."${kept ? '' : '\n(행낭이 가득 차서 돌려주었다.)'}`;
         },
@@ -213,7 +226,8 @@ export const EVENTS = {
         label: '토벌대 진로가 새고 있다고 귀띔한다',
         hint: '은자 +30 · 무작위 카드 1장 연마',
         needClue: 'leak',
-        effect(run, rng) {
+        effect(run, rng, api) {
+          api.addBond('sooha', 1); // 12단계 인연
           run.gold += 30;
           const name = upgradeOne(run, rng);
           return '"…맹 안에서 샌다고? 증좌 없이 할 말은 아니오." 진소하의 눈빛이 굳었다.\n'
@@ -394,6 +408,7 @@ export const EVENTS = {
         label: '몰래 길을 터 준다',
         hint: '체력 +10 · 진소하가 무언가를 건넨다',
         effect(run, rng, api) {
+          api.addBond('sooha', 1); // 12단계 인연
           const healed = Math.min(run.maxHp - run.hp, 10);
           run.hp += healed;
           const kept = api.addItem('geumchang');
@@ -414,6 +429,7 @@ export const EVENTS = {
         hint: '체력 +12 · 은자 +20 · 진소하가 무언가를 건넨다',
         needClue: 'payer',
         effect(run, rng, api) {
+          api.addBond('sooha', 1); // 12단계 인연
           const healed = heal(run, 12);
           run.gold += 20;
           const kept = api.addItem('geumchang');
@@ -649,6 +665,7 @@ export const EVENTS = {
         hint: '은자 +30 · 무작위 카드 1장 연마 · 곁 단서',
         needClue: 'request',
         effect(run, rng, api) {
+          api.addBond('sooha', 1); // 12단계 인연
           api.addClue('tryst');
           run.gold += 30;
           const name = upgradeOne(run, rng);
@@ -725,7 +742,8 @@ export const EVENTS = {
         label: '빗장 값을 보태 준다',
         hint: '은자 -15 · 체력 +12',
         disabled: (run) => run.gold < 15,
-        effect(run) {
+        effect(run, rng, api) {
+          api.addBond('boki', 1); // 12단계 인연
           run.gold -= 15;
           const healed = heal(run, 12);
           return '"손님, 복 받으실 거예요!" 복이가 품에서 식은 주먹밥을 꺼내 주었다. 국수 육수로 지은 밥이란다.\n'
@@ -747,6 +765,7 @@ export const EVENTS = {
         hint: '체력 +10 · 행낭에 금창약',
         needClue: 'note',
         effect(run, rng, api) {
+          api.addBond('boki', 1); // 12단계 인연
           const healed = heal(run, 10);
           const kept = api.addItem('geumchang');
           return '"네? 비 오는 밤이요? 에이, 그런 날 쉬면 국수는 누가 말아요." 복이가 웃다가 내 얼굴을 보고 멈췄다.\n'
@@ -905,6 +924,7 @@ export const EVENTS = {
     ],
   },
   // ── 마교 3구역 · 74~82일: 혈영대가 베지 말고 쫓으라는 흰 옷 — 진소하 ──
+  // 12단계: 같은 판 2구역에서 soohaCaptive 를 봤으면 그가 주인공을 알아봄 (설정 감수 S-LR-01)
   datedSoohaFront: {
     story: true,
     npc: 'sooha',
@@ -919,10 +939,16 @@ export const EVENTS = {
         label: '혈영대보다 먼저 가서 길을 일러 준다',
         hint: '체력 +6 · 행낭에 연막탄',
         effect(run, rng, api) {
+          api.addBond('sooha', 1);
           const healed = heal(run, 6);
           const kept = api.addItem('smoke');
-          return '사내 앞을 가로막았다. 그가 검을 반쯤 뽑았다. "남쪽 고개는 혈영대가 보오. 동쪽 물길로 가시오."\n'
-            + '검이 멈췄다. "…마교가 나를 왜 돕소?" 그가 연막탄 하나를 던져 주고 사라졌다.\n'
+          const seen = (run.seenEvents ?? []).includes('soohaCaptive');
+          return (seen
+            ? '사내 앞을 가로막았다. 그가 검을 반쯤 뽑다가 멈췄다. "…강변 우리 앞의 그 서열 1위로군."\n'
+              + '"남쪽 고개는 혈영대가 보오. 동쪽 물길로 가시오." 그가 한참 나를 보았다. "…이유는 묻지 않겠소."\n'
+              + '그가 연막탄 하나를 던져 주고 사라졌다.\n'
+            : '사내 앞을 가로막았다. 그가 검을 반쯤 뽑았다. "남쪽 고개는 혈영대가 보오. 동쪽 물길로 가시오."\n'
+              + '검이 멈췄다. "…마교가 나를 왜 돕소?" 그가 연막탄 하나를 던져 주고 사라졌다.\n')
             + `체력을 ${healed} 회복했다.${bagFull(kept, '연막탄')}`;
         },
       },
@@ -940,16 +966,338 @@ export const EVENTS = {
         hint: '체력 +12 · 은자 +20 · 행낭에 금창약 · 곁 단서',
         needClue: 'request',
         effect(run, rng, api) {
+          api.addBond('sooha', 1);
           api.addClue('tryst');
           const healed = heal(run, 12);
           run.gold += 20;
           const kept = api.addItem('geumchang');
-          return '"청운객잔에서 당신을 기다리는 건 혈영대요." 사내가 우뚝 섰다. "…그 접선을 어찌 아시오."\n'
+          const seen = (run.seenEvents ?? []).includes('soohaCaptive');
+          return (seen
+            ? '"청운객잔에서 당신을 기다리는 건 혈영대요." 사내가 우뚝 섰다.\n'
+              + '"…강변 우리의 그 서열 1위로군. 그 접선은 어찌 아시오."\n'
+            : '"청운객잔에서 당신을 기다리는 건 혈영대요." 사내가 우뚝 섰다. "…그 접선을 어찌 아시오."\n')
             + '그가 칼자루를 쥐었다. "그믐 밤의 일은 수뇌부 몇 분만 아오."\n'
             + '"혈영대를 부른 서찰에도 흰 학 인장이 있었소."\n'
             + '사내의 얼굴이 굳었다. "흰 학은 맹 어른들의 문양이오. …증좌 없이 명은 못 어기오."\n'
             + '"다만 그 밤엔 뒷문 가까이 앉으리다." 그가 금창약과 은자 20냥을 두고 사라졌다.\n'
             + `체력을 ${healed} 회복했다.${bagFull(kept, '금창약')}`;
+        },
+      },
+    ],
+  },
+  // ══ 12단계 인연 장면 (비날짜 이야기 기연, 앞 대사 script.js BOND_INTRO) ══
+  // ── 정파 2구역 · 녹림 토벌: 산길에서 산적에게 붙잡힌 복이 ──
+  bokiRoad: {
+    story: true,
+    npc: 'boki',
+    intro: 'bokiRoad',
+    route: 'orthodox',
+    zone: 1,
+    minRow: 4, // soohaCamp(2) 다음
+    title: '산길의 국수 지게',
+    text: '토벌대가 지나는 산길 아래, 국수 면을 실은 지게가 엎어져 있다.\n산적 둘이 밀가루 포대 위에 올라앉아 점소이를 을러댄다.',
+    options: [
+      {
+        label: '산적을 쫓아내고 지게를 세워 준다',
+        hint: '체력 -5 · 행낭에 해독산',
+        effect(run, rng, api) {
+          damage(run, 5);
+          api.addBond('boki', 1);
+          const kept = api.addItem('antidote');
+          return '산적 하나가 밀가루 포대를 휘둘렀다. 둘 다 하얗게 뒤집어쓰고서야 달아났다.\n'
+            + '"손님 덕에 살았어요! 이거, 산채엔 독 쓰는 사람이 많대서 챙겨 온 건데 드릴게요!"\n'
+            + '"청운객잔 오시면 국수 공짜예요! 꼭이요!" (…그 국수, 한 번도 끝까지 못 먹었다.)'
+            + bagFull(kept, '해독산');
+        },
+      },
+      {
+        label: '토벌대 깃발만 흔들어 보이고 지나간다',
+        hint: '아무 일도 없음',
+        effect() {
+          return '깃발을 보자 산적들이 지게를 버리고 달아났다.\n'
+            + '점소이는 아무도 없는 산길에 대고 연신 절을 했다. "산신령님, 고맙습니다!" (…산신령은 아니다.)';
+        },
+      },
+      {
+        label: '"주인 어른이 요즘 이상하지 않으냐"고 묻는다',
+        hint: '체력 +10 · 행낭에 금창약',
+        needClue: 'innkeeper',
+        effect(run, rng, api) {
+          api.addBond('boki', 1);
+          const healed = heal(run, 10);
+          const kept = api.addItem('geumchang');
+          return '산적을 쫓고 지게를 세워 주며 물었다. 복이가 눈을 동그랗게 떴다. "어떻게 아셨어요?"\n'
+            + '"손님도 없는데 빗장을 쇠로 바꾸고, 달력 맨 끝 그믐에만 동그라미를 세 겹 쳐 놨어요."\n'
+            + '"…그날 밤엔 부엌에 붙어 있어라." "에이, 그날 오시면 곱빼기 해 드릴게요!"\n'
+            + '(…곱빼기를 다 먹을 때까지 살아 있어야 할 텐데.) 복이가 주인 몰래 챙긴 금창약을 쥐여 주었다.\n'
+            + `체력을 ${healed} 회복했다.${bagFull(kept, '금창약')}`;
+        },
+      },
+    ],
+  },
+  // ── 정파 3구역 · 마교 침공 저지: 싸움에 끼지 않고 혈영대를 지켜보는 연화 ──
+  rivalGate: {
+    story: true,
+    npc: 'rival',
+    intro: 'rivalGate',
+    route: 'orthodox',
+    zone: 2,
+    minRow: 5, // junoGate(3) 다음
+    title: '벼랑 위의 붉은 끈',
+    text: '벼랑 아래 관문에서 함성이 오른다. 여인은 그쪽을 보지 않는다.',
+    options: [
+      {
+        label: '한 수 겨뤄 본다',
+        hint: '체력 -8 · 고급 무공 1장',
+        effect(run, rng, api) {
+          damage(run, 8);
+          const id = classCard(run, rng);
+          if (id) api.addCard(id);
+          return '곡도가 붉은 끈처럼 휘어 들어왔다. 세 합 만에 옆구리가 베였다.\n'
+            + '"정파치고는 손속이 지저분하네. 칭찬이야. 연화야. 기억해 둬."\n'
+            + (id ? `그 곡도의 길이 눈에 남았다. ${josa(`『${CARDS[id].name}』`, '을/를')} 익혔다.` : '그 곡도의 길을 눈에 담았다.');
+        },
+      },
+      {
+        label: '저 검은 옷들이 어디로 가는지 일러 준다',
+        hint: '체력 +8 · 행낭 물품 1개',
+        effect(run, rng, api) {
+          api.addBond('yeonhwa', 1);
+          const healed = heal(run, 8);
+          const id = api.randomItem();
+          const kept = api.addItem(id);
+          return `"혈영대다. ${daysLeft(run)}일 뒤 밤, 저 산길 끝 객잔으로 간다." 여인이 곡도를 고쳐 쥐었다. "…그걸 어떻게 알아?"\n`
+            + '"가 봤다." "흥. 거짓말 같은데, 거짓말하는 얼굴은 아니네."\n'
+            + '"빚은 안 지고 살아. …연화. 다음에 보면 그렇게 불러."\n'
+            + `여인이 ${josa(CONSUMABLES[id].name, '을/를')} 던지고 벼랑 아래로 사라졌다. 체력을 ${healed} 회복했다.`
+            + bagFull(kept, CONSUMABLES[id].name);
+        },
+      },
+      {
+        label: '혈영대를 부른 서찰의 인장을 말해 준다',
+        hint: '최대 체력 +4 · 은자 +25 · 행낭 물품 1개',
+        needClue: 'request',
+        effect(run, rng, api) {
+          api.addBond('yeonhwa', 1);
+          run.maxHp += 4;
+          run.hp += 4;
+          run.gold += 25;
+          const id = api.randomItem();
+          const kept = api.addItem(id);
+          return '"저놈들을 부른 서찰엔 흰 학 인장이 찍혀 있었다. 교주 것이 아니다." 여인의 눈이 가늘어졌다.\n'
+            + '"대주 탁자에 쌓이던 그 서찰… 바깥 손이었다고? 웃기지도 않네."\n'
+            + '"좋아, 그 끝은 내가 직접 볼게. 난 연화. 다음엔 내가 먼저 아는 척해 줄게."\n'
+            + `연화가 은자 25냥과 ${josa(CONSUMABLES[id].name, '을/를')} 던져 주었다. 최대 체력이 4 늘었다.`
+            + bagFull(kept, CONSUMABLES[id].name);
+        },
+      },
+    ],
+  },
+  // ── 사파 3구역 · 지부 습격: 지부로 가는 길의 분타, 서고를 뒤지는 연화 ──
+  rivalHall: {
+    story: true,
+    npc: 'rival',
+    intro: 'rivalHall',
+    route: 'unorthodox',
+    zone: 2,
+    minRow: 2,
+    title: '분타 서고의 붉은 끈',
+    text: '불똥이 서가로 옮겨붙는다. 여인은 아랑곳없이 다음 서찰함에 손을 뻗는다.\n사파 연합 차림은 아니다.',
+    options: [
+      {
+        label: '맹의 고수로 알고 덤빈다',
+        hint: '체력 -8 · 고급 무공 1장',
+        effect(run, rng, api) {
+          damage(run, 8);
+          const id = classCard(run, rng);
+          if (id) api.addCard(id);
+          return '다섯 합 만에 서가 하나가 통째로 무너졌다. 둘 다 재를 뒤집어썼다.\n'
+            + '"맹 사람 아니거든? 사파 주제에 제법이네. 다음엔 불 없는 데서 붙자. 연화라고 하면 알 거야."\n'
+            + (id ? `곡도에 베인 자리가 욱신거린다. 대신 ${josa(`『${CARDS[id].name}』`, '을/를')} 익혔다.` : '곡도에 베인 자리가 욱신거린다.');
+        },
+      },
+      {
+        label: '같이 서찰함을 뒤진다',
+        hint: '은자 +25 · 무작위 카드 1장 연마',
+        effect(run, rng, api) {
+          api.addBond('yeonhwa', 1);
+          run.gold += 25;
+          const name = upgradeOne(run, rng);
+          return '"뭘 찾지." "혈영대 대주한테 오는 서찰. 교 안에선 끝이 안 보여서, 밖에서 찾는 중이야."\n'
+            + '둘이서 서찰함 스무 개를 뒤엎었다. 나온 건 은자 주머니 하나뿐이었다.\n'
+            + '"…서찰 한 장 안 남겼네. 지독하게 깔끔한 놈이야."\n'
+            + '"너, 손 빠르네. 연화야. 다음에도 같이 뒤지든가."\n'
+            + `은자 25냥을 나눠 받았다.${name ? ` 『${name}』 연마.` : ''}`;
+        },
+      },
+      {
+        label: '흰 학 문양부터 찾아보라고 일러 준다',
+        hint: '체력 +10 · 은자 +20 · 행낭 물품 1개',
+        needClue: 'payer',
+        effect(run, rng, api) {
+          api.addBond('yeonhwa', 1);
+          const healed = heal(run, 10);
+          run.gold += 20;
+          const id = api.randomItem();
+          const kept = api.addItem(id);
+          return '"서찰을 찾으려면 흰 학 문양부터 봐라." 여인이 손을 멈췄다. "흰 학? 맹 어른들이 두루 쓰는 문양이잖아."\n'
+            + '"…알았어, 눈여겨볼게. 너 사파 맞아? 하는 말이 꼭 맹 사람 같아."\n'
+            + '"이건 정보 값. 연화한테 빚진 놈은 없어."\n'
+            + `은자 20냥과 ${josa(CONSUMABLES[id].name, '을/를')} 받았다. 체력을 ${healed} 회복했다.`
+            + bagFull(kept, CONSUMABLES[id].name);
+        },
+      },
+    ],
+  },
+  // ── 사파 3구역 · 지부 습격: 분타에서 다친 맹 사람들을 감싸는 진소하 ──
+  soohaHall: {
+    story: true,
+    npc: 'sooha',
+    intro: 'soohaHall',
+    route: 'unorthodox',
+    zone: 2,
+    minRow: 6, // rivalHall(2) 다음
+    title: '불길 속의 흰 옷',
+    text: '불타는 분타 마당. 연합 졸개들이 흰 옷의 순찰사를 에워쌌다.\n그는 등 뒤의 다친 맹 사람들을 감싸고 물러서지 않는다.',
+    options: [
+      {
+        label: '졸개들을 물리고 뒷길을 터 준다',
+        hint: '체력 -6 · 행낭에 홍삼편',
+        effect(run, rng, api) {
+          damage(run, 6);
+          api.addBond('sooha', 1);
+          const kept = api.addItem('ginseng');
+          return '"이 사람들은 내 몫이다. 물러가." 졸개 몇이 덤볐고, 주먹 몇 대를 맞고서야 길이 열렸다.\n'
+            + '순찰사가 다친 이를 업으며 말했다. "사파에게 목숨을 빚지다니. …언젠가 갚으리다."\n'
+            + `그가 품에서 홍삼편 하나를 꺼내 던졌다.${bagFull(kept, '홍삼편')}`;
+        },
+      },
+      {
+        label: '혼전에 끼어 분타 금고를 턴다',
+        hint: '사파식 · 은자 +40 · 체력 -6',
+        effect(run) {
+          damage(run, 6);
+          run.gold += 40;
+          return '흰 옷과 졸개들이 뒤엉킨 사이 분타 금고를 털었다. 은자 40냥.\n'
+            + '돌아보니 순찰사는 다친 이들을 업고 뒷문으로 빠진 뒤였다. 팔에 누구 것인지 모를 칼자국이 남았다.';
+        },
+      },
+      {
+        label: '"그믐 밤 접선엔 칼을 뽑아 두라"고 이른다',
+        hint: '체력 +12 · 은자 +20 · 무작위 카드 1장 연마',
+        needClue: 'tryst',
+        effect(run, rng, api) {
+          api.addBond('sooha', 1);
+          const healed = heal(run, 12);
+          run.gold += 20;
+          const name = upgradeOne(run, rng);
+          return '졸개들을 물리고 순찰사 곁을 스치며 낮게 말했다. "그믐 밤 청운객잔. 맹주의 사람은 오지 않소."\n'
+            + '순찰사의 검 끝이 떨렸다. "…그 접선을 어찌 아시오." "칼은 뽑아 두고 앉으시오. 등은 비우지 말고."\n'
+            + '"명은 명이오." 한참 뒤 그가 덧붙였다. "…다만 칼은 무릎 위에 두리다."\n'
+            + `그가 남긴 은자 20냥을 챙겼다. 체력을 ${healed} 회복했다.${name ? ` 『${name}』 연마.` : ''}`;
+        },
+      },
+    ],
+  },
+  // ── 마교 2구역 · 중원 진출: 서열을 잃고도 행렬 끝에 따라붙은 연화 (1구역 두목전 뒤) ──
+  rivalRiver: {
+    story: true,
+    npc: 'rival',
+    intro: 'rivalRiver',
+    route: 'demonic',
+    zone: 1,
+    minRow: 1, // junoInn(3)보다 먼저 — 서열전 직후
+    title: '행렬 끝의 붉은 끈',
+    text: '연화가 곡도를 닦다 말고 턱짓으로 공터를 가리킨다. 한 판 더 하자는 뜻이다.',
+    options: [
+      {
+        label: '대련 청을 받아 준다',
+        hint: '체력 -8 · 무작위 카드 2장 연마',
+        effect(run, rng, api) {
+          damage(run, 8);
+          api.addBond('yeonhwa', 1);
+          const names = upgradeMany(run, rng, 2);
+          return '"진 사람 청을 받아 주는 놈은 처음이네." 모닥불이 사그라들 때까지 합을 나눴다.\n'
+            + '"…다음 서열전 땐 내가 이겨. 그때까지 죽지 마."'
+            + (names.length ? `\n『${names.join('』, 『')}』 연마.` : '');
+        },
+      },
+      {
+        label: '"따라오지 마라" 하고 돌아선다',
+        hint: '체력 +10',
+        effect(run) {
+          const healed = heal(run, 10);
+          return '"명령하지 마. 서열은 졌어도 발은 내 거야." 연화는 그래도 행렬 끝을 떠나지 않았다.\n'
+            + `앞쪽 막사에서 한숨 푹 잤다. 체력을 ${healed} 회복했다.`;
+        },
+      },
+      {
+        label: '혈영대에 서찰을 보내는 손을 같이 쫓자고 한다',
+        hint: '최대 체력 +4 · 은자 +20 · 행낭 물품 1개',
+        needClue: 'sender',
+        effect(run, rng, api) {
+          api.addBond('yeonhwa', 1);
+          run.maxHp += 4;
+          run.hp += 4;
+          run.gold += 20;
+          const id = api.randomItem();
+          const kept = api.addItem(id);
+          return '"대주에게 서찰이 온다 했지. 교주 것도 아닌 서찰이. 그게 혈영대를 어디로 보내는지, 같이 보자."\n'
+            + '곡도가 멈췄다. "…서열전에서 흘린 말을 여태 쥐고 있었어? 집요하네."\n'
+            + '"좋아. 교 안쪽은 내가 볼게. 대신 뭐가 나오면 나한테 먼저 말해."\n'
+            + `연화가 은자 20냥과 ${josa(CONSUMABLES[id].name, '을/를')} 던졌다. 최대 체력이 4 늘었다.`
+            + bagFull(kept, CONSUMABLES[id].name);
+        },
+      },
+    ],
+  },
+  // ── 마교 2구역 · 중원 진출: 포로로 잡힌 맹 순찰사 진소하 (같은 판 datedSoohaFront 가 알아봄) ──
+  soohaCaptive: {
+    story: true,
+    npc: 'sooha',
+    intro: 'soohaCaptive',
+    route: 'demonic',
+    zone: 1,
+    minRow: 6, // junoInn(3) 다음
+    title: '포로 우리의 흰 옷',
+    text: '집사가 횃불을 들고 우리 앞을 지킨다. 묶인 사내는 고개를 숙인 채 눈만 들어 이쪽을 본다.',
+    options: [
+      {
+        label: '서열 1위의 이름으로 데려간다',
+        hint: '체력 +8 · 행낭에 연막탄',
+        effect(run, rng, api) {
+          api.addBond('sooha', 1);
+          const healed = heal(run, 8);
+          const kept = api.addItem('smoke');
+          return '"이 포로는 내가 데려간다. 장로께는 내가 말한다." 집사가 입술을 깨물었다. "…서열 1위의 뜻이라면."\n'
+            + '갈대숲에서 밧줄을 끊어 주었다. "마교가 어째서 나를 놓아주는 거요." "언젠가 갚을 날이 올 거요."\n'
+            + '사내는 한참 나를 보다가 소매에서 연막탄 하나를 꺼냈다. "…숨겨 둔 건 이것뿐이오."\n'
+            + `체력을 ${healed} 회복했다.${bagFull(kept, '연막탄')}`;
+        },
+      },
+      {
+        label: '집사에게 맡겨 둔다',
+        hint: '은자 +30',
+        effect(run) {
+          run.gold += 30;
+          return '"서열 1위께서 잡으신 걸로 올리겠습니다." 집사가 공을 치하하며 은자 30냥을 내밀었다.\n'
+            + '이튿날 아침, 우리는 비어 있었다. 밧줄은 이로 끊겨 있었다. (…질긴 사내다.)';
+        },
+      },
+      {
+        label: '"품에 없는 그것을 꼭 쥐고 가라"고 귀띔한다',
+        hint: '체력 +12 · 은자 +20 · 행낭에 연막탄',
+        needClue: 'note',
+        effect(run, rng, api) {
+          api.addBond('sooha', 1);
+          const healed = heal(run, 12);
+          run.gold += 20;
+          const kept = api.addItem('smoke');
+          return `집사를 물리고 낮게 말했다. "품에 없는 그것. ${daysLeft(run)}일 뒤 밤, 청운객잔까지 꼭 쥐고 가시오."\n`
+            + '사내의 얼굴에서 핏기가 가셨다. "…당신, 그걸 어찌 아시오." "그걸 노리는 칼에 한 번 죽어 봤소."\n'
+            + '"…?" (…말이 헛나갔다.) 밧줄을 끊어 주자, 그가 소매에 숨긴 연막탄을 내밀고 갈대숲으로 사라졌다.\n'
+            + '집사가 거둬 둔 그의 노잣돈은 내 몫이 되었다.\n'
+            + `체력을 ${healed} 회복했다.${bagFull(kept, '연막탄')}`;
         },
       },
     ],

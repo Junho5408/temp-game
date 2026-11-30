@@ -22,7 +22,7 @@ import { DAY_LIMIT, daysLeft } from './core/calendar.js';
 import {
   PROLOGUE_INTRO, PROLOGUE_AFTER_THUG, PROLOGUE_DEATH, TUTORIAL_1_HINTS, TUTORIAL_2_HINTS,
   wakeLines, deathLines, CLUES, zone1Start, battleIntro, battleOutro, npcIntro,
-  zoneIntro, zoneClearLines, zoneName, zoneBackground, trueBridgeLines, trueEndingLines, ENDING, SPEAKERS, nightfallLines, endingFragments,
+  zoneIntro, zoneClearLines, zoneName, zoneBackground, trueBridgeLines, trueEndingLines, ENDING, SPEAKERS, nightfallLines, endingFragments, finaleLines, withFragments,
 } from './story/script.js';
 import { playDialogue } from './ui/dialogue.js';
 import {
@@ -135,7 +135,8 @@ async function replayEnding() {
   const pe = meta.pendingEnding;
   scene.setBackground('inn');
   setScreen('story');
-  await playDialogue(pe.kind === 'true' ? trueEndingLines(meta.clues) : ENDING);
+  const r = { allies: pe.allies ?? [] }; // 엔딩 다시 보기: 그 판에 함께한 이들 (12단계)
+  await playDialogue(pe.kind === 'true' ? withFragments(trueEndingLines(meta.clues), 'true', meta, r) : withFragments(ENDING, 'normal', meta, r));
   setScreen('panel');
   renderEnd({
     phase: 'victory', trueWin: pe.kind === 'true', floor: pe.floor, battlesWon: pe.battlesWon, deck: { length: pe.deck }, gold: pe.gold,
@@ -355,7 +356,15 @@ async function showStep() {
       const clue = ENEMIES[enemyId].clue;
       const known = !!clue && meta.clues.includes(clue);
       const b = startEncounter(run);
-      const intro = battleIntro(enemyId, known);
+      // 그날 밤 귀면 앞: 인연이 함께하는 조각 (12단계 finaleLines)
+      const intro = enemyId === 'gwimyeon' && run.encounter.final
+        ? finaleLines(meta, { allies: run.allies ?? [], giftKept: run.bokiGift !== false })
+        : battleIntro(enemyId, known);
+      if (enemyId === 'gwimyeon' && (run.allies ?? []).includes('sooha') && !meta.met?.soohaNamed) {
+        // 그날 밤 함께 싸우며 이름을 밝혔음 (12단계)
+        meta.met.soohaNamed = 1;
+        saveMeta();
+      }
       if (intro) {
         // "쾅―" 으로 시작하는 줄이 있으면 그 순간 적이 들이닥침
         const burst = intro.findIndex((l) => l.text.startsWith('쾅'));
@@ -413,8 +422,9 @@ async function showStep() {
       // 진엔딩 판: 귀면이 쓰러지면 일반 엔딩 대신 백리현 등장 장면 (다음 전투 시작에서 — encounter.bridge)
       const outro = result !== 'won' ? null
         : enemyId === 'gwimyeon' && run.trueEnding ? null
-          : enemyId === 'baekri' ? trueEndingLines(meta.clues)
-            : battleOutro(enemyId, known);
+          : enemyId === 'baekri' ? withFragments(trueEndingLines(meta.clues), 'true', meta, run) // 결말 조각 (12단계)
+            : enemyId === 'gwimyeon' ? withFragments(battleOutro(enemyId, known), 'normal', meta, run)
+              : battleOutro(enemyId, known);
       if (outro) {
         setScreen('story');
         await playDialogue(outro);

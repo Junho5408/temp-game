@@ -4,8 +4,10 @@
 // 장면 사이의 전투·연출은 main.js 가 순서대로 이어 붙임
 import { josa } from '../core/josa.js';
 import { TRUE_CLUES } from '../core/routes.js';
+import { finaleAllies } from '../core/bonds.js';
 
 export const SPEAKERS = {
+  redCord: { name: '붉은 끈의 여인', art: 'boss-rival', glyph: '華' }, // 12단계: 아직 이름을 모르는 연화 (붉은 머리끈)
   crane: { glyph: '鶴', name: '흰 학의 귀빈' }, // 11단계 날짜 사건. 정체(백리현)는 진엔딩 전까지 숨김 — 그림 없음
   me: { name: '나', art: 'orthodox-sword' },
   narr: { name: '' },
@@ -518,17 +520,6 @@ export function trueEndingLines(clues = []) {
   });
 }
 
-// 결말 조각 (12단계): 인연에 따라 엔딩 끝에 붙는 장면 — 대본은 12단계 초안에서 채움
-export function endingFragments(kind, meta, run) {
-  return [];
-}
-
-// 모은 결말 (12단계, 기록 화면): 결말·결말 조각 id → 제목
-export const ENDING_TITLES = {
-  normal: '그날 밤을 넘기다',
-  true: '백 일 뒤의 아침',
-};
-
 export const ENDING = [
   { who: 'gwimyeon', text: '크윽… 이름도 없는 놈에게…' },
   { who: 'gwimyeon', text: '…어리석은 놈. 누가 우리를 보냈는지… 아느냐…' },
@@ -866,9 +857,10 @@ const DATED_INTRO = {
     { who: 'gwimyeon', text: '흰 옷에 검. 그것만 보고 벤다. 얼굴은 볼 것 없다.' },
     think('(…그래서 나였군. 놈들은 벌써 나를 몇 번이나 베고 있다.)'),
   ],
-  // 마교 3구역 · 전선을 넘는 흰 옷
-  soohaFront: (n, meta) => {
+  // 마교 3구역 · 전선을 넘는 흰 옷 (run: 같은 판 2구역에서 soohaCaptive 를 봤으면 서로 알아봄 — 12단계)
+  soohaFront: (n, meta, run = null) => {
     const who = soohaWho(meta);
+    const seen = (run?.seenEvents ?? []).includes('soohaCaptive');
     return [
       { who: 'narr', text: '결전이 한창인 날. 혈영대 전령이 진영마다 같은 말을 외치고 다닌다.' },
       { who: 'assassin', text: '흰 옷에 검을 찬 자를 보면 알려라! 베지는 말고, 어디로 가는지만!' },
@@ -877,9 +869,12 @@ const DATED_INTRO = {
       who === 'soohaNamed'
         ? think('(베지 말라고? …저 흰 옷은 진소하다. 놈들은 그를 그날 밤 객잔까지 몰고 갈 셈이다.)')
         : think('(베지 말라고? 놈들은 저 흰 옷을 그날 밤 객잔까지 몰고 갈 셈이다.)'),
+      ...(seen ? [think('(강변 우리에서 빠져나간 그 사내다. 그 몸으로 용케 전선까지 왔군.)')] : []),
       think('(남은 날은 스무 날 남짓.)'),
       ...(knows(meta, 'tryst') ? [think('(그믐 밤의 접선. 저 사내는 위에서 부른 길을 그대로 걷고 있다.)')] : []),
-      ...(n >= 4 ? [{ who: 'narr', text: '전선 너머, 흰 옷의 사내가 걸음을 멈추고 이쪽을 오래 바라본다.' }] : []),
+      ...(seen
+        ? [{ who: 'narr', text: '전선 너머, 흰 옷의 사내가 이쪽을 알아보고 잠깐 걸음을 멈춘다.' }]
+        : n >= 4 ? [{ who: 'narr', text: '전선 너머, 흰 옷의 사내가 걸음을 멈추고 이쪽을 오래 바라본다.' }] : []),
     ];
   },
 };
@@ -904,9 +899,94 @@ export function trueBridgeLines(clues = []) {
   return lines;
 }
 
+// 12단계: 연화와 겨뤄 본 적이 있는가 (마교 길 1구역 두목전 — 싸우면 meta.foes 에 그림 키가 남음)
+const foughtRival = (meta) => (meta.foes ?? []).includes('boss-rival');
+// 내가 연화를 아는가: 겨뤄 봤거나, 다른 길에서 이름을 들었거나 (n = 이번 포함 연화 장면을 본 횟수)
+const rivalWho = (n, meta) => (foughtRival(meta) || n >= 2 ? 'rival' : 'redCord');
+
+// ── 인연 장면 앞 대사 (12단계). npcIntro 에서 DATED_INTRO 다음에 찾음 ──
+const BOND_INTRO = {
+  // 정파 2구역 · 산길의 국수 지게
+  bokiRoad: (n, meta) => [
+    { who: 'narr', text: '산채로 오르는 길목. 엎어진 지게 옆에서 낯익은 점소이가 산적 둘에게 붙잡혀 있다.' },
+    { who: 'boki', text: '그, 그건 청운객잔 국수 면이에요! 드셔도 배만 불러요! 돈 될 건 하나도 없다니까요!' },
+    n <= 1
+      ? think('(복이. 그 밤에 국수를 권하던 점소이가, 여기까지 면을 지고 왔나.)')
+      : think('(복이. 이번 생엔 여기서 쩔쩔매고 있었군.)'),
+    ...(knows(meta, 'innkeeper') ? [think('(저 면이 그날 밤 국수가 된다. 문이 잠기는 그 밤의.)')] : []),
+  ],
+  // 정파 3구역 · 벼랑 위의 붉은 끈
+  rivalGate: (n, meta) => {
+    const who = rivalWho(n, meta);
+    return [
+      { who: 'narr', text: '관문 서쪽 벼랑. 붉은 끈으로 머리를 묶은 여인이 곡도를 무릎에 걸치고 바위에 앉아 있다.' },
+      { who, text: '정파 나부랭이가 혼자 여기까지? 길 잃었으면 돌아가. 오늘은 너희랑 놀 기분 아니야.' },
+      ...(foughtRival(meta)
+        ? [
+          think('(연화. 마교의 길에서, 서열전 마지막 비무대에 서 있던 곡도다.)'),
+          { who, text: '…너. 우리 어디서 겨뤄 본 적 있어? 아니, 그럴 리 없지. 근데 손목이 먼저 알아.' },
+        ]
+        : n >= 2
+          ? [think('(연화. 다른 생에서도 혈영대의 뒤를 쫓던 여자다.)')]
+          : [think('(붉은 끈에 곡도. 마교 쪽인데 싸움엔 끼지 않는다. 무얼 보는 거지?)')]),
+      { who: 'narr', text: '여인의 눈은 관문이 아니라, 남쪽 산길로 빠지는 검은 옷들을 좇고 있었다.' },
+    ];
+  },
+  // 사파 3구역 · 분타 서고의 붉은 끈 (본 지부 습격 datedCraneLeaves 보다 앞서 무너진 작은 분타)
+  rivalHall: (n, meta) => {
+    const who = rivalWho(n, meta);
+    return [
+      { who: 'narr', text: '지부로 가는 길목의 맹 분타. 불길이 번지는 서고에서, 붉은 머리끈의 여인이 고개를 든다.' },
+      { who, text: '사파 연합? 금고는 저쪽이야. 여긴 종이밖에 없어. 방해하지 말고 가.' },
+      ...(foughtRival(meta)
+        ? [
+          think('(연화. 마교 서열전의 그 곡도가, 사파의 길에선 맹 분타 서고에 있다.)'),
+          { who, text: '…잠깐. 너, 손 쓰는 게 낯이 익어. 왜 이렇게 거슬리지.' },
+        ]
+        : n >= 2
+          ? [think('(연화. 이번 생에도 혈영대의 서찰을 쫓고 있군.)')]
+          : [think('(마교 냄새가 나는 여자다. 맹 분타 서고에서 무얼 찾는 거지?)')]),
+    ];
+  },
+  // 사파 3구역 · 불길 속의 흰 옷 (같은 분타)
+  soohaHall: (n, meta) => {
+    const who = soohaWho(meta);
+    return [
+      { who: 'narr', text: '분타 마당에 불똥이 비처럼 떨어진다. 졸개들 너머로 흰 옷이 보인다.' },
+      { who, text: '다친 사람은 건드리지 마시오. 칼을 쓸 거면 나한테 쓰시오.' },
+      { who: 'gangBro', text: '형님, 저기 흰 옷이 하나 더 있는뎁쇼. 저건 우리 편입니까, 저쪽 편입니까?' },
+      who === 'soohaNamed'
+        ? think('(진소하. 그날 밤 그 자리에 앉을 사람이다. 여기서 죽게 둘 순 없다.)')
+        : think('(그날 밤 뒷문으로 빠져나가던 그 흰 옷이다. 여기서 죽게 둘 순 없다.)'),
+      ...(n >= 4 ? [{ who, text: '…또 당신이오? 아니, 처음 보는 얼굴인데. 왜 "또"라는 말이 먼저 나오지.' }] : []),
+    ];
+  },
+  // 마교 2구역 · 행렬 끝의 붉은 끈 (이번 생 서열전에서 꺾은 뒤 — 나를 아는 연화)
+  rivalRiver: (n) => [
+    { who: 'narr', text: '중원으로 나선 첫 야영지. 행렬 끝 모닥불 곁에서 붉은 머리끈의 연화가 곡도를 닦고 있다.' },
+    { who: 'rival', text: '뭘 봐. 서열 1위가 됐으면 앞에 서 있어. 난 네가 어디까지 가나 보려고 따라온 거야.' },
+    think('(서열을 잃고도 기가 하나도 안 죽었군.)'),
+    ...(n >= 3 ? [{ who: 'rival', text: '…이상하지. 너한테 진 게 처음이 아닌 것 같아. 기분 나쁘게.' }] : []),
+  ],
+  // 마교 2구역 · 포로 우리의 흰 옷
+  soohaCaptive: (n, meta) => {
+    const who = soohaWho(meta);
+    return [
+      { who: 'narr', text: '강변 진영 뒤 포로 우리. 횃불 아래, 흰 옷에 피가 번진 사내가 기둥에 묶여 있다.' },
+      { who: 'cultHerald', text: '맹의 순찰사입니다. 품을 다 뒤졌는데 패 하나 말고는 아무것도 없더군요.' },
+      { who: 'cultHerald', text: '날이 밝으면 혈공 장로님께 넘깁니다. 피가 맑아 보인다고 좋아하시겠지요.' },
+      who === 'soohaNamed'
+        ? think('(진소하다. 품이 비었다고? …그날 밤 감싸 쥐던 그 서찰은 어디 숨겼지.)')
+        : think('(그날 밤 뒷문으로 빠져나가던 흰 옷이다. 장로의 단지에 들어가게 둘 순 없다.)'),
+      ...(n >= 4 ? [{ who, text: '…마교에 아는 얼굴이 있을 리 없는데. 우리, 어디서 본 적 있소?' }] : []),
+    ];
+  },
+};
+
 // run: 이번 판 (같은 판에서 본 장면에 따라 갈리는 대사 — 12단계)
 export function npcIntro(npc, n, meta, run = null) {
   if (DATED_INTRO[npc]) return DATED_INTRO[npc](n, meta, run); // 11단계 날짜 사건
+  if (BOND_INTRO[npc]) return BOND_INTRO[npc](n, meta, run); // 12단계 인연 장면
   if (npc === 'juno') {
     // 1: 의심 → 2: 술 얘기를 슬쩍 → 3+: 고백 (백일취 단서를 얻기 전엔 자기 과거까지만)
     if (n === 1) {
@@ -1137,3 +1217,142 @@ export function npcIntro(npc, n, meta, run = null) {
   return [];
 }
 
+// ── 그날 밤 (12단계): 문턱을 넘은 인연이 함께하는 조각. allies = run.allies (startNight 에서 정해짐) ──
+// giftKept = 복이의 금창약이 행낭에 들어갔는지 (run.bokiGift, 가득 찼으면 false)
+// 진소하는 늘 'soohaNamed' — 뒤에 이어지는 ENDING·TRUE_BRIDGE 와 같은 이름. 이름을 모르는 판이면 스스로 밝힘
+export function finaleLines(meta = {}, { allies = finaleAllies(meta), giftKept = true } = {}) {
+  const has = (id) => allies.includes(id);
+  const lines = [...FINAL_INTRO];
+  const after = (pred, extra) => {
+    const at = lines.findIndex(pred) + 1;
+    if (at > 0) lines.splice(at, 0, ...extra);
+  };
+  // 복이: 국수를 내려놓으며 (문이 부서지기 전)
+  if (has('boki')) {
+    after((l) => l.who === 'me' && l.text.startsWith('…그래. 이번엔'), [
+      { who: 'narr', text: '국수를 내려놓던 복이가, 그릇 밑으로 무언가를 슬쩍 밀어 넣었다.' },
+      giftKept
+        ? { who: 'boki', text: '(소곤) 부엌에서 몰래 챙긴 금창약이에요. 비밀이에요! 오늘따라 주인 어른 얼굴이 무서워서요. …손님 얼굴도요.' }
+        : { who: 'boki', text: '(소곤) 금창약인데… 어, 짐이 꽉 찼네요? 그럼 국수라도 많이 드세요!' },
+    ]);
+  }
+  // 진소하·연화: 귀면이 "둘 다 벤다" 한 뒤 (순서: 진소하 → 연화)
+  const extra = [];
+  if (has('sooha')) {
+    const named = soohaWho(meta) === 'soohaNamed';
+    extra.push(
+      { who: 'narr', text: '뒷문 쪽으로 몸을 틀던 흰 옷의 사내가 걸음을 멈췄다. 그리고 돌아서서 검을 뽑았다.' },
+      { who: named ? 'soohaNamed' : 'sooha', text: '…모르겠소. 오늘 밤 저 문으로 나가면, 평생 등이 시릴 것 같소.' },
+      { who: named ? 'soohaNamed' : 'sooha', text: '흰 옷이 둘이면 칼도 둘이오. 등은 내가 맡겠소.' },
+      ...(named ? [] : [{ who: 'soohaNamed', text: '무림맹 순찰사 진소하요. 통성명은 살아서 마저 합시다.' }]),
+    );
+  }
+  if (has('yeonhwa')) {
+    extra.push(
+      { who: 'assassin', text: '대주님! 남쪽 고개로 오던 조가 소식이 끊겼습니다. 붉은 끈 맨 계집 하나가 길을 막았답니다!' },
+      { who: 'gwimyeon', text: '…그 계집이 왜 거기에. 상관없다. 여기 있는 칼로 충분하다.' },
+      think('(붉은 끈… 연화인가. 그 고개까지 와 줄 줄은 몰랐다.)'),
+    );
+  }
+  after((l) => l.who === 'gwimyeon', extra);
+  return lines;
+}
+
+// ── 결말 조각 (12단계): 엔딩에 붙는 짧은 장면. 기록 화면 "모은 결말" ──
+// 일반 엔딩은 "눈꺼풀이 무거워진다" 지문 뒤·"(누가 놈들을 보냈는지…)" 앞, 진엔딩은 "― 진엔딩 ―" 바로 앞 (withFragments)
+const ENDING_FRAGMENTS = {
+  // 일반 엔딩: 새벽에 다시 정신을 잃기 직전
+  normal: {
+    sooha: {
+      id: 'soohaTogether', title: '등을 맡긴 밤',
+      lines: () => [
+        { who: 'narr', text: '무너지는 어깨를 누군가 받쳤다. 함께 칼을 뽑았던 흰 옷이었다.' },
+        { who: 'soohaNamed', text: '정신 차리시오! 등을 맡긴 사람이 이렇게 쓰러지면 곤란하오.' },
+        { who: 'soohaNamed', text: '…어째서인지, 당신 등을 지킨 게 오늘이 처음이 아닌 것 같소.' },
+        think('(다음 생에도, 그 등을 믿어 보지.)'),
+      ],
+    },
+    yeonhwa: {
+      id: 'yeonhwaPromise', title: '붉은 끈의 약속',
+      lines: () => [
+        { who: 'narr', text: '흐려지는 문간에, 빗물을 털며 기대선 붉은 끈이 보였다.' },
+        { who: 'rival', text: '남쪽 고개 놈들은 내가 돌려보냈어. 왜 그랬는지는 묻지 마. 나도 몰라.' },
+        { who: 'rival', text: '대신 몸 추스르면 나랑 제대로 한 판 붙어. 도망가면 쫓아간다.' },
+        { who: 'me', text: '…다음에.' },
+        think('(그다음이 백 일 전이라는 게 문제지만.)'),
+      ],
+    },
+    boki: {
+      id: 'bokiNoodle', title: '식지 않은 국수',
+      lines: () => [
+        { who: 'boki', text: '손님? 손님! 주무시면 안 돼요, 국수 새로 말았단 말이에요!' },
+        { who: 'narr', text: '국물 냄새가 멀어진다. 복이의 목소리도.' },
+        think('(…또 못 먹는군.)'),
+      ],
+    },
+  },
+  // 진엔딩: 처음 맞는 백 일 뒤의 아침
+  true: {
+    sooha: {
+      id: 'soohaRoad', title: '함께 가는 길',
+      lines: () => [
+        { who: 'narr', text: '해가 오르자 진소하가 밀서를 품에 넣고 말고삐를 쥐었다.' },
+        { who: 'soohaNamed', text: '맹으로 가오. 이 명단을 내밀려면, 그날 밤을 본 사람이 하나 더 있어야 하오.' },
+        { who: 'soohaNamed', text: '같이 가 주겠소? 등을 맡길 사람을, 이제 와서 따로 찾고 싶지는 않소.' },
+        { who: 'me', text: '…좋다. 이번엔 앞문으로 나가지.' },
+      ],
+    },
+    yeonhwa: {
+      id: 'yeonhwaTomorrow', title: '내일의 한 판',
+      lines: () => [
+        { who: 'narr', text: '남쪽 고갯길에서, 붉은 머리끈의 연화가 곡도를 어깨에 걸치고 내려왔다.' },
+        { who: 'rival', text: '밤새 고개에서 혈영대랑 놀아 줬어. 대주 놈 쓰러뜨린 건 너지? 그럼 서찰 끝도 봤겠네.' },
+        { who: 'me', text: '…봤다. 맹으로 간다.' },
+        { who: 'rival', text: '흥, 그럼 그건 정파 놈들 몫이네. 넌 나랑 한 판 붙고.' },
+        { who: 'me', text: '…내일.' },
+        { who: 'rival', text: '내일? 무슨 대단한 약속이라도 하는 얼굴이네.' },
+        think('(대단한 약속이다. 내일이 온다는 건.)'),
+      ],
+    },
+    boki: {
+      id: 'bokiMorning', title: '아침 국수',
+      lines: () => [
+        { who: 'boki', text: '손님, 아침이에요! 어젯밤 그릇은 싹 비우셨으니까, 아침은 곱빼기예요!' },
+        { who: 'me', text: '…아침 국수는, 처음이군.' },
+        think('(정말로, 처음이다.)'),
+      ],
+    },
+  },
+};
+const FRAGMENT_ORDER = ['sooha', 'yeonhwa', 'boki'];
+
+// kind: 'normal' | 'true'. run.allies (그 판의 그날 밤에 함께한 이들) 기준, 없으면 meta.bonds 문턱
+export function endingFragments(kind, meta = {}, run = null) {
+  const allies = run?.allies ?? finaleAllies(meta);
+  const set = ENDING_FRAGMENTS[kind === 'true' ? 'true' : 'normal'];
+  return FRAGMENT_ORDER.filter((id) => allies.includes(id))
+    .map((id) => ({ id: set[id].id, title: set[id].title, lines: set[id].lines(meta) }));
+}
+
+// 모은 결말 (기록 화면): 결말·결말 조각 id → 제목
+export const ENDING_TITLES = {
+  normal: '그날 밤을 넘기다',
+  true: '백 일 뒤의 아침',
+  ...Object.fromEntries(Object.values(ENDING_FRAGMENTS).flatMap((set) => Object.values(set).map((f) => [f.id, f.title]))),
+};
+
+// 엔딩 대사 + 결말 조각 (이음 문장 없음 — 대사 감수 S-DL-04·12)
+// 일반: "눈꺼풀이 자꾸만 무거워진다" 지문 바로 뒤 → 그 뒤로 "(누가 놈들을 보냈는지…)" "…아직, 끝나지 않았다." 제목
+// 진: 마지막 "― 진엔딩 · 백일회귀 ―" 줄 바로 앞. 자리를 못 찾으면 늘 마지막 줄(제목) 바로 앞
+export function withFragments(base, kind, meta = {}, run = null) {
+  const frags = endingFragments(kind, meta, run);
+  if (!frags.length) return base;
+  const lines = [...base];
+  let at = lines.length - 1;
+  if (kind !== 'true') {
+    const eyes = lines.findIndex((l) => l.who === 'narr' && l.text.includes('눈꺼풀'));
+    if (eyes >= 0) at = eyes + 1;
+  }
+  lines.splice(at, 0, ...frags.flatMap((f) => f.lines));
+  return lines;
+}
