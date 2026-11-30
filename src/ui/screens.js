@@ -1,14 +1,11 @@
-// 전투 밖 화면들: 지도, 보상, 운기조식, 객잔, 기연, 결과, 덱 보기
+// 전투 밖 화면들: 보상, 객잔, 기연, 결과, 덱 보기 (중원 지도는 src/ui/world.js)
 // 규칙은 src/core/run.js 에 있고, 여기서는 그리기와 클릭만 담당.
 import { cardStats, canUpgrade, RARITY_LABEL, TYPE_LABEL, CARDS, cardKeywords } from '../core/cards.js';
 import { schoolName } from '../core/schools.js';
 import { EVENTS, optionHint } from '../core/events.js';
-import { NODE_TYPES, ROWS } from '../core/map.js';
-import { availableNodes, canBuy, canRestHeal, restHealAmount, optionKnown, canRestLong, longRestHeal } from '../core/run.js';
-import { nodeDays, daysLeft, LONG_REST_DAYS } from '../core/calendar.js';
+import { canBuy, optionKnown } from '../core/run.js';
 import { josa } from '../core/josa.js';
 import { runFloor } from '../core/meta.js';
-import { mapHeader } from '../story/script.js';
 import {
   BAG_SIZE, CONSUMABLES, TREASURES, TREASURE_KIND,
 } from '../core/items.js';
@@ -118,104 +115,6 @@ const MAP_DX = 66;
 const MAP_Y0 = 136;
 const MAP_H = 300;
 
-function nodePos(node) {
-  const x = MAP_X0 + node.row * MAP_DX;
-  const y = node.count === 1 ? MAP_Y0 + MAP_H / 2 : MAP_Y0 + ((node.col + 0.5) * MAP_H) / node.count;
-  // 손으로 그린 지도처럼 살짝 어긋나게 (항상 같은 값)
-  const jx = ((node.row * 37 + node.col * 53) % 9) - 4;
-  const jy = ((node.row * 29 + node.col * 41) % 15) - 7;
-  return { x: x + (node.type === 'boss' ? 0 : jx), y: y + (node.type === 'boss' ? 0 : jy) };
-}
-
-export function renderMap(run, onPick) {
-  const el = $('map-screen');
-  el.hidden = false;
-  const avail = new Set(availableNodes(run).map((n) => n.id));
-  const visited = new Set(run.visited);
-  const nodes = run.map.rows.flat();
-  const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
-
-  let lines = '';
-  for (const n of nodes) {
-    const a = nodePos(n);
-    for (const id of n.next) {
-      const b = nodePos(byId[id]);
-      const walked = visited.has(n.id) && visited.has(id);
-      const open = n.id === run.position && avail.has(id);
-      lines += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${walked ? 'walked' : open ? 'open' : ''}"/>`;
-    }
-  }
-
-  el.innerHTML = `
-    <div class="map-title">
-      <h2>${mapHeader(run.faction, run.zone).title}</h2>
-      <p>${mapHeader(run.faction, run.zone).hint}</p>
-    </div>
-    <svg class="map-lines" viewBox="0 0 960 540" width="960" height="540">${lines}</svg>
-    <div class="map-nodes"></div>
-    <div class="map-legend">${Object.entries(NODE_TYPES).map(([k, t]) => `<span><i class="node-dot ${k}">${t.icon}</i>${t.name}</span>`).join('')}</div>
-    <button type="button" class="cal-btn" title="백 일 달력 · 지난 생에 본 날짜 사건">曆 달력</button>
-    <div class="cal-box" hidden></div>
-    <div class="map-floor">${run.position ? `${Math.min(ROWS, byId[run.position].row + 1)}층` : '출발'} · 第 ${run.day} 日 <small>(그날 밤까지 ${daysLeft(run)}일)</small></div>`;
-
-  const cal = el.querySelector('.cal-box');
-  const toggleCal = () => {
-    cal.hidden = !cal.hidden;
-    el.classList.toggle('cal-open', !cal.hidden); // 열린 동안 지도 칸은 눌리지 않게 (BUG-084)
-    if (!cal.hidden) cal.innerHTML = calendarHtml(run);
-  };
-  el.querySelector('.cal-btn').addEventListener('click', toggleCal);
-  cal.addEventListener('click', toggleCal);
-
-  const wrap = el.querySelector('.map-nodes');
-  for (const n of nodes) {
-    const p = nodePos(n);
-    const t = NODE_TYPES[n.type];
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = `map-node ${n.type}`;
-    if (visited.has(n.id)) b.classList.add('visited');
-    if (n.id === run.position) b.classList.add('current');
-    if (avail.has(n.id)) b.classList.add('available');
-    b.disabled = !avail.has(n.id);
-    b.style.left = `${p.x}px`;
-    b.style.top = `${p.y}px`;
-    b.title = `${t.name} · ${nodeDays(n)}일`;
-    if (n.dated && !visited.has(n.id)) {
-      // 날짜 사건 (11-B): 그 날짜에만 열리는 이야기
-      const ev = EVENTS[n.dated];
-      b.classList.add('dated');
-      b.title = `날짜 사건 · ${ev.title} (${ev.dated[0]}~${ev.dated[1]}일에만) · ${nodeDays(n)}일`;
-    }
-    b.innerHTML = `<span>${t.icon}</span>${avail.has(n.id) ? `<small class="days">${nodeDays(n)}일</small>` : ''}`;
-    b.addEventListener('click', () => onPick(n.id));
-    wrap.appendChild(b);
-  }
-}
-
-// 백 일 달력 (11-C): 이 세력의 날짜 사건 — 지난 생에 본 것만 날짜·이름이 보임
-function calendarHtml(run) {
-  const list = Object.entries(EVENTS).filter(([, ev]) => ev.dated && (ev.route ?? 'orthodox') === run.faction)
-    .sort((a, b) => a[1].dated[0] - b[1].dated[0]);
-  const rows = list.map(([id, ev]) => {
-    const [d0, d1] = ev.dated;
-    const known = run.knownDated?.includes(id) || run.seenEvents.includes(id);
-    let st = '다가옴';
-    let cls = 'soon';
-    if (run.seenEvents.includes(id)) { st = '이번 생에 봄'; cls = 'seen'; } else if (run.day > d1 || run.zone > (ev.zone ?? 0)) { st = '지나감'; cls = 'past'; } else if (run.day >= d0 && run.zone === (ev.zone ?? 0)) { st = '지금 열림'; cls = 'open'; }
-    return known
-      ? `<li class="${cls}"><b>${d0}~${d1}일</b><span>${(ev.zone ?? 0) + 1}구역 · ${ev.title}</span><em>${st}</em></li>`
-      : `<li class="unknown ${cls}"><b>? ? ?</b><span>아직 모르는 일 · ${(ev.zone ?? 0) + 1}구역</span><em>${cls === 'past' ? '지나감' : cls === 'open' ? '지금 열림' : ''}</em></li>`;
-  });
-  return `<h4>百日 달력 <small>오늘 第 ${run.day} 日 · 그날 밤까지 ${daysLeft(run)}일</small></h4>
-    <ul>${rows.join('')}<li class="night"><b>100일</b><span>그날 밤 · 청운객잔</span><em></em></li></ul>
-    <p>한 번 본 일은 다음 생에도 날짜를 기억한다.</p>`;
-}
-
-export function hideMap() {
-  $('map-screen').hidden = true;
-}
-
 // ── 승리 보상 ─────────────────────────
 export function renderReward(run, onChoose, onSwap) {
   const r = run.reward;
@@ -257,35 +156,6 @@ export function renderTreasure(run, onPick) {
     body.appendChild(el);
   });
   actions.appendChild(button('건너뛰기', () => onPick(null), 'ghost'));
-}
-
-// ── 운기조식 ─────────────────────────
-export function renderRest(run, { onHeal, onUpgrade, onLeave, onLong }) {
-  const heal = Math.min(run.maxHp - run.hp, restHealAmount(run));
-  const again = () => renderRest(run, { onHeal, onUpgrade, onLeave, onLong });
-  const { body } = openPanel('운기조식', `조용한 곳에서 기혈을 고른다. 한 가지를 고른다. <small>(그날 밤까지 ${daysLeft(run)}일)</small>`);
-  body.classList.add('choice-row');
-  const full = !canRestHeal(run);
-  const a = button(full ? '<b>息</b><span>휴식</span><small>기혈이 이미 충만하다</small>'
-    : `<b>息</b><span>휴식</span><small>체력 +${heal} (${run.hp} → ${run.hp + heal})</small>`, onHeal, 'choice');
-  a.disabled = full;
-  const upgradable = run.deck.filter(canUpgrade);
-  const b = button('<b>鍊</b><span>초식 연마</span><small>카드 1장을 강화(+)</small>', () => {
-    pickCard(run, '연마할 초식을 고르시오', upgradable, { preview: true }, onUpgrade, again);
-  }, 'choice');
-  b.disabled = upgradable.length === 0;
-  // 오래 머문다 (11단계): 둘 다 하고 날이 더 감
-  const c = button(`<b>月</b><span>오래 머문다</span><small>체력 +${Math.min(run.maxHp - run.hp, longRestHeal(run))} + 연마 · ${LONG_REST_DAYS}일 더 · 구역마다 한 번</small>`, () => {
-    pickCard(run, '오래 머물며 연마할 초식을 고르시오', upgradable, { preview: true }, onLong, again);
-  }, 'choice');
-  c.disabled = !onLong || !canRestLong(run);
-  if (c.disabled) c.title = run.longRestZone === run.zone ? '이 구역에서는 이미 오래 머물렀다' : full ? '기혈이 충만해 오래 머물 까닭이 없다' : '';
-  if (daysLeft(run) <= LONG_REST_DAYS) c.classList.add('risky');
-  body.append(a, b, c);
-  // 휴식도 연마도 못 하면 그냥 지나가기 (막다른 화면 방지)
-  if (a.disabled && b.disabled) {
-    $('panel').querySelector('.panel-actions').appendChild(button('지나간다', onLeave, 'ghost'));
-  }
 }
 
 // 덱에서 카드 고르기 (연마·제거 공용)

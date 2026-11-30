@@ -312,16 +312,6 @@ export function zoneName(faction, zone) {
   return (ROUTE_TEXT[faction] ?? ROUTE_TEXT.orthodox).zones[zone];
 }
 
-// 지도 화면의 제목·안내 (BUG-028)
-export function mapHeader(faction, zone) {
-  const t = ROUTE_TEXT[faction] ?? ROUTE_TEXT.orthodox;
-  const boss = t.bosses?.[zone];
-  return {
-    title: t.zones[zone],
-    hint: `갈 곳을 고르시오 · 방어는 없다, 운기조식(息)에서 회복하라${boss ? ` · 마지막에는 ${josa(boss, '이/가')} 기다린다` : ''}`,
-  };
-}
-
 export function zoneBackground(faction, zone) {
   return (ROUTE_TEXT[faction] ?? ROUTE_TEXT.orthodox).backgrounds[zone];
 }

@@ -14,15 +14,14 @@ import {
 import { ENEMIES, TRAITS, RULES as ENEMY_RULES } from './core/enemies.js';
 import { EVENTS } from './core/events.js';
 import {
-  createRun, enterNode, startEncounter, finishBattle, chooseReward, chooseTreasure, restHeal, restUpgrade, swapRewardItem, leaveRest,
-  buyCard, removeCard, leaveShop, chooseEventOption, leaveEvent, advanceZone, serializeRun, parseRun, meetEventNpc,
-  restLong, beginNight,
+  createRun, startEncounter, finishBattle, chooseReward, chooseTreasure, swapRewardItem,
+  buyCard, removeCard, leaveShop, chooseEventOption, leaveEvent, serializeRun, parseRun, meetEventNpc, beginNight,
 } from './core/run.js';
 import { DAY_LIMIT, daysLeft } from './core/calendar.js';
 import {
   PROLOGUE_INTRO, PROLOGUE_AFTER_THUG, PROLOGUE_DEATH, TUTORIAL_1_HINTS, TUTORIAL_2_HINTS,
-  wakeLines, deathLines, CLUES, zone1Start, battleIntro, battleOutro, npcIntro,
-  zoneIntro, zoneClearLines, zoneName, zoneBackground, trueBridgeLines, trueEndingLines, ENDING, SPEAKERS, nightfallLines, endingFragments, finaleLines, withFragments,
+  wakeLines, deathLines, CLUES, battleIntro, battleOutro, npcIntro,
+  trueBridgeLines, trueEndingLines, ENDING, SPEAKERS, endingFragments, finaleLines, withFragments,
   worldStartLines, worldNightfallLines, villageLines, worldZoneName, gateLines,
 } from './story/script.js';
 import { PLACES } from './core/world.js';
@@ -43,13 +42,11 @@ import { installTouchTips } from './ui/touch.js';
 import { ROUTES } from './core/routes.js';
 import { josa } from './core/josa.js';
 import {
-  cardFace, renderMap, hideMap, renderReward, renderTreasure, renderRest, renderShop, renderEvent, renderEnd,
+  cardFace, renderReward, renderTreasure, renderShop, renderEvent, renderEnd,
   openDeck, closePanel, fitCardText, pickCard } from './ui/screens.js';
 
 let PLAYER_ART = 'orthodox-sword'; // 판의 세력·계열에 맞춘 주인공 그림 (8단계, heroArt)
 const SAVE_KEY = 'temp-game.meta.v1';
-// ?mode=zones: 옛 3구역 지도로 새 생을 시작 (15~17단계 동안 옛 기능 점검용 — 17-D 에서 지움)
-const LEGACY_ZONES = new URLSearchParams(location.search).get('mode') === 'zones';
 const RUN_KEY = 'temp-game.run.v1'; // 판 중간 저장
 const STATUS_INFO = {
   strength: { glyph: '勢', name: '기세', tip: '공격 피해 +' },
@@ -107,7 +104,14 @@ function saveRun() {
 function loadRun() {
   try {
     const text = window.localStorage.getItem(RUN_KEY);
-    return text ? parseRun(text) : null;
+    if (!text) return null;
+    const run = parseRun(text);
+    if (!run && JSON.parse(text)?.v === 1) {
+      // 옛 3구역 지도 판의 저장 (17-D 에서 지운 방식): 이어갈 수 없음을 한 번 알리고 지움
+      window.localStorage.removeItem(RUN_KEY);
+      setTimeout(() => showBanner('옛 지도 판의 저장은 이어갈 수 없다 — 회귀 기록은 그대로 남았다', '#f2c14e', 3200), 400);
+    }
+    return run;
   } catch {
     return null;
   }
@@ -160,7 +164,7 @@ function showTitle() {
   battle = null;
   playMusic(meta.prologueDone ? 'title' : 'inn');
   closePanel();
-  hideMap();
+  hideWorld();
   hint(null);
   renderRunInfo();
   scene.clearEnemy();
@@ -180,8 +184,7 @@ function showTitle() {
   const saved = meta.prologueDone ? loadRun() : null;
   renderTitle(meta, {
     saved: saved ? {
-      zone: saved.mode === 'world' ? `${ROUTES[saved.faction]?.name ?? '무소속'} · ${saved.zone >= 3 ? '청운객잔 · 그날 밤' : `${PLACES[saved.place]?.name ?? ''} · 第 ${Math.min(saved.day, DAY_LIMIT)} 日`}`
-        : `${ROUTES[saved.faction]?.name ?? '정파'} · ${zoneName(saved.faction, saved.zone)}`,
+      zone: `${ROUTES[saved.faction]?.name ?? '무소속'} · ${saved.zone >= 3 ? '청운객잔 · 그날 밤' : `${PLACES[saved.place]?.name ?? ''} · 第 ${Math.min(saved.day, DAY_LIMIT)} 日`}`,
       hp: saved.hp, maxHp: saved.maxHp,
     } : null,
     onContinue: () => {
@@ -272,11 +275,9 @@ async function beginLife() {
   renderSelect(meta, (artKey, memories) => {
     if (!validateLoadout(meta, memories, 1)) return;
     hideFlow();
-    startNewRun(meta, { world: !LEGACY_ZONES });
+    startNewRun(meta, { world: true });
     saveMeta();
     run = createRun({
-      mode: LEGACY_ZONES ? 'zones' : 'world',
-      faction: artKey.split('-')[0],
       seed: (Math.random() * 2 ** 31) | 0, extraCards: memories, cls: artKey.split('-')[1], knownClues: meta.clues,
       // 회귀 지식 (11-C): 싸워 본 적·나를 죽인 적·본 적 있는 날짜 사건
       knownFoes: meta.foes, nemesis: ENEMIES[meta.lastDeath]?.art ?? null, knownDated: meta.dated,
@@ -284,7 +285,7 @@ async function beginLife() {
     });
     applyZoneLook();
     startZone();
-  }, { world: !LEGACY_ZONES });
+  }, { world: true });
 }
 
 // 구역에 맞는 이름과 배경
@@ -295,25 +296,19 @@ function applyZoneLook() {
     SPEAKERS.me.art = hero;
     scene.setPlayer(hero);
   }
-  if (run.mode === 'world') {
-    // 중원 지도 판: 이름·배경은 지금 있는 곳 (길 위 습격은 숲길)
-    const place = PLACES[run.place];
-    const night = run.zone >= 3;
-    setZone(night ? '청운객잔 · 그날 밤' : worldZoneName(place.name, run.day));
-    const bg = night ? 'inn' : run.encounter?.road ? 'forest' : place.bg ?? 'arena';
-    scene.setBackground(bg);
-    playMusic(night ? 'boss' : bg);
-    return;
-  }
-  setZone(zoneName(run.faction, run.zone));
-  scene.setBackground(zoneBackground(run.faction, run.zone));
-  playMusic(run.zone >= 3 ? 'boss' : zoneBackground(run.faction, run.zone));
+  // 중원 지도 판: 이름·배경은 지금 있는 곳 (길 위 습격은 숲길)
+  const place = PLACES[run.place];
+  const night = run.zone >= 3;
+  setZone(night ? '청운객잔 · 그날 밤' : worldZoneName(place.name, run.day));
+  const bg = night ? 'inn' : run.encounter?.road ? 'forest' : place.bg ?? 'arena';
+  scene.setBackground(bg);
+  playMusic(night ? 'boss' : bg);
 }
 
 async function startZone() {
   renderRunInfo();
   setScreen('story');
-  await playDialogue(run.mode === 'world' ? worldStartLines(meta) : zone1Start(meta, run.faction));
+  await playDialogue(worldStartLines(meta));
   show();
 }
 
@@ -354,10 +349,26 @@ async function showStep() {
   applyZoneLook();
   renderRunInfo();
   closePanel();
-  if (run.phase !== 'map' && run.phase !== 'place') hideMap();
   if (run.phase !== 'place') hideWorld();
   if (run.phase !== 'battle') scene.clearEnemy();
   switch (run.phase) {
+    case 'place':
+      setScreen('map');
+      renderWorld(run, worldHandlers());
+      if (run.gateNotes?.length) {
+        // 관문 소식 (입상·맹세·쫓겨남) — 한 번 보여 주고 비움
+        const notes = run.gateNotes;
+        run.gateNotes = [];
+        saveRun();
+        notes.forEach((t, i) => setTimeout(() => showBanner(t, '#f2c14e', 2000), i * 1400));
+        if (learnAll(meta, 'gates', run.gatesDone)) saveMeta(); // 넘어 본 관문 (회귀 지식: 지름길)
+      }
+      if (learnAll(meta, 'places', [run.place])) saveMeta(); // 가 본 곳 (회귀 지식)
+      break;
+    case 'learn':
+      setScreen('panel');
+      renderLearn(run, (i) => { chooseLearn(run, i); show(); }, cardFace);
+      break;
     case 'place':
       setScreen('map');
       renderWorld(run, worldHandlers());
@@ -440,7 +451,7 @@ async function showStep() {
         if (battleCtx) battleCtx.shown = { gold: Math.max(0, run.gold + (b.goldGained ?? 0)) };
         finishBattle(run, b);
         newClues = collectClues({ banner: false });
-        if (run.mode === 'world' && learnAll(meta, 'gates', run.gatesDone)) saveMeta(); // 넘은 관문 (그날 밤 직전에 넘어도 남게 — 리뷰 16)
+        if (learnAll(meta, 'gates', run.gatesDone)) saveMeta(); // 넘은 관문 (그날 밤 직전에 넘어도 남게 — 리뷰 16)
         if (learnAll(meta, 'foes', run.knownFoes)) saveMeta(); // 싸워 본 고수·두목 (11-C)
         if (run.phase === 'defeat') {
           // 쓰러짐: 기억 후보까지 바로 기록 (새로고침하면 기억 고르기로 — BUG-002)
@@ -485,15 +496,6 @@ async function showStep() {
     case 'reward':
       setScreen('panel');
       renderReward(run, (i) => { chooseReward(run, i); show(); }, (bagIndex) => { swapRewardItem(run, bagIndex); show(); });
-      break;
-    case 'rest':
-      setScreen('panel');
-      renderRest(run, {
-        onHeal: () => { restHeal(run); show(); },
-        onLeave: () => { leaveRest(run); show(); },
-        onUpgrade: (uid) => { restUpgrade(run, uid); show(); },
-        onLong: (uid) => { restLong(run, uid); show(); },
-      });
       break;
     case 'shop':
       setScreen('panel');
@@ -541,23 +543,10 @@ async function showStep() {
     case 'defeat':
       await onDeath();
       break;
-    case 'zoneClear':
-      // 구역 돌파 → 다음 구역 (마지막 구역 뒤에는 그날 밤의 객잔)
-      setScreen('story');
-      await playDialogue(zoneClearLines(run.zone, run.faction));
-      advanceZone(run, meta); // 세 길의 핵심 단서를 모두 모았으면 진엔딩 판
-      applyZoneLook();
-      saveRun();
-      if (run.phase === 'map') {
-        showBanner(`${zoneName(run.faction, run.zone)} · 第 ${run.day} 日`, '#f2c14e', 1800);
-        await playDialogue(zoneIntro(run.zone, meta, run.faction));
-      }
-      show();
-      break;
     case 'nightfall':
       // 100일: 남은 칸을 건너뛰고 이 구역 두목 → 이기면 그날 밤 (11단계, BUG-082). 중원 지도 판은 곧장 청운객잔
       setScreen('story');
-      await playDialogue(run.mode === 'world' ? worldNightfallLines() : nightfallLines(run.zone, run.faction));
+      await playDialogue(worldNightfallLines());
       beginNight(run, meta);
       applyZoneLook();
       saveRun();
@@ -694,8 +683,7 @@ function renderRunInfo() {
   // 백 일 달력 (11단계): 남은 열흘부터 붉게
   const day = Math.min(run.day ?? 1, DAY_LIMIT);
   $('run-day').textContent = run.zone >= 3 ? '第 百 日 · 밤' : `第 ${day} 日`;
-  $('run-day').title = run.zone >= 3 ? '그날 밤' : run.mode === 'world' ? `백 일 달력: 그날 밤까지 ${daysLeft(run)}일 (100일이 되면 어디에 있든 청운객잔으로)`
-    : `백 일 달력: 그날 밤까지 ${daysLeft(run)}일 (100일이 되면 남은 칸을 건너뛰고 그날 밤이 온다)`;
+  $('run-day').title = run.zone >= 3 ? '그날 밤' : `백 일 달력: 그날 밤까지 ${daysLeft(run)}일 (100일이 되면 어디에 있든 청운객잔으로)`;
   $('run-day').classList.toggle('late', run.zone < 3 && daysLeft(run) <= 10);
   $('deck-button').textContent = `덱 ${run.deck.length}`;
 }
@@ -1559,6 +1547,7 @@ window.__game = {
   get run() { return run; },
   get battle() { return battle; },
   render: () => render(), // QA·데모용: 손패를 바꾼 뒤 다시 그림
+  show: () => show(), // QA용: 판 상태를 바꾼 뒤 그 단계 화면을 다시 (17-D smoke)
 };
 
 (async () => {

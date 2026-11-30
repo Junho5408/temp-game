@@ -9,12 +9,11 @@ import { CARDS, STARTER_DECK, canUpgrade, cardsByRarity } from './cards.js';
 import { ENEMIES, TRUE_BOSS } from './enemies.js';
 import { FACTION_IDS, ROUTES, routeOf, classOf, hasTrueClues } from './routes.js';
 import { EVENTS, EVENT_IDS } from './events.js';
-import { findNode, generateMap, ROWS, NODE_TYPES } from './map.js';
 import {
   BAG_SIZE, CONSUMABLES, TREASURES, consumablesByRarity, treasuresByRarity,
 } from './items.js';
 import { createRng } from './rng.js';
-import { DAY_LIMIT, LONG_REST_DAYS, nightHasCome, nodeDays } from './calendar.js';
+import { DAY_LIMIT, nightHasCome } from './calendar.js';
 import { BOND_IDS, FINALE_EFFECT, finaleAllies } from './bonds.js';
 
 export const START_GOLD = 60;
@@ -37,7 +36,6 @@ const REWARD_WEIGHTS = {
 export const TRUE_BOSS_HEAL = 0.75; // 귀면을 쓰러뜨린 뒤 백리현 전에 잃은 체력의 이만큼 회복
 const GOLD_REWARD = { normal: [12, 20], elite: [28, 36], boss: [55, 70] };
 export const ZONE_COUNT = 3; // 구역 셋을 지나면 그날 밤의 최종 결전
-export const ZONE_HEAL_RATIO = 0.5; // 구역을 넘어갈 때 잃은 체력의 절반 회복
 const PRICE = { common: [45, 55], uncommon: [70, 85], rare: [135, 155] };
 const ITEM_PRICE = { common: [28, 36], uncommon: [45, 55], rare: [70, 80] };
 const TREASURE_PRICE = { common: [100, 120], uncommon: [135, 155], rare: [175, 195] };
@@ -50,52 +48,13 @@ export const SNOW_LOTUS_HEAL = 6;
 // knownClues: 회귀 기록이 아는 단서 (미래를 아는 자의 선택지 needClue 에 씀)
 // knownFoes: 지난 생에 싸워 본 고수·두목(그림 키), nemesis: 직전 생에 나를 죽인 적의 그림 키, knownDated: 본 적 있는 날짜 사건 (11-C 회귀 지식)
 // mode: 'zones' = 옛 3구역 갈림길 지도 / 'world' = 15단계 중원 지도 (세력은 맹세 전까지 없음, 계열만 고름)
+// 17-D: 판은 중원 지도 판 하나 (옛 3구역 지도 판은 지움). faction 을 주면 이미 그 편에 맹세한 것으로 (테스트·회귀 편의)
 export function createRun({
-  seed = 1, extraCards = [], faction = 'orthodox', cls = 'sword', knownClues = [], knownFoes = [], nemesis = null, knownDated = [],
-  mode = 'zones', knownGates = [], knownRoads = [],
+  seed = 1, extraCards = [], faction = null, cls = 'sword', knownClues = [], knownFoes = [], nemesis = null, knownDated = [],
+  knownGates = [], knownRoads = [],
 } = {}) {
-  if (mode === 'world') return createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis, knownDated, knownGates, knownRoads });
-  const route = ROUTES[faction] ?? ROUTES.orthodox;
-  const run = {
-    seed,
-    knownClues: [...knownClues],
-    knownFoes: [...knownFoes],
-    nemesis: typeof nemesis === 'string' ? nemesis : null,
-    knownDated: [...knownDated],
-    faction: ROUTES[faction] ? faction : 'orthodox',
-    cls: route.classes?.[cls] ? cls : 'sword', // 계열 (8-A)
-    rng: null,
-    rngCount: 0, // 저장·불러오기 때 난수 위치를 되살리기 위해 센다
-    zone: 0, // 0~2 = 1~3구역, 3 = 최종 결전
-    day: 1, // 백 일 달력 (11단계): 칸에 들어갈 때마다 지남, 100일이면 그날 밤
-    zonesCleared: 0,
-    pendingAdvance: false, // 두목을 이겨서 다음 구역으로 넘어갈 차례
-    hp: PLAYER_MAX_HP,
-    maxHp: PLAYER_MAX_HP,
-    gold: START_GOLD + (route.passive.startGold ?? 0),
-    deck: [],
-    nextUid: 1,
-    map: generateMap(seed),
-    position: null, // 현재 칸 id (출발 전 null)
-    visited: [],
-    phase: 'map', // map | battle | reward | rest | shop | event | victory | defeat
-    encounter: null,
-    reward: null,
-    shop: null,
-    event: null,
-    removeCost: REMOVE_COST_START,
-    lastEnemy: null,
-    seenEvents: [],
-    bag: [], // 행낭 물품 (일시적, 최대 BAG_SIZE)
-    treasures: [], // 보물 (영구적)
-    treasureChoice: null, // 고수를 이긴 뒤 고를 보물 후보
-    cluesFound: [], // 이번 판에서 알아낸 단서 id (화면 쪽이 회귀 기록에 옮겨 담음)
-    battlesWon: 0,
-  };
-  attachRng(run);
-  for (const id of classOf(run).deck) addCard(run, id);
-  for (const id of extraCards) addCard(run, id);
-  markDated(run);
+  const run = createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis, knownDated, knownGates, knownRoads });
+  if (FACTION_IDS.includes(faction)) run.faction = faction;
   return run;
 }
 
@@ -157,11 +116,6 @@ function createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis,
   return run;
 }
 
-// 세력별 시작 덱: 공통 시작 덱에서 starter.remove 를 빼고 starter.add 를 넣음
-export function starterDeck(route) {
-  return [...(route.deck ?? STARTER_DECK)];
-}
-
 // 이 판에서 나올 수 있는 무공: 내 세력 · 내 계열 무공만
 export function cardPool(run, rarity) {
   const cls = run.cls ?? 'sword';
@@ -216,111 +170,24 @@ function attachRng(run) {
 }
 
 // ── 판 중간 저장 ─────────────────────────
-export const RUN_SAVE_VERSION = 1; // 옛 3구역 지도 판
-export const WORLD_SAVE_VERSION = 2; // 15단계 중원 지도 판
+export const WORLD_SAVE_VERSION = 2; // 15단계 중원 지도 판 (v1 = 지운 옛 3구역 지도 판)
+export const RUN_SAVE_VERSION = WORLD_SAVE_VERSION;
 
 export function serializeRun(run) {
   const { rng, ...data } = run;
-  return JSON.stringify({ v: run.mode === 'world' ? WORLD_SAVE_VERSION : RUN_SAVE_VERSION, ...data });
+  return JSON.stringify({ v: WORLD_SAVE_VERSION, ...data });
 }
 
-const PHASES = ['map', 'battle', 'reward', 'treasure', 'rest', 'shop', 'event', 'zoneClear', 'nightfall'];
 const WORLD_PHASES = ['place', 'battle', 'reward', 'treasure', 'shop', 'event', 'nightfall', 'learn'];
 const finiteNum = (v, min = 0) => typeof v === 'number' && Number.isFinite(v) && v >= min;
 
-// 계열이 없는 옛 저장: 덱에 든 같은 세력 무공의 계열 중 가장 많은 것 (옛 사파 단검 덱 → 살수, 마교 혈조 덱 → 권사)
-function guessClass(run, classes) {
-  const count = {};
-  for (const c of run.deck) {
-    const def = CARDS[c.id];
-    if (def?.faction === run.faction && Object.hasOwn(classes, def.cls)) count[def.cls] = (count[def.cls] ?? 0) + 1;
-  }
-  const best = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
-  return best ? best[0] : 'sword';
-}
-
 // 깨졌거나 버전이 다르면 null. 모르는 행낭 물품·보물은 버리고(업데이트 대비), 빠진 목록은 빈 목록으로
+// 깨졌거나 버전이 다르면 null (옛 3구역 지도 판 v1 저장은 이어갈 수 없음 — 17-D)
 export function parseRun(text) {
   try {
     const data = JSON.parse(text);
     if (data?.v === WORLD_SAVE_VERSION) return parseWorldRun(data);
-    if (!data || data.v !== RUN_SAVE_VERSION || !Array.isArray(data.deck) || data.deck.length === 0) return null;
-    if (!data.deck.every((c) => c && CARDS[c.id])) return null;
-    if (!Array.isArray(data.map?.rows) || data.map.rows.length === 0) return null;
-    if (!Number.isInteger(data.zone) || data.zone < 0 || data.zone > ZONE_COUNT) return null;
-    if (!finiteNum(data.hp) || !finiteNum(data.maxHp, 1) || !finiteNum(data.gold) || !finiteNum(data.seed, -Infinity)) return null;
-    if (!PHASES.includes(data.phase)) return null;
-    const { v, ...run } = data;
-    if (!FACTION_IDS.includes(run.faction)) run.faction = 'orthodox'; // 세력이 없던 옛 저장
-    // 계열: 문자열이고 그 세력에 열린 계열만 (BUG-052: toString·배열 등 거름)
-    const classes = ROUTES[run.faction].classes ?? {};
-    if (typeof run.cls !== 'string' || !Object.hasOwn(classes, run.cls)) run.cls = guessClass(run, classes); // 계열이 없던 옛 저장 (BUG-051)
-    for (const key of ['bag', 'treasures', 'cluesFound', 'visited', 'seenEvents', 'knownClues', 'knownFoes', 'knownDated']) {
-      if (!Array.isArray(run[key])) run[key] = [];
-    }
-    run.bag = run.bag.filter((id) => CONSUMABLES[id]).slice(0, BAG_SIZE);
-    run.treasures = run.treasures.filter((id) => TREASURES[id]);
-    if (!Number.isInteger(run.rngCount) || run.rngCount < 0) run.rngCount = 0;
-    // 값의 범위·연결도 확인 (BUG-029): 살아 있는 판은 체력 1 이상, 최대 체력 넘으면 깎음, 위치는 지도 안
-    if (run.hp < 1) return null;
-    run.hp = Math.min(run.hp, run.maxHp);
-    if (run.position != null && !run.map.rows.flat().some((n) => n?.id === run.position)) return null;
-    run.trueEnding = run.trueEnding === true;
-    for (const key of ['knownFoes', 'knownDated', 'knownClues', 'seenEvents', 'cluesFound', 'visited']) run[key] = run[key].filter((x) => typeof x === 'string');
-    if (typeof run.nemesis !== 'string') run.nemesis = null;
-    // 날짜가 없던 옛 저장 (11단계 전): 구역과 지나온 칸으로 짐작
-    if (!Number.isInteger(run.day) || run.day < 1) {
-      run.day = 1 + Math.min(run.zone, ZONE_COUNT) * 30
-        + run.visited.reduce((a, id) => a + nodeDays(run.map.rows.flat().find((n) => n?.id === id)), 0);
-    }
-    run.trueWin = run.trueWin === true;
-    // 단계별로 꼭 필요한 데이터
-    const need = {
-      battle: () => ENEMIES[run.encounter?.enemyId]
-        && finiteNum(run.encounter.scale?.hp) && finiteNum(run.encounter.scale?.strength, -Infinity),
-      event: () => typeof run.event?.id === 'string' && Object.hasOwn(EVENTS, run.event.id), // BUG-080: constructor 등
-      reward: () => Array.isArray(run.reward?.cards) && run.reward.cards.every((id) => CARDS[id]),
-      treasure: () => Array.isArray(run.treasureChoice) && run.treasureChoice.every((id) => TREASURES[id]),
-      shop: () => Array.isArray(run.shop?.items) && run.shop.items.every((it) => it
-        && ({ card: CARDS, item: CONSUMABLES, treasure: TREASURES }[it.kind] ?? {})[it.id] && finiteNum(it.price)),
-    }[run.phase];
-    if (need && !need()) return null;
-    // BUG-080: 지도 칸 종류·날짜 사건 표시를 확인 (모르는 종류면 버림, 엉뚱한 날짜 사건은 원래 칸으로)
-    for (const n of run.map.rows.flat()) {
-      if (!n || typeof n.type !== 'string' || !Object.hasOwn(NODE_TYPES, n.type)) return null;
-      if (n.origType !== undefined && (typeof n.origType !== 'string' || !Object.hasOwn(NODE_TYPES, n.origType))) delete n.origType;
-      if (n.dated !== undefined) {
-        const ev = typeof n.dated === 'string' && Object.hasOwn(EVENTS, n.dated) ? EVENTS[n.dated] : null;
-        if (!ev?.dated || (ev.route ?? 'orthodox') !== run.faction) {
-          n.type = n.origType ?? 'event';
-          delete n.dated;
-          delete n.origType;
-        }
-      }
-    }
-    run.day = Math.min(run.day, DAY_LIMIT + 10);
-    run.nightBound = run.nightBound === true;
-    if (typeof run.bokiGift !== 'boolean') delete run.bokiGift;
-    run.allies = Array.isArray(run.allies) ? run.allies.filter((id) => BOND_IDS.includes(id)) : [];
-    run.pendingBonds = Array.isArray(run.pendingBonds) ? run.pendingBonds.filter((b) => b && BOND_IDS.includes(b.id) && Number.isInteger(b.n) && b.n > 0) : [];
-    if (run.encounter && !Number.isFinite(run.encounter.p2Strength)) delete run.encounter.p2Strength;
-    if (!Number.isInteger(run.longRestZone)) delete run.longRestZone;
-    if (run.nightFrom && !(Number.isInteger(run.nightFrom.zone) && Number.isInteger(run.nightFrom.row))) delete run.nightFrom;
-    // BUG-073: 보상 물품·카드 번호·제거 비용도 바로잡음
-    if (run.reward && run.reward.item != null && !Object.hasOwn(CONSUMABLES, run.reward.item)) run.reward.item = null;
-    const uids = new Set();
-    for (const c of run.deck) {
-      if (!Number.isInteger(c.uid) || uids.has(c.uid)) c.uid = null;
-      else uids.add(c.uid);
-    }
-    let next = Math.max(0, ...uids) + 1;
-    for (const c of run.deck) if (c.uid === null) c.uid = next++;
-    if (!Number.isInteger(run.nextUid) || run.nextUid < next) run.nextUid = next;
-    if (!finiteNum(run.removeCost)) run.removeCost = REMOVE_COST_START;
-    attachRng(run);
-    // 지도 단계면 날짜 사건 칸을 지금 날짜에 맞게 정리하고, 100일이 지났으면 그날 밤 (BUG-080)
-    if (run.phase === 'map') toMap(run);
-    return run;
+    return null;
   } catch {
     return null;
   }
@@ -412,11 +279,6 @@ export function meetEventNpc(run, meta) {
   return run.event.metCount;
 }
 
-export function zonePools(run) {
-  const pools = routeOf(run).pools;
-  return pools[Math.min(run.zone, pools.length - 1)];
-}
-
 function randInt(rng, [lo, hi]) {
   return lo + Math.floor(rng() * (hi - lo + 1));
 }
@@ -437,18 +299,6 @@ export function addCard(run, id, upgraded = false) {
   return card;
 }
 
-export function currentNode(run) {
-  return run.position ? findNode(run.map, run.position) : null;
-}
-
-// 지금 갈 수 있는 칸들
-export function availableNodes(run) {
-  if (run.phase !== 'map') return [];
-  const node = currentNode(run);
-  if (!node) return run.map.rows[0];
-  return node.next.map((id) => findNode(run.map, id));
-}
-
 // 한 칸을 마치고 지도로: 100일이 되었으면 남은 칸을 건너뛰고 그날 밤으로 (nightfall → beginNight)
 // BUG-082: 100일이 와도 그 구역 두목은 거침 — nightfall → beginNight 가 그 구역 두목 칸으로 보내고, 두목을 이기면 그날 밤
 export function toMap(run, { quiet = false } = {}) {
@@ -467,8 +317,6 @@ export function toMap(run, { quiet = false } = {}) {
     }
     return;
   }
-  run.phase = nightHasCome(run) && run.zone < ZONE_COUNT && !run.nightBound ? 'nightfall' : 'map';
-  if (run.phase === 'map') markDated(run);
 }
 
 // 17-B 중원 지도 판: 지금 이곳에서 일어날 이야기 기연·날짜 사건 (날짜 사건 먼저)
@@ -485,87 +333,9 @@ export function worldStoryAt(run) {
   return ids.find((id) => EVENTS[id].dated) ?? ids[0] ?? null;
 }
 
-// ── 날짜 사건 (11-B) ─────────────────────────
-// 그 날짜 범위에 그 구역에 있을 때만 열리는 이야기 사건 (events.js 의 dated: [시작일, 끝일])
-export function datedEventsOpen(run) {
-  return EVENT_IDS.filter((id) => {
-    const ev = EVENTS[id];
-    return ev.dated && (ev.route ?? 'orthodox') === run.faction && (ev.zone ?? 0) === run.zone
-      && run.day >= ev.dated[0] && run.day <= ev.dated[1] && !run.seenEvents.includes(id);
-  });
-}
-
-// 열린 날짜 사건을 다음에 갈 수 있는 칸 하나에 올려 둠 (금색 緣). 창이 닫히면 원래 칸으로
-// 운기조식은 자리로 쓰지 않음 (BUG-078: 5층·11층 휴식이 사라짐). 자리가 없으면 다음 칸으로 미룸
-const DATED_HOST = ['event', 'battle', 'shop'];
-export function markDated(run) {
-  const open = datedEventsOpen(run);
-  const availIds = new Set(availableNodes(run).map((n) => n.id));
-  for (const n of run.map.rows.flat()) {
-    // 창이 닫혔거나, 지나쳐서 이제 갈 수 없는 금색 칸은 원래 칸으로 (BUG-079: 같은 사건이 두 칸으로 보임)
-    if (n.dated && !run.visited.includes(n.id) && (!open.includes(n.dated) || !availIds.has(n.id))) {
-      n.type = n.origType ?? n.type;
-      delete n.dated;
-      delete n.origType;
-    }
-  }
-  const avail = availableNodes(run);
-  for (const id of open) {
-    if (avail.some((n) => n.dated === id)) continue;
-    const hosts = avail.filter((n) => !n.dated && DATED_HOST.includes(n.type));
-    if (!hosts.length) continue;
-    const host = hosts[Math.floor(hosts.length / 2)];
-    host.origType = host.type;
-    host.type = 'event';
-    host.dated = id;
-  }
-}
-
-export function enterNode(run, id) {
-  if (!availableNodes(run).some((n) => n.id === id)) return false;
-  const node = findNode(run.map, id);
-  run.position = id;
-  run.visited.push(id);
-  run.day += nodeDays(node);
-
-  if (node.type === 'battle' || node.type === 'elite' || node.type === 'boss') {
-    const pools = zonePools(run);
-    const pool = node.type === 'boss' ? pools.boss
-      : node.type === 'elite' ? pools.elite
-        : node.row <= 2 ? pools.easy : pools.normal;
-    const choices = pool.length > 1 ? pool.filter((e) => e !== run.lastEnemy) : pool;
-    const enemyId = choices[Math.floor(run.rng() * choices.length)];
-    run.lastEnemy = enemyId;
-    const tier = ENEMIES[enemyId].tier;
-    run.encounter = { enemyId, tier, scale: scaleForRow(node.row, tier, run.zone) };
-    run.phase = 'battle';
-  } else if (node.type === 'rest') {
-    run.phase = 'rest';
-  } else if (node.type === 'shop') {
-    run.shop = makeShop(run);
-    run.phase = 'shop';
-  } else if (node.type === 'event') {
-    const eventId = node.dated ?? pickEvent(run, node.row);
-    run.seenEvents.push(eventId);
-    run.event = { id: eventId, result: null };
-    run.phase = 'event';
-  }
-  return true;
-}
-
 // 이야기 기연(주노, 흰 옷의 사내)은 조건이 맞으면 그 판에서 먼저 한 번씩 나오고, 나머지는 무작위
-export function pickEvent(run, row) {
-  if (run.mode === 'world') {
-    // 중원 지도 판 (15단계): 이야기 기연·날짜 사건은 17단계에 장소로 옮김 — 지금은 일반 기연만
-    const normal = EVENT_IDS.filter((e) => !EVENTS[e].story && !EVENTS[e].dated);
-    const fresh = normal.filter((e) => !run.seenEvents.includes(e));
-    const pool = fresh.length ? fresh : normal;
-    return pool[Math.floor(run.rng() * pool.length)];
-  }
-  const story = EVENT_IDS.find((e) => EVENTS[e].story && !EVENTS[e].dated && (EVENTS[e].zone ?? 0) === run.zone
-    && (EVENTS[e].route ?? 'orthodox') === run.faction
-    && !run.seenEvents.includes(e) && row >= (EVENTS[e].minRow ?? 0));
-  if (story) return story;
+export function pickEvent(run) {
+  // 길 위·수련 중의 일반 기연 (이야기 기연·날짜 사건은 장소에서 — world-events.js)
   const normal = EVENT_IDS.filter((e) => !EVENTS[e].story && !EVENTS[e].dated);
   const fresh = normal.filter((e) => !run.seenEvents.includes(e));
   const pool = fresh.length ? fresh : normal;
@@ -720,21 +490,6 @@ export function finishBattle(run, battle) {
     run.phase = 'victory';
     return;
   }
-  if (tier === 'boss' && run.mode !== 'world') {
-    // 구역 돌파: 보물(대환단 포함) → 무공 → 다음 구역
-    run.zonesCleared = Math.max(run.zonesCleared, run.zone + 1);
-    const gold = randInt(run.rng, GOLD_REWARD.boss);
-    run.gold += gold;
-    run.reward = { gold, cards: rollCards(run, REWARD_WEIGHTS.boss, 3), item: null, itemKept: false };
-    // 두목 보물(대환단 + 세력 두목 보물) 중 아직 없는 것 하나를 후보 맨 앞에
-    const bossPool = treasuresByRarity('boss')
-      .filter((id) => !run.treasures.includes(id) && (!TREASURES[id].faction || TREASURES[id].faction === run.faction));
-    const choice = bossPool.length ? [bossPool[Math.floor(run.rng() * bossPool.length)]] : [];
-    run.treasureChoice = [...choice, ...rollTreasures(run, 3 - choice.length)];
-    run.pendingAdvance = true;
-    run.phase = 'treasure';
-    return;
-  }
   const gold = randInt(run.rng, GOLD_REWARD[tier]);
   run.gold += gold;
   if (tier === 'boss') {
@@ -799,43 +554,14 @@ export function chooseReward(run, index) {
     addCard(run, id);
   }
   run.reward = null;
-  if (run.pendingAdvance) run.phase = 'zoneClear';
-  else toMap(run);
-  return true;
-}
-
-// 다음 구역으로 (마지막 구역 뒤에는 그날 밤의 최종 결전)
-// meta 를 주면: 세 길의 핵심 단서를 모두 모은 회귀라면 진엔딩 판이 됨
-export function advanceZone(run, meta = null) {
-  if (run.phase !== 'zoneClear') return false;
-  run.pendingAdvance = false;
-  run.hp = Math.min(run.maxHp, run.hp + Math.ceil((run.maxHp - run.hp) * ZONE_HEAL_RATIO));
-  // 100일이 지났으면 남은 구역을 건너뛰고 바로 그날 밤 (숨 고르기는 한 번만 — BUG-081). 오른 층은 이 구역 두목까지 (BUG-081)
-  if (nightHasCome(run) && run.zone + 1 < ZONE_COUNT) {
-    run.nightFrom = { zone: run.zone, row: ROWS };
-    run.lastEnemy = null;
-    startNight(run, meta);
-    return true;
-  }
-  run.zone += 1;
-  run.position = null;
-  run.visited = [];
-  run.lastEnemy = null;
-  if (run.zone >= ZONE_COUNT) {
-    startNight(run, meta);
-    return true;
-  }
-  run.map = generateMap(run.seed + run.zone * 7919);
   toMap(run);
   return true;
 }
 
 // 그날 밤의 객잔: 최종 결전 (진엔딩 조건이면 귀면 뒤 백리현)
 function startNight(run, meta) {
-  if (run.mode === 'world') {
-    run.place = NIGHT_PLACE;
-    run.day = DAY_LIMIT; // 길·수련이 100일을 넘겨도 그날 밤은 100일 (리뷰 15)
-  }
+  run.place = NIGHT_PLACE;
+  run.day = DAY_LIMIT; // 길·수련이 100일을 넘겨도 그날 밤은 100일 (리뷰 15)
   run.zone = ZONE_COUNT;
   run.position = null;
   run.visited = [];
@@ -857,20 +583,7 @@ function startNight(run, meta) {
 // 두목을 건너뛰면 오히려 이득이었음). 두목을 이기면 advanceZone 이 숨을 한 번 고르고 그날 밤으로
 export function beginNight(run, meta = null) {
   if (run.phase !== 'nightfall') return false;
-  if (run.mode === 'world') {
-    // 중원 지도 판: 어디에 있든 바로 청운객잔으로
-    startNight(run, meta);
-    return true;
-  }
-  run.nightBound = true;
-  const boss = run.map.rows[run.map.rows.length - 1][0];
-  run.position = boss.id;
-  run.visited.push(boss.id);
-  const pool = zonePools(run).boss;
-  const enemyId = pool[Math.floor(run.rng() * pool.length)];
-  run.lastEnemy = enemyId;
-  run.encounter = { enemyId, tier: ENEMIES[enemyId].tier, scale: scaleForRow(boss.row, ENEMIES[enemyId].tier, run.zone) };
-  run.phase = 'battle';
+  startNight(run, meta); // 어디에 있든 청운객잔으로
   return true;
 }
 
@@ -891,57 +604,6 @@ export function restHealAmount(run) {
   // 중원 지도 판: 정파 맹세 특전 쉬기 회복 +20% (마교 편의 회복 감소는 옮기지 않음 — DESIGN-14)
   if (run.mode === 'world') return Math.ceil(run.maxHp * REST_HEAL_RATIO * (run.faction === 'orthodox' ? 1.2 : 1)) + bonus;
   return Math.ceil(run.maxHp * (routeOf(run).passive.restHealRatio ?? REST_HEAL_RATIO)) + bonus;
-}
-
-export function canRestHeal(run) {
-  return run.hp < run.maxHp;
-}
-
-// 체력이 가득하면 아무것도 바꾸지 않고 false (휴식 대신 leaveRest) — BUG-025
-export function restHeal(run) {
-  if (run.phase !== 'rest' || !canRestHeal(run)) return false;
-  const before = run.hp;
-  run.hp = Math.min(run.maxHp, run.hp + restHealAmount(run));
-  toMap(run);
-  return run.hp - before;
-}
-
-// 휴식도 연마도 하지 않고 지나감
-export function leaveRest(run) {
-  if (run.phase !== 'rest') return false;
-  toMap(run);
-  return true;
-}
-
-export function restUpgrade(run, uid) {
-  if (run.phase !== 'rest') return false;
-  const card = run.deck.find((c) => c.uid === uid);
-  if (!card || !canUpgrade(card)) return false;
-  card.upgraded = true;
-  toMap(run);
-  return true;
-}
-
-// 오래 머문다 (11단계): 회복과 연마를 둘 다, 대신 LONG_REST_DAYS 만큼 날이 더 감
-// BUG-082: 회복은 보통 휴식의 절반, 구역마다 한 번
-export function longRestHeal(run) {
-  return Math.ceil(restHealAmount(run) / 2);
-}
-
-export function canRestLong(run) {
-  return run.phase === 'rest' && run.longRestZone !== run.zone && canRestHeal(run) && run.deck.some(canUpgrade);
-}
-
-export function restLong(run, uid) {
-  if (!canRestLong(run)) return false;
-  const card = run.deck.find((c) => c.uid === uid);
-  if (!card || !canUpgrade(card)) return false;
-  run.hp = Math.min(run.maxHp, run.hp + longRestHeal(run));
-  card.upgraded = true;
-  run.day += LONG_REST_DAYS;
-  run.longRestZone = run.zone;
-  toMap(run);
-  return true;
 }
 
 // ── 객잔 ─────────────────────────

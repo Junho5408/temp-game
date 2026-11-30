@@ -17,7 +17,7 @@ description: 백일회귀(temp-game) 개발 쪽 — QA 가 남긴 버그 티켓(
 1. 티켓의 재현 절차대로 **먼저 재현**한다. 재현이 안 되면 상태를 "재현 안 됨"으로 바꾸고 이유를 처리 기록에 적은 뒤 다음 티켓으로.
 2. 규칙 버그면 **실패하는 테스트부터** `tests/` 에 추가 (Node 기본 테스트 러너, 확률은 `createBattle({ luck: false })`).
 3. 원인을 고친다. 티켓의 "원인 추정"은 참고만 하고, 실제 원인을 확인한다.
-4. 검증: `npm test` 전부 통과 + 화면이 관련되면 `node tools/qa/smoke.cjs --run=fix-<번호>` 로 관련 점검 통과 확인. 밸런스면 `node tools/qa/balance.mjs --n=400 --run=fix-<번호>` 로 전/후 수치 비교.
+4. 검증: `npm test` 전부 통과 + 화면이 관련되면 `node tools/qa/smoke.cjs --run=fix-<번호>` 로 관련 점검 통과 확인. 밸런스면 `node tools/qa/world-bot.mjs --n=200 --run=fix-<번호>` (필요한 계열·맹세·정책으로) 로 전/후 수치 비교.
 5. 티켓 갱신: 상태 "수정됨", 처리 기록에 `<커밋 해시> · 한 줄 설명 · 추가한 테스트`. `INDEX.md` 상태도 갱신.
 
 ## 3. 마무리

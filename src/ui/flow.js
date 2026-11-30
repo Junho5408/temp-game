@@ -95,9 +95,9 @@ export function renderRecord(meta, onBack) {
         <div><b>${meta.runs}</b><span>살아 본 생</span></div>
         <div><b>${meta.deaths}</b><span>쓰러진 횟수</span></div>
         <div><b>${meta.bestFloor}</b><span>가장 높이 오른 층</span></div>
-        <div><b>${meta.clears.zone1}</b><span>1구역 돌파</span></div>
-        <div><b>${meta.clears.zone2 ?? 0}</b><span>2구역 돌파</span></div>
-        <div><b>${meta.clears.zone3 ?? 0}</b><span>3구역 돌파</span></div>
+        <div><b>${(meta.gates ?? []).length}</b><span>넘어 본 관문</span></div>
+        <div><b>${(meta.places ?? []).length}</b><span>가 본 곳</span></div>
+        <div><b>${(meta.roads ?? []).length}</b><span>걸어 본 길</span></div>
         <div><b>${meta.clears.final ?? 0}</b><span>그날 밤을 넘김</span></div>
       </div>
       <div class="route-stats">

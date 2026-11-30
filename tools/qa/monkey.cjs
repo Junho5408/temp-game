@@ -71,7 +71,7 @@ const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
       } else {
         // 지금 누를 수 있는 것들 중 하나
         const targets = await page.$$eval(
-          '#dialogue:not([hidden]) .dlg-box, #dialogue:not([hidden]) .dlg-skip, #flow:not([hidden]) button:not(:disabled), #panel:not([hidden]) button:not(:disabled), #deck-modal:not([hidden]) button, #map-screen:not([hidden]) .map-node.available, #stage[data-screen="battle"] #hand .card:not(.disabled), #stage[data-screen="battle"] #end-turn:not(:disabled), #stage[data-screen="battle"] #bag .bag-slot:not(:disabled), #deck-button',
+          '#dialogue:not([hidden]) .dlg-box, #dialogue:not([hidden]) .dlg-skip, #flow:not([hidden]) button:not(:disabled), #panel:not([hidden]) button:not(:disabled), #deck-modal:not([hidden]) button, #map-screen:not([hidden]) .place-node.available, #map-screen:not([hidden]) .place-act:not(:disabled), #stage[data-screen="battle"] #hand .card:not(.disabled), #stage[data-screen="battle"] #end-turn:not(:disabled), #stage[data-screen="battle"] #bag .bag-slot:not(:disabled), #deck-button',
           (els) => {
             document.querySelectorAll('[data-mk]').forEach((e) => e.removeAttribute('data-mk'));
             // 덱 보기 창이 열려 있으면 그 안의 버튼만 (뒤에 가려진 것은 사람도 못 누름)

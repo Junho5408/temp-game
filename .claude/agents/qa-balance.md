@@ -22,7 +22,7 @@ tools: Bash, Read, Grep, Glob, Write
 > 결과 문서는 직접 파일로 쓰지 않는다 (이 환경에서 서브 에이전트는 보고 파일을 쓸 수 없음). **마지막 답변에 문서 전체를 그대로** 돌려주면 QA Manager(/qa)가 지정된 경로에 저장한다. 재현·실험용 스크립트와 도구 결과(JSON, 스크린샷)는 `qa-output/<run>/` 에 만들어도 된다.
 
 ## 할 일 (프롬프트로 run 이름을 받는다)
-1. `node tools/qa/balance.mjs --n=600 --run=<run>` → `qa-output/<run>/balance/result.json` 과 콘솔의 이상 신호(flags).
+1. 중원 지도 봇 (17-D 에서 옛 3구역 지도 봇 balance.mjs 는 지움): `node tools/qa/world-bot.mjs --n=200 --cls=<sword|fist|assassin> --oath=<orthodox|unorthodox|demonic> --style=<focus|even|early> [--smart=1] [--true=1] --run=<run>-<조합>` → `qa-output/<run>-<조합>/world-bot/result.json` 과 콘솔 요약(그날 밤 도달·승리·밤 전 죽음·죽인 적·맹세·능력치 합). 계열 3 × 맹세 3 × 정책(최소 focus·even) 을 잰다. 기준은 docs/DESIGN-14.md 「새 밸런스 기준」(18-C 에서 확정)
 2. 이상 신호마다 **원인을 확인**: 상관관계인지 인과인지 (예: 희귀 카드를 가진 판은 원래 오래 산 판일 수 있음). 필요하면 메모리에서만 수치를 바꾼 실험을 돌려 비교한다 (같은 시드 범위로 전/후).
 3. 사망률 상위 적, 너무 약한 적, 영향이 큰 무공·보물·행낭 물품을 정리.
 4. `findings-balance.md` 내용 작성 (ID F-BA-01 …). 각 발견에 **근거 수치**와 **조정 제안(구체적인 숫자, 예상 효과)**. 맨 위 요약: 구역별 돌파율 표.

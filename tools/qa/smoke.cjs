@@ -40,16 +40,33 @@ function expect(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
-// 지도에서 다음 줄 칸 종류를 강제로 정하고 들어감
+// 중원 지도 판(17-D): 그 일을 바로 시작 — 전투(길 위 습격)·쉬기(여인숙)·객잔(성도)·기연
 async function enterForced(page, type) {
-  await page.evaluate((t) => {
+  await page.evaluate(async (t) => {
     const r = window.__game.run;
-    const rowIdx = r.position ? Number(r.position.split('-')[0]) + 1 : 0;
-    r.map.rows[rowIdx]?.forEach((n) => { if (n.type !== 'boss') n.type = t; });
+    if (t === 'battle') {
+      const { startAmbush } = await import('./src/core/travel.js');
+      startAmbush(r, 'low');
+    } else if (t === 'rest') {
+      r.place = 'inn';
+      r.phase = 'place';
+    } else if (t === 'shop') {
+      r.place = 'city';
+      r.phase = 'place';
+    } else if (t === 'event') {
+      const { pickEvent } = await import('./src/core/run.js');
+      const id = pickEvent(r);
+      r.seenEvents.push(id);
+      r.event = { id, result: null };
+      r.phase = 'event';
+    }
+    window.__game.show();
   }, type);
-  await page.waitForTimeout(150);
-  await page.click('.map-node.available', { timeout: 4000 });
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(800);
+  if (type === 'shop') {
+    await page.click('.place-act:has-text("객잔")', { timeout: 4000 });
+    await page.waitForTimeout(500);
+  }
 }
 
 // 지금 전투를 바로 이기기 (적 체력 1 + 반드시 명중)
@@ -68,6 +85,25 @@ async function winBattle(page) {
   await skipDialogue(page);
 }
 
+// 장소로 돌아오며 끼어든 이야기 기연(17-B)은 첫 선택으로 넘김
+async function skipStory(page) {
+  for (let i = 0; i < 4; i++) {
+    await skipDialogue(page);
+    const ph = await page.evaluate(() => window.__game.run?.phase);
+    if (ph !== 'event') return;
+    const opt = await page.$('#panel .event-options .option:not([disabled])');
+    if (opt) {
+      await opt.click();
+      await page.waitForTimeout(450);
+    }
+    const cont = await page.$('#panel .panel-actions .btn');
+    if (cont) {
+      await cont.click();
+      await page.waitForTimeout(450);
+    }
+  }
+}
+
 async function startLife(page) {
   await page.click('#flow .title-actions .btn');
   await page.waitForTimeout(500);
@@ -81,15 +117,15 @@ async function startLife(page) {
 (async () => {
   const dir = outDir('smoke');
   const { server, url } = await startServer();
-  // F01~F15 는 옛 3구역 지도 판 (?mode=zones) — 새 생의 기본은 15단계 중원 지도 판 (F16)
-  const { browser, page, errors } = await openGame(`${url}?mode=zones`);
+  // 17-D: 옛 3구역 지도 판을 지움 — 모든 점검이 중원 지도 판
+  const { browser, page, errors } = await openGame(url);
 
   await check('F01', '타이틀 화면이 뜨고 오류가 없음', page, errors, dir, async () => {
     await setSave(page, null);
     expect(await page.isVisible('#flow .title-actions .btn'), '시작 버튼 없음');
   });
 
-  await check('F02', '프롤로그: 대사 → 튜토리얼 전투 2번 → 죽음 → 회귀 → 세력 선택', page, errors, dir, async () => {
+  await check('F02', '프롤로그: 대사 → 튜토리얼 전투 2번 → 죽음 → 회귀 → 계열 선택', page, errors, dir, async () => {
     await page.click('#flow .title-actions .btn');
     let battles = 0;
     let lastEnemy = '';
@@ -114,18 +150,18 @@ async function startLife(page) {
     expect(meta.prologueDone && meta.runs === 0, `기록 이상: ${JSON.stringify(meta)}`);
   });
 
-  await check('F03', '출발 → 구역 시작 대사 → 지도', page, errors, dir, async () => {
+  await check('F03', '출발 → 첫날 대사 → 중원 지도 (여인숙)', page, errors, dir, async () => {
     await page.click('#flow .panel-actions .btn');
     await page.waitForTimeout(400);
     await skipDialogue(page);
     const st = await state(page);
-    expect(st.screen === 'map' && st.phase === 'map', `지도가 아님: ${JSON.stringify(st)}`);
-    expect((await page.$$('.map-node.available')).length > 0, '갈 수 있는 칸이 없음');
+    expect(st.screen === 'map' && st.phase === 'place', `지도가 아님: ${JSON.stringify(st)}`);
+    expect((await page.$$('.place-node.available')).length > 0, '갈 수 있는 곳이 없음');
     const runs = await page.evaluate(() => window.__game.meta.runs);
     expect(runs === 1, `출발 뒤 회차 ${runs} (기대 1)`);
-    // 지도 제목 = 상단 구역 이름 (BUG-028)
-    const [mapTitle, topZone] = await page.evaluate(() => [document.querySelector('.map-title h2')?.textContent, document.querySelector('#topbar .zone')?.textContent]);
-    expect(mapTitle && mapTitle === topZone, `지도 제목 "${mapTitle}" ≠ 상단 "${topZone}"`);
+    // 장소 메뉴 제목 = 상단 이름의 장소 (BUG-028 을 중원 지도로)
+    const [placeTitle, topZone] = await page.evaluate(() => [document.querySelector('.place-side h3')?.firstChild?.textContent?.trim(), document.querySelector('#topbar .zone')?.textContent]);
+    expect(placeTitle && topZone.includes(placeTitle), `장소 "${placeTitle}" ≠ 상단 "${topZone}"`);
   });
 
   await check('F04', '일반 전투: 카드 사용 → 턴 종료 → 적 행동 → 다음 턴', page, errors, dir, async () => {
@@ -185,6 +221,10 @@ async function startLife(page) {
 
   await check('F05', '전투 승리 → 보상 화면 → 무공 고르기 → 지도', page, errors, dir, async () => {
     for (let i = 0; i < 10 && !(await page.isVisible('#panel')); i++) await page.waitForTimeout(300);
+    if ((await state(page)).phase === 'treasure') {
+      await page.click('#panel button.item-face');
+      await page.waitForTimeout(400);
+    }
     const st = await state(page);
     expect(st.phase === 'reward', `보상 단계 아님: ${st.phase}`);
     const deck = await page.evaluate(() => window.__game.run.deck.length);
@@ -192,16 +232,19 @@ async function startLife(page) {
     await page.waitForTimeout(400);
     const after = await page.evaluate(() => window.__game.run.deck.length);
     expect(after === deck + 1, `덱 수 ${deck} → ${after}`);
-    expect((await state(page)).phase === 'map', '지도로 돌아오지 않음');
+    expect(['place', 'event'].includes((await state(page)).phase), '지도로 돌아오지 않음');
+    await skipStory(page);
   });
 
-  await check('F06', '운기조식: 휴식하면 체력 회복', page, errors, dir, async () => {
-    await page.evaluate(() => { window.__game.run.hp = 30; });
+  await check('F06', '쉬기: 체력·피로 회복, 하루가 감', page, errors, dir, async () => {
+    await page.evaluate(() => { window.__game.run.hp = 30; window.__game.run.fatigue = 50; window.__game.run.gold = Math.max(10, window.__game.run.gold); });
     await enterForced(page, 'rest');
-    await page.click('#panel .choice');
-    await page.waitForTimeout(300);
-    const st = await state(page);
-    expect(st.hp > 30 && st.phase === 'map', `체력 ${st.hp}, 단계 ${st.phase}`);
+    const day = await page.evaluate(() => window.__game.run.day);
+    await page.click('.place-act:has-text("쉬기")');
+    await page.waitForTimeout(500);
+    const st = await page.evaluate(() => ({ hp: window.__game.run.hp, fatigue: window.__game.run.fatigue, day: window.__game.run.day, phase: window.__game.run.phase }));
+    expect(st.hp > 30 && st.fatigue < 50 && st.day === day + 1, JSON.stringify(st));
+    await skipStory(page);
   });
 
   await check('F07', '객잔: 무공·행낭 물품·보물 구매, 행낭이 가득 차면 물품 구매 불가', page, errors, dir, async () => {
@@ -225,6 +268,7 @@ async function startLife(page) {
     expect((await page.evaluate(() => window.__game.run.gold)) === gold, '행낭이 가득 찼는데 은자가 빠짐');
     await page.click('#panel .panel-actions .btn.ghost');
     await page.waitForTimeout(300);
+    await skipStory(page);
   });
 
   await check('F08', '기연: 선택 → 결과 → 계속 → 지도', page, errors, dir, async () => {
@@ -234,7 +278,8 @@ async function startLife(page) {
     await page.waitForTimeout(300);
     await page.click('#panel .panel-actions .btn');
     await page.waitForTimeout(300);
-    expect((await state(page)).phase === 'map', '지도로 돌아오지 않음');
+    expect(['place', 'event'].includes((await state(page)).phase), '지도로 돌아오지 않음');
+    await skipStory(page);
   });
 
   await check('F09', '전투 중 행낭 물품 사용 (금창약 → 체력 회복, 칸 비움)', page, errors, dir, async () => {
@@ -248,13 +293,19 @@ async function startLife(page) {
     expect(b.hp === 45 && b.bag === 0, JSON.stringify(b));
     await winBattle(page);
     for (let i = 0; i < 10 && !(await page.isVisible('#panel')); i++) await page.waitForTimeout(300);
+    if ((await state(page)).phase === 'treasure') {
+      await page.click('#panel .panel-actions .btn.ghost');
+      await page.waitForTimeout(300);
+    }
     await page.click('#panel .panel-actions .btn.ghost');
     await page.waitForTimeout(300);
+    await skipStory(page);
   });
 
-  await check('F10', '두목 → 보물 → 무공 → 2구역 (배경·이름 바뀜)', page, errors, dir, async () => {
-    await page.evaluate(() => { window.__game.run.map.rows[Number(window.__game.run.position.split('-')[0]) + 1].forEach((n) => { n.type = 'boss'; }); });
-    await page.click('.map-node.available');
+  await check('F10', '관문 두목 → 보물 → 무공 → 맹세 (녹림 토벌, 지름길로 총채주)', page, errors, dir, async () => {
+    await page.evaluate(() => { const r = window.__game.run; r.place = 'bandit'; r.day = 16; r.hp = r.maxHp; r.gateProgress = { banditRaid: 1 }; r.phase = 'place'; window.__game.show(); });
+    await page.waitForTimeout(800);
+    await page.click('.place-act.gate:has-text("녹림 토벌")');
     await page.waitForTimeout(800);
     await skipDialogue(page);
     await winBattle(page);
@@ -264,10 +315,9 @@ async function startLife(page) {
     await page.click('#panel .card-row .card');
     await page.waitForTimeout(300);
     await skipDialogue(page);
-    const st = await state(page);
-    expect(st.zone === 1 && st.phase === 'map', JSON.stringify(st));
-    const zoneText = await page.textContent('#topbar .zone');
-    expect(zoneText.includes('2구역'), `구역 이름: ${zoneText}`);
+    await skipStory(page);
+    const st = await page.evaluate(() => ({ faction: window.__game.run.faction, phase: window.__game.run.phase }));
+    expect(st.faction === 'orthodox' && st.phase === 'place', JSON.stringify(st));
   });
 
   await check('F11', '새로고침 → 이어하기 → 같은 판 그대로', page, errors, dir, async () => {
@@ -282,19 +332,11 @@ async function startLife(page) {
     expect(JSON.stringify(before) === JSON.stringify(after), `${JSON.stringify(before)} → ${JSON.stringify(after)}`);
   });
 
-  await check('F12', '2·3구역 두목 → 최종 결전(객잔) → 엔딩 → 기록 저장, 판 저장 삭제', page, errors, dir, async () => {
-    for (let z = 1; z <= 2; z++) {
-      await page.evaluate(() => { const r = window.__game.run; const i = r.position ? Number(r.position.split('-')[0]) + 1 : 0; r.map.rows[i].forEach((n) => { n.type = 'boss'; }); });
-      await page.click('.map-node.available');
-      await page.waitForTimeout(800);
-      await skipDialogue(page);
-      await winBattle(page);
-      await page.click('#panel button.item-face').catch(() => {});
-      await page.waitForTimeout(300);
-      await page.click('#panel .card-row .card').catch(() => {});
-      await page.waitForTimeout(300);
-      await skipDialogue(page);
-    }
+  await check('F12', '100일 → 그날 밤(청운객잔) → 엔딩 → 기록 저장, 판 저장 삭제', page, errors, dir, async () => {
+    await page.evaluate(() => { const r = window.__game.run; r.day = 100; r.phase = 'nightfall'; window.__game.show(); });
+    await page.waitForTimeout(800);
+    await skipDialogue(page);
+    await page.waitForTimeout(800);
     const st = await state(page);
     expect(st.zone === 3 && st.phase === 'battle', `최종 결전 아님: ${JSON.stringify(st)}`);
     await skipDialogue(page);
@@ -305,7 +347,7 @@ async function startLife(page) {
       save: localStorage.getItem('temp-game.run.v1'),
     }));
     expect(end.phase === 'victory', `승리 아님: ${end.phase}`);
-    expect(end.clears.final === 1 && end.clears.zone3 === 1, `기록: ${JSON.stringify(end.clears)}`);
+    expect(end.clears.final === 1, `기록: ${JSON.stringify(end.clears)}`);
     expect(end.save === null, '엔딩 뒤에도 판 저장이 남음');
     await page.click('#panel .panel-actions .btn');
     await page.waitForTimeout(500);

@@ -1,5 +1,6 @@
 // 중원 지도 판 봇 (16-D): 백 일을 정책대로 보내고 그날 밤까지 — 정책 비교·밸런스 측정용
-// 실행: node tools/qa/world-bot.mjs [--n=200] [--cls=sword] [--oath=orthodox|unorthodox|demonic|none] [--style=focus|even|early] [--smart=1] [--run=이름]
+// 실행: node tools/qa/world-bot.mjs [--n=200] [--cls=sword] [--oath=orthodox|unorthodox|demonic|none] [--style=focus|even|early] [--smart=1] [--true=1] [--run=이름]
+// (npm run qa:balance 도 이것 — 17-D 에서 옛 3구역 지도 봇을 지움)
 // 결과: qa-output/<run>/world-bot/result.json + 콘솔 요약
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,9 +28,10 @@ const arg = (name, def) => {
 };
 const N = Number(arg('n', 200));
 const CLS = arg('cls', 'sword');
-const OATH = arg('oath', 'orthodox');
+const OATH = arg('oath', arg('faction', 'orthodox')); // --faction 은 옛 balance.mjs 이름 그대로
 const STYLE = arg('style', 'focus'); // focus: 한 능력치 몰빵 / even: 고르게 / early: 관문 일찍
 const SMART = arg('smart', '0') === '1';
+const TRUE_RUN = arg('true', '0') === '1'; // 1 이면 세 편의 핵심 단서를 다 아는 회귀 — 그날 밤 귀면 뒤 백리현
 const RUN = arg('run', `wb-${CLS}-${OATH}-${STYLE}`);
 const OUT = path.join(ROOT, 'qa-output', RUN, 'world-bot');
 fs.mkdirSync(OUT, { recursive: true });
@@ -188,7 +190,7 @@ for (let seed = 1; seed <= N; seed++) {
     if (run.phase === 'nightfall') {
       stats.nightReached += 1;
       stats.statSum.push(STAT_KEYS.reduce((a, k) => a + run.stats[k], 0));
-      beginNight(run, { clues: [] });
+      beginNight(run, { clues: TRUE_RUN ? Object.values(TRUE_CLUES) : [] });
       settle(run);
       break;
     }

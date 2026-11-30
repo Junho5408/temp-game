@@ -1,4 +1,4 @@
-// 밸런스 봇의 전투 판단 (balance.mjs·world-bot.mjs 공용) — "단순한 초보": 점수 높은 카드부터, 위급하면 행낭 물품
+// 밸런스 봇의 전투 판단 (world-bot.mjs) — "단순한 초보": 점수 높은 카드부터, 위급하면 행낭 물품
 // smart: 반격 자세·피해야 할 응수를 읽음 (13단계)
 import {
   startPlayerTurn, playCard, endPlayerTurn, runEnemyTurn, intentPreview, useItem, cardPreviewDamage, cardHits, rulePreview,
