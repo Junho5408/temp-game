@@ -733,6 +733,76 @@ ENEMIES.baekri = {
 };
 export const TRUE_BOSS = 'baekri';
 
+// ══ 17단계 문파 시험의 고수 (그림은 있는 것을 빌림) ══════════════
+Object.assign(ENEMIES, {
+  hwasanElder: {
+    name: '매운', title: '화산 이대제자', art: 'foe-orthodox-sword', tier: 'elite',
+    maxHp: 80, evasion: 10,
+    pattern: [
+      { name: '매화 삼연', damage: 4, hits: 3 },
+      { name: '매화 만개 · 기를 모은다', strength: 2 },
+      { name: '이십사수 매화검', damage: 16, charge: true, breakAt: 12 },
+      { name: '반격 자세', counter: 6 },
+    ],
+  },
+  wudangElder: {
+    name: '현진', title: '무당 장문제자', art: 'foe-orthodox-sword', tier: 'elite',
+    maxHp: 88,
+    pattern: [
+      { name: '태극검', damage: 9, weak: 1 },
+      { name: '반격 자세', counter: 8 },
+      { name: '양의검', damage: 5, hits: 2 },
+      { name: '운기조식', heal: 10 },
+    ],
+  },
+  namgungHeir: {
+    name: '남궁호', title: '남궁세가 소가주', art: 'foe-orthodox-sword', tier: 'elite',
+    maxHp: 95,
+    pattern: [
+      { name: '제왕검', damage: 12 },
+      { name: '검을 세운다 · 기를 모은다', strength: 3 },
+      { name: '창궁무애', damage: 26, charge: true, breakAt: 18 },
+      { name: '연환검', damage: 5, hits: 3 },
+    ],
+  },
+  beggarElder: {
+    name: '취개', title: '개방 장로', art: 'npc-drunk-thug', tier: 'elite',
+    maxHp: 92, traits: ['ironBody'],
+    pattern: [
+      { name: '항룡장', damage: 14 },
+      { name: '타구봉', damage: 5, hits: 3, weak: 1 },
+      { name: '술 한 모금', heal: 12, strength: 1 },
+    ],
+  },
+  haomunBoss: {
+    name: '쥐꼬리', title: '하오문 정보상', art: 'foe-unorthodox-assassin', tier: 'elite',
+    maxHp: 70, evasion: 20, traits: ['feint'], patternMode: 'random',
+    pattern: [
+      { name: '숨긴 비수', damage: 10 },
+      { name: '뒷덜미 찌르기', damage: 4, hits: 2, vulnerable: 1 },
+      { name: '연막', weak: 2 },
+    ],
+  },
+  tangHeir: {
+    name: '당소', title: '사천당가 암기 고수', art: 'foe-orthodox-assassin', tier: 'elite',
+    maxHp: 76, evasion: 15, traits: ['venom'],
+    pattern: [
+      { name: '폭우이화침', damage: 2, hits: 5 },
+      { name: '독무', weak: 2, poison: 3 },
+      { name: '비수 일격', damage: 11 },
+    ],
+  },
+  diancangSword: {
+    name: '사마령', title: '점창 쾌검수', art: 'foe-unorthodox-sword', tier: 'elite',
+    maxHp: 82, evasion: 20, traits: ['killer'],
+    pattern: [
+      { name: '사일검', damage: 4, hits: 4 },
+      { name: '바람을 탄다 · 기를 모은다', strength: 2 },
+      { name: '점창 일섬', damage: 20, charge: true, breakAt: 14 },
+    ],
+  },
+});
+
 applyEnemyBalance9(ENEMIES); // BUG-075·076 귀면·백리현 수치 (balance-8e.js)
 
 for (const [id, e] of Object.entries(ENEMIES)) e.id = id;

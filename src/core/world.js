@@ -50,7 +50,7 @@ export const PLACES = {
     train: [{ id: 'cliffPath', name: '잔도 수련', main: 'agility', sub: 'power', grade: 'high' }],
   },
   cult: {
-    bg: 'altar', name: '마교 총단', short: '총단', lean: 'demonic', x: 10, y: 30,
+    bg: 'altar', name: '마교 총단', short: '총단', lean: 'demonic', x: 6, y: 22,
     desc: '서쪽 끝 붉은 바위산. 서열전에서 이긴 자만 안쪽으로 들어간다.',
     // 서열전을 넘은 뒤 안쪽: 비전 수련 (피로 80 이상에서 하면 입마)
     facilities: ['train', 'rest'], restCost: 0, needGate: 'cultTrial',
@@ -63,9 +63,73 @@ export const PLACES = {
     train: [{ id: 'meditation', name: '정좌 운기', main: 'qi', sub: 'insight', grade: 'mid' }],
   },
   northPass: {
-    bg: 'gate', name: '북쪽 관문', short: '관문', lean: 'orthodox', x: 86, y: 18,
+    bg: 'gate', name: '북쪽 관문', short: '관문', lean: 'orthodox', x: 88, y: 16,
     desc: '정파와 마교가 맞선 전선. 불탄 성벽 위로 혈영대의 깃발이 보인다.',
     facilities: [],
+  },
+  // ── 17단계: 넓힌 곳 ─────────────────
+  wineshop: {
+    bg: 'inn', name: '산길 주막', short: '주막', lean: null, x: 6, y: 60,
+    desc: '산길 어귀의 허름한 주막. 떠돌이 낭인들이 술값 대신 칼을 겨룬다.',
+    facilities: ['rest'], restCost: 3,
+  },
+  westStation: {
+    bg: 'gate', name: '서쪽 역참', short: '역참', lean: null, x: 12, y: 42,
+    desc: '버려진 역참. 서쪽 붉은 바위산으로 가는 마지막 쉼터다.',
+    facilities: [],
+  },
+  shaolin: {
+    bg: 'hall', name: '숭산 소림', short: '소림', lean: 'orthodox', x: 26, y: 30,
+    desc: '천 년 고찰. 산문을 지키는 파계승을 넘어야 문 안에 든다.',
+    facilities: ['train', 'rest'], restCost: 0, needGate: 'shaolinPath',
+    train: [{ id: 'arhat', name: '나한 수련', main: 'body', sub: 'qi', grade: 'high' }],
+  },
+  wudang: {
+    bg: 'forest', name: '무당산', short: '무당', lean: 'orthodox', x: 42, y: 14,
+    desc: '구름 위의 도관. 느린 검이 빠른 검을 이기는 이치를 가르친다.',
+    facilities: ['train', 'rest'], restCost: 5,
+    train: [{ id: 'taiji', name: '태극 운기', main: 'qi', sub: 'agility', grade: 'high' }],
+  },
+  namgungHouse: {
+    bg: 'hall', name: '남궁세가', short: '남궁', lean: 'orthodox', x: 62, y: 60,
+    desc: '검으로 이름난 세가. 초청장 없이는 대문이 열리지 않는다.',
+    facilities: ['train', 'rest'], restCost: 8,
+    train: [{ id: 'emperorSword', name: '제왕검 대련', main: 'power', sub: 'insight', grade: 'high' }],
+  },
+  beggars: {
+    bg: 'alley', name: '개방 분타', short: '개방', lean: 'orthodox', x: 48, y: 68,
+    desc: '성도 뒷골목의 거지 소굴. 소문이 가장 먼저 닿는 곳.',
+    facilities: ['train', 'rest'], restCost: 0,
+    train: [{ id: 'beggarStaff', name: '타구봉 맞기', main: 'qi', sub: 'body', grade: 'mid' }],
+  },
+  haomunInn: {
+    bg: 'alley', name: '하오문 객잔', short: '하오문', lean: 'unorthodox', x: 40, y: 94,
+    desc: '정보를 사고파는 뒷골목 객잔. 흑도 맹주의 눈도장이 있어야 문을 연다.',
+    facilities: ['rest', 'train', 'shop'], restCost: 5,
+    train: [{ id: 'rooftop', name: '지붕 타기', main: 'agility', sub: 'insight', grade: 'mid' }],
+  },
+  snakePass: {
+    bg: 'forest', name: '독사방 길목', short: '독사방', lean: 'unorthodox', x: 72, y: 88,
+    desc: '독사방이 막아선 남쪽 길목. 넘으면 사천의 독문들이 기다린다.',
+    facilities: [],
+  },
+  tang: {
+    bg: 'hall', name: '사천당가', short: '당가', lean: 'orthodox', x: 88, y: 72,
+    desc: '암기와 독의 세가. 손끝 하나 허투루 쓰지 않는다.',
+    facilities: ['train', 'rest'], restCost: 6,
+    train: [{ id: 'hiddenWeapon', name: '암기 던지기', main: 'agility', sub: 'insight', grade: 'high' }],
+  },
+  valley: {
+    bg: 'forest', name: '독곡', short: '독곡', lean: 'unorthodox', x: 60, y: 94,
+    desc: '독안개가 고인 골짜기. 독에 절인 손으로 철사장을 익힌다.',
+    facilities: ['train', 'rest'], restCost: 0,
+    train: [{ id: 'poisonHand', name: '독수 단련', main: 'body', sub: 'power', grade: 'high' }],
+  },
+  diancang: {
+    bg: 'forest', name: '점창', short: '점창', lean: 'orthodox', x: 94, y: 92,
+    desc: '먼 남쪽의 검문. 바람보다 빠른 검을 쫓는다.',
+    facilities: ['train', 'rest'], restCost: 5,
+    train: [{ id: 'windSword', name: '쾌검 수련', main: 'agility', sub: 'power', grade: 'secret' }],
   },
 };
 export const PLACE_IDS = Object.keys(PLACES);
@@ -82,9 +146,27 @@ export const ROADS = [
   ['heukdo', 'bandit', 2, 'high'],
   ['bandit', 'huashan', 3, 'mid'],
   ['city', 'alliance', 3, 'mid'],
-  ['heukdo', 'cult', 5, 'high'],
   ['alliance', 'northPass', 3, 'high'],
   ['huashan', 'northPass', 3, 'high'],
+  // 17단계
+  ['inn', 'wineshop', 1, 'low'],
+  ['wineshop', 'westStation', 2, 'mid'],
+  ['heukdo', 'westStation', 3, 'high'],
+  ['westStation', 'cult', 2, 'high'],
+  ['wineshop', 'shaolin', 2, 'mid'],
+  ['shaolin', 'bandit', 3, 'mid'],
+  ['bandit', 'wudang', 3, 'mid'],
+  ['wudang', 'huashan', 2, 'mid'],
+  ['city', 'beggars', 1, 'low'],
+  ['beggars', 'village', 1, 'low'],
+  ['city', 'namgungHouse', 2, 'mid'],
+  ['namgungHouse', 'alliance', 2, 'mid'],
+  ['heukdo', 'haomunInn', 1, 'low'],
+  ['village', 'snakePass', 2, 'high'],
+  ['snakePass', 'tang', 3, 'high'],
+  ['snakePass', 'valley', 2, 'high'],
+  ['tang', 'diancang', 3, 'high'],
+  ['tang', 'alliance', 3, 'mid'],
 ];
 
 export function roadBetween(a, b) {
@@ -120,6 +202,14 @@ export const PLACE_RULES = {
     : run.faction === 'unorthodox' ? (day < 61 ? '적대 — 61일 뒤 습격에 섞여서만' : null)
       : opened(run, 'alliance') ? null : '비무대회 입상 또는 녹림 토벌'),
   northPass: (run, day) => (run.faction !== 'orthodox' ? '정파 편의 전선' : day < 61 ? '61일 뒤 전선이 열린다' : null),
+  // 17단계
+  wudang: (run) => (opened(run, 'wudang') ? null : '녹림 산채를 토벌하면 길이 열린다'),
+  namgungHouse: (run) => ((run.invites ?? []).includes('namgung') ? null : '비무대회 우승자의 초청장이 있어야'),
+  haomunInn: (run) => ((run.gatesDone ?? []).includes('gangBoss') ? null : '흑도 맹주의 눈도장이 있어야'),
+  tang: (run) => (opened(run, 'tang') ? null : '독사방 길목을 넘어야'),
+  valley: (run) => (opened(run, 'valley') ? null : '독사방 길목을 넘어야'),
+  diancang: (run, day) => (day < 61 ? '61일 뒤 남쪽 길이 열린다'
+    : opened(run, 'tang') || (run.invites ?? []).includes('namgung') ? null : '남궁 또는 당가의 소개가 있어야'),
 };
 const FACTION_KO = { orthodox: '정파', unorthodox: '사파', demonic: '마교' };
 

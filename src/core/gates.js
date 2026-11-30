@@ -28,7 +28,7 @@ export const GATES = {
     desc: '무림맹 토벌대에 끼어 녹림 산채를 친다. 넘으면 정파에 맹세 — 화산·무당의 길이 열린다',
     steps: [{ enemy: 'twinBlade' }, { enemy: 'nokrimKing' }],
     stepNames: ['산채 행동대장', '총채주'],
-    opens: ['huashan', 'alliance'],
+    opens: ['huashan', 'alliance', 'wudang'],
   },
   banditJoin: {
     name: '녹림 가입', place: 'bandit', from: 15, oath: 'unorthodox', expel: true, skipKnown: 1, rival: 'banditRaid',
@@ -63,6 +63,36 @@ export const GATES = {
     steps: [{ enemy: 'bloodWolfD' }, { event: 'bloodCamp' }],
     stepNames: ['혈영대 부대주', '막사 안'],
   },
+  // ── 17단계 관문 B·C·D ─────────────────
+  gangBoss: {
+    name: '흑도 맹주의 인정', place: 'heukdo', from: 8, expel: true, test: true,
+    desc: '흑도 맹주 조광에게 눈도장을 받는다 — 하오문 객잔이 열리고 흑도 무공의 희귀까지',
+    steps: [{ pool: ['gangThug', 'gambler'] }, { enemy: 'gangLord' }],
+    stepNames: ['맹주의 부하', '흑도 맹주'],
+  },
+  shaolinPath: {
+    name: '소림 산문', place: 'shaolin', expel: true, test: true,
+    desc: '산문을 지키는 파계승을 넘어 소림에 든다 — 소림 수련과 무공',
+    steps: [{ enemy: 'fallenMonk' }],
+    stepNames: ['파계승'],
+  },
+  snakeGate: {
+    name: '독사방 길목', place: 'snakePass', from: 20, expel: true,
+    desc: '독사방과 만독수를 넘는다 — 정파 쪽이면 사천당가, 아니면 독곡이 열린다',
+    steps: [{ enemy: 'snakeWoman' }, { enemy: 'poisonKing' }],
+    stepNames: ['독사방 독수', '만독수'],
+    opensFn: (run) => [leansOrthodox(run) ? 'tang' : 'valley'],
+  },
+  // ── 17단계 문파 시험 (E): 이기면 그곳 류파의 희귀 무공 + 장경각 보물 (고수 보상) ─────────────────
+  hwasanTest: { name: '화산 시험', place: 'huashan', expel: true, test: true, desc: '화산 이대제자와 겨룬다', steps: [{ enemy: 'hwasanElder' }], stepNames: ['화산 이대제자'] },
+  wudangTest: { name: '무당 시험', place: 'wudang', expel: true, test: true, desc: '팔괘 교두와 무당 장문제자', steps: [{ enemy: 'ironInstructor' }, { enemy: 'wudangElder' }], stepNames: ['팔괘 교두', '무당 장문제자'] },
+  allianceTest: { name: '비영각 시험', place: 'alliance', expel: true, test: true, need: 'notHostile', desc: '순찰대장과 겨룬다', steps: [{ enemy: 'patrolCaptain' }], stepNames: ['순찰대장'] },
+  namgungTest: { name: '남궁 시험', place: 'namgungHouse', expel: true, test: true, desc: '남궁세가 소가주와 겨룬다', steps: [{ enemy: 'namgungHeir' }], stepNames: ['소가주'] },
+  beggarTest: { name: '개방 시험', place: 'beggars', expel: true, test: true, desc: '취한 장로의 타구봉을 견딘다', steps: [{ enemy: 'beggarElder' }], stepNames: ['개방 장로'] },
+  haomunTest: { name: '하오문 시험', place: 'haomunInn', expel: true, test: true, desc: '하오문 정보상을 잡는다', steps: [{ enemy: 'haomunBoss' }], stepNames: ['정보상'] },
+  tangTest: { name: '당가 시험', place: 'tang', expel: true, test: true, desc: '당가의 암기 고수와 겨룬다', steps: [{ enemy: 'tangHeir' }], stepNames: ['당가 고수'] },
+  diancangTest: { name: '점창 시험', place: 'diancang', expel: true, test: true, desc: '점창 쾌검수와 겨룬다', steps: [{ enemy: 'diancangSword' }], stepNames: ['쾌검수'] },
+  wineDuel: { name: '주막 결투', place: 'wineshop', expel: true, test: true, desc: '낭인과 술값을 걸고 칼을 겨룬다', steps: [{ enemy: 'roninU' }], stepNames: ['낭인'] },
 };
 export const GATE_IDS = Object.keys(GATES);
 export const GATE_STEP_DAYS = 1;
@@ -74,13 +104,33 @@ export const OATH_GOLD = { unorthodox: 40 };
 export const FACTION_NAMES = { orthodox: '정파', unorthodox: '사파', demonic: '마교' };
 
 // 장소가 가르치는 류파 (1차 9곳) — 고른 계열의 류파만 보임
+// 17단계: 27개 류파가 모두 어딘가에서 (DESIGN-14 장소 표)
 export const TEACH = {
-  heukdo: ['heukdo', 'heukho', 'haomun'],
-  bandit: ['nokrim', 'jeonjang', 'hamjeong'],
+  heukdo: ['heukdo', 'heukho', 'jeonjang'],
+  bandit: ['nokrim', 'hamjeong'],
   huashan: ['hwasan'],
-  alliance: ['palgwae', 'biyeong'],
+  alliance: ['biyeong'],
   cult: ['cheonma', 'hyeolgeom', 'magum', 'hyeolsu', 'maryeong', 'hyeoltu', 'hyeolyeong', 'dokhyeol', 'geurimja'],
+  wineshop: ['nangin'],
+  shaolin: ['sorim'],
+  wudang: ['mudang', 'palgwae'],
+  namgungHouse: ['namgung'],
+  beggars: ['gaebang'],
+  haomunInn: ['haomun'],
+  tang: ['danga'],
+  valley: ['dokmun', 'cheolsa'],
+  diancang: ['jeomchang'],
 };
+// 그 장소의 시험(test 관문)을 넘으면 그곳 류파의 희귀 무공까지 (두 단계 풀)
+export function placeTestDone(run, placeId) {
+  return Object.entries(GATES).some(([id, g]) => g.place === placeId && (g.test || g.oath) && (run.gatesDone ?? []).includes(id));
+}
+// 독사방 길목 뒤 당가/독곡: 정파에 맹세했거나, 맹세 전이면 정파 류파를 더 배웠으면 당가
+function leansOrthodox(run) {
+  if (run.faction) return run.faction === 'orthodox';
+  const n = (f) => (run.learned ?? []).filter((s) => schoolFaction(s) === f).length;
+  return n('orthodox') >= n('unorthodox') + n('demonic');
+}
 export const ENTRY_FEE = 40; // 그 류파에서 처음 배울 때 (입문 사례)
 
 // 류파 → 세력
@@ -125,7 +175,9 @@ export function gateOpen(run, id) {
   }
   if (g.until && run.day > g.until) return { open: false, why: '이번 생에는 이미 끝났다' };
   if (g.from && run.day < g.from) return { open: false, why: `${g.from}일부터` };
-  if (g.need && run.faction !== g.need) return { open: false, why: `${FACTION_NAMES[g.need]} 편만` };
+  if (g.need === 'notHostile') {
+    if (run.faction === 'unorthodox' || run.faction === 'demonic') return { open: false, why: '적대 — 맹 사람들이 상대해 주지 않는다' };
+  } else if (g.need && run.faction !== g.need) return { open: false, why: `${FACTION_NAMES[g.need]} 편만` };
   if (g.oath && run.faction && run.faction !== g.oath) return { open: false, why: `이미 ${FACTION_NAMES[run.faction]}에 맹세했다` };
   if (g.rival && gateState(run, g.rival) > 0 && !gateDone(run, g.rival)) return { open: false, why: `${GATES[g.rival].name} 쪽에 이미 끼었다` };
   return { open: true, why: '' };
@@ -176,7 +228,7 @@ export function advanceGate(run, id, step = null) {
   }
   if (i >= g.steps.length) {
     (run.gatesDone ??= []).push(id);
-    for (const p of g.opens ?? []) if (!run.gates.includes(p)) run.gates.push(p);
+    for (const p of [...(g.opens ?? []), ...(g.opensFn?.(run) ?? [])]) if (!run.gates.includes(p)) run.gates.push(p);
     if (g.invite) (run.invites ??= []).push(g.invite);
     if (g.oath && !run.faction) {
       run.faction = g.oath;
@@ -209,6 +261,7 @@ export function teachableSchools(run, placeId = run.place) {
 function placeTeaches(run, placeId) {
   if (placeId === 'cult') return gateDone(run, 'cultTrial');
   if (placeId === 'bandit') return gateDone(run, 'banditJoin');
+  if (placeId === 'shaolin') return gateDone(run, 'shaolinPath');
   if (placeId === 'alliance') return run.faction === 'orthodox' || (run.gates ?? []).includes('alliance') && run.faction !== 'unorthodox' && run.faction !== 'demonic';
   return true;
 }
@@ -223,7 +276,9 @@ export function entryFee(run, school) {
 // 배울 무공 후보: 그 류파의 같은 계열 무공 (맹세한 편의 류파면 희귀까지), 처음 그 세력에서 배우면 입문 무공(그 세력 기본)도 섞임
 export function learnPool(run, school) {
   const fac = schoolFaction(school);
-  const rarities = run.faction === fac ? ['common', 'uncommon', 'rare'] : ['common', 'uncommon'];
+  // 희귀는 맹세한 편의 류파이거나, 그곳 시험을 넘었을 때 (두 단계 풀)
+  const rare = run.faction === fac || placeTestDone(run, run.place);
+  const rarities = rare ? ['common', 'uncommon', 'rare'] : ['common', 'uncommon'];
   const ids = rarities.flatMap((r) => cardsByRarity(r)).filter((id) => CARDS[id].school === school && CARDS[id].cls === run.cls);
   const firstOfFaction = fac !== 'orthodox' && !(run.learned ?? []).some((s) => schoolFaction(s) === fac);
   const basics = firstOfFaction ? cardsByRarity('common').filter((id) => CARDS[id].faction === fac && CARDS[id].cls === run.cls && !CARDS[id].school) : [];
