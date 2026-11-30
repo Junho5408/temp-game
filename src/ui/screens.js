@@ -4,7 +4,8 @@ import { cardStats, canUpgrade, RARITY_LABEL, TYPE_LABEL, CARDS, cardKeywords } 
 import { schoolName } from '../core/schools.js';
 import { EVENTS, optionHint } from '../core/events.js';
 import { NODE_TYPES, ROWS } from '../core/map.js';
-import { availableNodes, canBuy, canRestHeal, restHealAmount, optionKnown } from '../core/run.js';
+import { availableNodes, canBuy, canRestHeal, restHealAmount, optionKnown, canRestLong } from '../core/run.js';
+import { nodeDays, daysLeft, LONG_REST_DAYS } from '../core/calendar.js';
 import { josa } from '../core/josa.js';
 import { runFloor } from '../core/meta.js';
 import { mapHeader } from '../story/script.js';
@@ -153,7 +154,7 @@ export function renderMap(run, onPick) {
     <svg class="map-lines" viewBox="0 0 960 540" width="960" height="540">${lines}</svg>
     <div class="map-nodes"></div>
     <div class="map-legend">${Object.entries(NODE_TYPES).map(([k, t]) => `<span><i class="node-dot ${k}">${t.icon}</i>${t.name}</span>`).join('')}</div>
-    <div class="map-floor">${run.position ? `${Math.min(ROWS, byId[run.position].row + 1)}층` : '출발'}</div>`;
+    <div class="map-floor">${run.position ? `${Math.min(ROWS, byId[run.position].row + 1)}층` : '출발'} · 第 ${run.day} 日 <small>(그날 밤까지 ${daysLeft(run)}일)</small></div>`;
 
   const wrap = el.querySelector('.map-nodes');
   for (const n of nodes) {
@@ -168,8 +169,8 @@ export function renderMap(run, onPick) {
     b.disabled = !avail.has(n.id);
     b.style.left = `${p.x}px`;
     b.style.top = `${p.y}px`;
-    b.title = t.name;
-    b.innerHTML = `<span>${t.icon}</span>`;
+    b.title = `${t.name} · ${nodeDays(n)}일`;
+    b.innerHTML = `<span>${t.icon}</span>${avail.has(n.id) ? `<small class="days">${nodeDays(n)}일</small>` : ''}`;
     b.addEventListener('click', () => onPick(n.id));
     wrap.appendChild(b);
   }
@@ -223,9 +224,10 @@ export function renderTreasure(run, onPick) {
 }
 
 // ── 운기조식 ─────────────────────────
-export function renderRest(run, { onHeal, onUpgrade, onLeave }) {
+export function renderRest(run, { onHeal, onUpgrade, onLeave, onLong }) {
   const heal = Math.min(run.maxHp - run.hp, restHealAmount(run));
-  const { body } = openPanel('운기조식', '조용한 곳에서 기혈을 고른다. 한 가지만 할 수 있다.');
+  const again = () => renderRest(run, { onHeal, onUpgrade, onLeave, onLong });
+  const { body } = openPanel('운기조식', `조용한 곳에서 기혈을 고른다. 한 가지를 고른다. <small>(그날 밤까지 ${daysLeft(run)}일)</small>`);
   body.classList.add('choice-row');
   const full = !canRestHeal(run);
   const a = button(full ? '<b>息</b><span>휴식</span><small>기혈이 이미 충만하다</small>'
@@ -233,10 +235,17 @@ export function renderRest(run, { onHeal, onUpgrade, onLeave }) {
   a.disabled = full;
   const upgradable = run.deck.filter(canUpgrade);
   const b = button('<b>鍊</b><span>초식 연마</span><small>카드 1장을 강화(+)</small>', () => {
-    pickCard(run, '연마할 초식을 고르시오', upgradable, { preview: true }, onUpgrade, () => renderRest(run, { onHeal, onUpgrade, onLeave }));
+    pickCard(run, '연마할 초식을 고르시오', upgradable, { preview: true }, onUpgrade, again);
   }, 'choice');
   b.disabled = upgradable.length === 0;
-  body.append(a, b);
+  // 오래 머문다 (11단계): 둘 다 하고 날이 더 감
+  const c = button(`<b>月</b><span>오래 머문다</span><small>휴식 + 연마 · ${LONG_REST_DAYS}일 더</small>`, () => {
+    pickCard(run, '오래 머물며 연마할 초식을 고르시오', upgradable, { preview: true }, onLong, again);
+  }, 'choice');
+  c.disabled = !onLong || !canRestLong(run);
+  if (c.disabled && canRestLong(run) === false && full) c.title = '기혈이 충만해 오래 머물 까닭이 없다';
+  if (daysLeft(run) <= LONG_REST_DAYS) c.classList.add('risky');
+  body.append(a, b, c);
   // 휴식도 연마도 못 하면 그냥 지나가기 (막다른 화면 방지)
   if (a.disabled && b.disabled) {
     $('panel').querySelector('.panel-actions').appendChild(button('지나간다', onLeave, 'ghost'));

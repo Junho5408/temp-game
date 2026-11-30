@@ -1231,3 +1231,10 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
 #stage.cutin #end-turn,
 #stage.cutin #energy,
 #stage.cutin #bag { opacity: .18; transition: opacity .12s; }
+
+/* 11단계 백 일 달력 */
+#run-day { color: #e8d9b8; letter-spacing: .04em; }
+#run-day.late { color: #ff8a7a; font-weight: 700; }
+.map-node .days { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 2px); font-size: 11px; color: #e8d9b8; white-space: nowrap; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.map-floor small { opacity: .75; font-size: .85em; }
+.choice.risky small { color: #ff9a8a; }

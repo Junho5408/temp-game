@@ -446,6 +446,17 @@ export const FINAL_INTRO = [
 
 // ── 진엔딩 ─────────────────────────
 // 귀면이 쓰러진 뒤 (세 길의 단서를 모두 모은 판)
+// 100일: 3구역을 다 끝내지 못했는데 그날 밤이 옴 (11단계)
+export function nightfallLines(zone, faction = 'orthodox') {
+  const where = { orthodox: '무림맹의 일', unorthodox: '흑도의 일', demonic: '교의 일' }[faction] ?? '하던 일';
+  return [
+    { who: 'narr', text: '― 第 百 日 ―' },
+    { who: 'me', text: `…벌써 백 일째인가. ${where}이 아직 ${['한참', '절반', '조금'][Math.min(zone, 2)]} 남았는데.` },
+    { who: 'narr', text: '저녁부터 비가 내리기 시작했다. 발길이 저절로 청운객잔으로 향한다.' },
+    { who: 'me', text: '(준비가 됐든 안 됐든, 그날 밤은 기다려 주지 않는다.)', thought: true },
+  ];
+}
+
 export const TRUE_BRIDGE = [
   { who: 'gwimyeon', text: '크윽… 어리석은 놈. 누가 우리를 보냈는지… 아느냐…' },
   { who: 'me', text: '안다.' },

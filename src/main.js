@@ -15,11 +15,13 @@ import { EVENTS } from './core/events.js';
 import {
   createRun, enterNode, startEncounter, finishBattle, chooseReward, chooseTreasure, restHeal, restUpgrade, swapRewardItem, leaveRest,
   buyCard, removeCard, leaveShop, chooseEventOption, leaveEvent, advanceZone, serializeRun, parseRun, meetEventNpc,
+  restLong, beginNight,
 } from './core/run.js';
+import { DAY_LIMIT, daysLeft } from './core/calendar.js';
 import {
   PROLOGUE_INTRO, PROLOGUE_AFTER_THUG, PROLOGUE_DEATH, TUTORIAL_1_HINTS, TUTORIAL_2_HINTS,
   wakeLines, deathLines, CLUES, zone1Start, battleIntro, battleOutro, npcIntro,
-  zoneIntro, zoneClearLines, zoneName, zoneBackground, TRUE_BRIDGE, trueEndingLines, ENDING, SPEAKERS,
+  zoneIntro, zoneClearLines, zoneName, zoneBackground, TRUE_BRIDGE, trueEndingLines, ENDING, SPEAKERS, nightfallLines,
 } from './story/script.js';
 import { playDialogue } from './ui/dialogue.js';
 import {
@@ -426,6 +428,7 @@ async function showStep() {
         onHeal: () => { restHeal(run); show(); },
         onLeave: () => { leaveRest(run); show(); },
         onUpgrade: (uid) => { restUpgrade(run, uid); show(); },
+        onLong: (uid) => { restLong(run, uid); show(); },
       });
       break;
     case 'shop':
@@ -469,9 +472,18 @@ async function showStep() {
       applyZoneLook();
       saveRun();
       if (run.phase === 'map') {
-        showBanner(zoneName(run.faction, run.zone), '#f2c14e', 1800);
+        showBanner(`${zoneName(run.faction, run.zone)} · 第 ${run.day} 日`, '#f2c14e', 1800);
         await playDialogue(zoneIntro(run.zone, meta, run.faction));
       }
+      show();
+      break;
+    case 'nightfall':
+      // 100일: 3구역을 다 끝내지 못했어도 그날 밤이 온다 (11단계)
+      setScreen('story');
+      await playDialogue(nightfallLines(run.zone, run.faction));
+      beginNight(run, meta);
+      applyZoneLook();
+      saveRun();
       show();
       break;
     case 'victory':
@@ -543,6 +555,11 @@ function renderRunInfo() {
   $('run-hp').textContent = `❤ ${hp}/${run.maxHp}`;
   const gold = shown ? shown.gold : fighting ? Math.max(0, run.gold + battle.goldGained) : run.gold;
   $('run-gold').textContent = `銀 ${gold}`;
+  // 백 일 달력 (11단계): 남은 열흘부터 붉게
+  const day = Math.min(run.day ?? 1, DAY_LIMIT);
+  $('run-day').textContent = run.zone >= 3 ? '第 百 日 · 밤' : `第 ${day} 日`;
+  $('run-day').title = run.zone >= 3 ? '그날 밤' : `백 일 달력: 그날 밤까지 ${daysLeft(run)}일 (100일이 되면 남은 칸을 건너뛰고 그날 밤이 온다)`;
+  $('run-day').classList.toggle('late', run.zone < 3 && daysLeft(run) <= 10);
   $('deck-button').textContent = `덱 ${run.deck.length}`;
 }
 

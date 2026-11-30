@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   createRun, availableNodes, enterNode, startEncounter, finishBattle, chooseReward, chooseTreasure,
-  restHeal, restUpgrade, leaveRest, buyCard, canBuy, leaveShop, chooseEventOption, leaveEvent, advanceZone,
+  restHeal, restUpgrade, leaveRest, buyCard, canBuy, leaveShop, chooseEventOption, leaveEvent, advanceZone, beginNight,
 } from '../../src/core/run.js';
 import {
   startPlayerTurn, playCard, endPlayerTurn, runEnemyTurn, intentPreview, useItem, cardPreviewDamage, cardHits,
@@ -78,6 +78,8 @@ const stats = {
   zoneEnter: [0, 0, 0, 0],
   zoneHold: { cards: {}, treasures: {} }, // BUG-077: 구역에 들어갈 때 가진 것 → 그 구역 돌파 (생존 편향 줄이기)
   zoneBattles: [[], [], [], []], // BUG-077: 돌파한 구역의 전투 수
+  dayAtClear: [[], [], []], // 11단계: 구역을 끝낸 날
+  nightfall: 0, // 100일이 되어 남은 칸을 건너뛰고 그날 밤으로 간 판
   zoneClear: [0, 0, 0, 0],
   earlyDeaths: 0,
   battles: 0,
@@ -128,8 +130,15 @@ for (let seed = 1; seed <= N; seed++) {
   const zb = [0, 0, 0, 0];
   snap();
   while (!['victory', 'defeat'].includes(run.phase) && steps++ < 400) {
+    if (run.phase === 'nightfall') {
+      stats.nightfall++;
+      beginNight(run, TRUE_RUN ? { clues: Object.values(TRUE_CLUES) } : null);
+      stats.zoneEnter[3]++;
+      continue;
+    }
     if (run.phase === 'zoneClear') {
       stats.zoneClear[run.zone]++;
+      stats.dayAtClear[run.zone].push(run.day);
       advanceZone(run, TRUE_RUN ? { clues: Object.values(TRUE_CLUES) } : null);
       stats.zoneEnter[run.zone]++;
       snap();
@@ -249,6 +258,7 @@ const cardLift = Object.entries(stats.zoneHold.cards).filter(([id]) => CARDS[id]
 const treasureLift = Object.entries(stats.zoneHold.treasures)
   .map(([id, h]) => ({ id, name: TREASURES[id].name, ...lift(h) })).sort((a, b) => b.lift - a.lift);
 const avg = (a) => (a.length ? Math.round((a.reduce((x, y) => x + y, 0) / a.length) * 10) / 10 : 0);
+const daysAtClear = stats.dayAtClear.map((a, z) => ({ zone: `${z + 1}구역`, avgDay: avg(a), maxDay: a.length ? Math.max(...a) : 0 }));
 const battlesPerZone = stats.zoneBattles.slice(0, 3).map((a, z) => ({ zone: `${z + 1}구역`, clearedRuns: a.length, avgBattles: avg(a) }));
 // 쉬운 상대(구역 초반 easy 목록)는 약한 게 정상이라 "너무 약함" 경고에서 뺌 (BUG-077)
 const EASY = new Set((ROUTES[FACTION]?.pools ?? []).flatMap((p) => p.easy ?? []));
@@ -267,13 +277,14 @@ for (const t of treasureLift) if (t.held >= 40 && t.without >= 40 && t.lift > 15
 
 const result = {
   n: N, bot: '단순 봇 (점수순 카드 사용, 위급 시 물품)', zones, earlyDeaths: stats.earlyDeaths, avgBattles: Math.round((stats.battles / N) * 10) / 10,
-  battlesPerZone, enemies, cards, treasures, cardLift, treasureLift, items: stats.items, flags,
+  battlesPerZone, daysAtClear, nightfall: stats.nightfall, enemies, cards, treasures, cardLift, treasureLift, items: stats.items, flags,
 };
 fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(result, null, 2));
 
 console.log(`봇 ${N}판 · ${FACTION}-${CLS}${TRUE_RUN ? ' · 진엔딩 판' : ''}`);
 for (const z of zones) console.log(`  ${z.zone}: 들어간 ${z.entered} → 돌파 ${z.cleared} (${z.rate}%)`);
 console.log(`  3층 이하 사망 ${stats.earlyDeaths}판, 판당 전투 ${result.avgBattles}회, 돌파한 구역의 전투 ${battlesPerZone.map((b) => `${b.zone} ${b.avgBattles}`).join(' · ')}`);
+console.log(`  끝낸 날 ${daysAtClear.map((d) => `${d.zone} ${d.avgDay}일(최대 ${d.maxDay})`).join(' · ')}, 100일에 끌려간 판 ${stats.nightfall}`);
 console.log('사망률 높은 적:', enemies.slice(0, 6).map((e) => `${e.name} ${e.deathRate}%`).join(', '));
 console.log(flags.length ? `이상 신호 ${flags.length}건:\n  - ${flags.join('\n  - ')}` : '이상 신호 없음');
 console.log(`결과: ${path.relative(process.cwd(), OUT)}/result.json`);

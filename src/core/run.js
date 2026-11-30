@@ -10,6 +10,7 @@ import {
   BAG_SIZE, CONSUMABLES, TREASURES, consumablesByRarity, treasuresByRarity,
 } from './items.js';
 import { createRng } from './rng.js';
+import { DAY_LIMIT, LONG_REST_DAYS, nightHasCome, nodeDays } from './calendar.js';
 
 export const START_GOLD = 60;
 export const REST_HEAL_RATIO = 0.3;
@@ -52,6 +53,7 @@ export function createRun({ seed = 1, extraCards = [], faction = 'orthodox', cls
     rng: null,
     rngCount: 0, // 저장·불러오기 때 난수 위치를 되살리기 위해 센다
     zone: 0, // 0~2 = 1~3구역, 3 = 최종 결전
+    day: 1, // 백 일 달력 (11단계): 칸에 들어갈 때마다 지남, 100일이면 그날 밤
     zonesCleared: 0,
     pendingAdvance: false, // 두목을 이겨서 다음 구역으로 넘어갈 차례
     hp: PLAYER_MAX_HP,
@@ -135,7 +137,7 @@ export function serializeRun(run) {
   return JSON.stringify({ v: RUN_SAVE_VERSION, ...data });
 }
 
-const PHASES = ['map', 'battle', 'reward', 'treasure', 'rest', 'shop', 'event', 'zoneClear'];
+const PHASES = ['map', 'battle', 'reward', 'treasure', 'rest', 'shop', 'event', 'zoneClear', 'nightfall'];
 const finiteNum = (v, min = 0) => typeof v === 'number' && Number.isFinite(v) && v >= min;
 
 // 계열이 없는 옛 저장: 덱에 든 같은 세력 무공의 계열 중 가장 많은 것 (옛 사파 단검 덱 → 살수, 마교 혈조 덱 → 권사)
@@ -175,6 +177,11 @@ export function parseRun(text) {
     run.hp = Math.min(run.hp, run.maxHp);
     if (run.position != null && !run.map.rows.flat().some((n) => n?.id === run.position)) return null;
     run.trueEnding = run.trueEnding === true;
+    // 날짜가 없던 옛 저장 (11단계 전): 구역과 지나온 칸으로 짐작
+    if (!Number.isInteger(run.day) || run.day < 1) {
+      run.day = 1 + Math.min(run.zone, ZONE_COUNT) * 30
+        + run.visited.reduce((a, id) => a + nodeDays(run.map.rows.flat().find((n) => n?.id === id)), 0);
+    }
     run.trueWin = run.trueWin === true;
     // 단계별로 꼭 필요한 데이터
     const need = {
@@ -255,11 +262,17 @@ export function availableNodes(run) {
   return node.next.map((id) => findNode(run.map, id));
 }
 
+// 한 칸을 마치고 지도로: 100일이 되었으면 남은 칸을 건너뛰고 그날 밤으로 (nightfall → beginNight)
+function toMap(run) {
+  run.phase = nightHasCome(run) && run.zone < ZONE_COUNT ? 'nightfall' : 'map';
+}
+
 export function enterNode(run, id) {
   if (!availableNodes(run).some((n) => n.id === id)) return false;
   const node = findNode(run.map, id);
   run.position = id;
   run.visited.push(id);
+  run.day += nodeDays(node);
 
   if (node.type === 'battle' || node.type === 'elite' || node.type === 'boss') {
     const pools = zonePools(run);
@@ -474,7 +487,8 @@ export function chooseReward(run, index) {
     addCard(run, id);
   }
   run.reward = null;
-  run.phase = run.pendingAdvance ? 'zoneClear' : 'map';
+  if (run.pendingAdvance) run.phase = 'zoneClear';
+  else toMap(run);
   return true;
 }
 
@@ -489,13 +503,31 @@ export function advanceZone(run, meta = null) {
   run.visited = [];
   run.lastEnemy = null;
   if (run.zone >= ZONE_COUNT) {
-    run.encounter = { enemyId: routeOf(run).finalBoss, tier: 'boss', final: true, scale: { hp: 1, strength: 0 } };
-    run.trueEnding = !!meta && hasTrueClues(meta.clues ?? []);
-    run.phase = 'battle';
+    startNight(run, meta);
     return true;
   }
   run.map = generateMap(run.seed + run.zone * 7919);
-  run.phase = 'map';
+  toMap(run);
+  return true;
+}
+
+// 그날 밤의 객잔: 최종 결전 (진엔딩 조건이면 귀면 뒤 백리현)
+function startNight(run, meta) {
+  run.zone = ZONE_COUNT;
+  run.position = null;
+  run.visited = [];
+  run.day = Math.max(run.day, DAY_LIMIT);
+  run.encounter = { enemyId: routeOf(run).finalBoss, tier: 'boss', final: true, scale: { hp: 1, strength: 0 } };
+  run.trueEnding = !!meta && hasTrueClues(meta.clues ?? []);
+  run.phase = 'battle';
+}
+
+// 100일: 3구역을 다 끝내지 못했어도 그날 밤이 온다 (남은 칸은 건너뜀, 구역을 넘어갈 때처럼 숨은 고름)
+export function beginNight(run, meta = null) {
+  if (run.phase !== 'nightfall') return false;
+  run.hp = Math.min(run.maxHp, run.hp + Math.ceil((run.maxHp - run.hp) * ZONE_HEAL_RATIO));
+  run.lastEnemy = null;
+  startNight(run, meta);
   return true;
 }
 
@@ -525,14 +557,14 @@ export function restHeal(run) {
   if (run.phase !== 'rest' || !canRestHeal(run)) return false;
   const before = run.hp;
   run.hp = Math.min(run.maxHp, run.hp + restHealAmount(run));
-  run.phase = 'map';
+  toMap(run);
   return run.hp - before;
 }
 
 // 휴식도 연마도 하지 않고 지나감
 export function leaveRest(run) {
   if (run.phase !== 'rest') return false;
-  run.phase = 'map';
+  toMap(run);
   return true;
 }
 
@@ -541,7 +573,23 @@ export function restUpgrade(run, uid) {
   const card = run.deck.find((c) => c.uid === uid);
   if (!card || !canUpgrade(card)) return false;
   card.upgraded = true;
-  run.phase = 'map';
+  toMap(run);
+  return true;
+}
+
+// 오래 머문다 (11단계): 회복과 연마를 둘 다, 대신 LONG_REST_DAYS 만큼 날이 더 감
+export function canRestLong(run) {
+  return run.phase === 'rest' && canRestHeal(run) && run.deck.some(canUpgrade);
+}
+
+export function restLong(run, uid) {
+  if (!canRestLong(run)) return false;
+  const card = run.deck.find((c) => c.uid === uid);
+  if (!card || !canUpgrade(card)) return false;
+  run.hp = Math.min(run.maxHp, run.hp + restHealAmount(run));
+  card.upgraded = true;
+  run.day += LONG_REST_DAYS;
+  toMap(run);
   return true;
 }
 
@@ -600,7 +648,7 @@ export function removeCard(run, uid) {
 export function leaveShop(run) {
   if (run.phase !== 'shop') return false;
   run.shop = null;
-  run.phase = 'map';
+  toMap(run);
   return true;
 }
 
@@ -636,7 +684,7 @@ export function chooseEventOption(run, index) {
 export function leaveEvent(run) {
   if (run.phase !== 'event' || !run.event.result) return false;
   run.event = null;
-  run.phase = 'map';
+  toMap(run);
   return true;
 }
 
