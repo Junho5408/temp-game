@@ -3,6 +3,7 @@
 import { statBonusFx, createStats, parseStats, statMaxHp } from './stats.js';
 import { PLACES, START_PLACE, NIGHT_PLACE, actOf } from './world.js';
 import { GATES, advanceGate, expelFromGate } from './gates.js';
+import { WORLD_EVENTS, bondLifeCap } from './world-events.js';
 import { createBattle, PLAYER_MAX_HP } from './battle.js';
 import { CARDS, STARTER_DECK, canUpgrade, cardsByRarity } from './cards.js';
 import { ENEMIES, TRUE_BOSS } from './enemies.js';
@@ -394,7 +395,7 @@ function parseWorldRun(data) {
   if (!Number.isInteger(run.nextUid) || run.nextUid < next) run.nextUid = next;
   if (!finiteNum(run.removeCost)) run.removeCost = REMOVE_COST_START;
   attachRng(run);
-  if (run.phase === 'place') toMap(run);
+  if (run.phase === 'place') toMap(run, { quiet: true });
   return run;
 }
 
@@ -450,15 +451,38 @@ export function availableNodes(run) {
 
 // 한 칸을 마치고 지도로: 100일이 되었으면 남은 칸을 건너뛰고 그날 밤으로 (nightfall → beginNight)
 // BUG-082: 100일이 와도 그 구역 두목은 거침 — nightfall → beginNight 가 그 구역 두목 칸으로 보내고, 두목을 이기면 그날 밤
-export function toMap(run) {
+export function toMap(run, { quiet = false } = {}) {
   if (run.mode === 'world') {
     // 중원 지도 판: 한 일을 마치면 그 장소로. 100일이면 어디에 있든 그날 밤 (nightfall → beginNight → startNight)
     if (run.zone < ZONE_COUNT) run.zone = actOf(run.day);
     run.phase = nightHasCome(run) && run.zone < ZONE_COUNT ? 'nightfall' : 'place';
+    // 17-B: 그곳에 이야기·날짜 사건이 있으면 바로 (quiet: 길을 떠나는 중·불러오기)
+    if (run.phase === 'place' && !quiet) {
+      const id = worldStoryAt(run);
+      if (id) {
+        run.seenEvents.push(id);
+        run.event = { id, result: null };
+        run.phase = 'event';
+      }
+    }
     return;
   }
   run.phase = nightHasCome(run) && run.zone < ZONE_COUNT && !run.nightBound ? 'nightfall' : 'map';
   if (run.phase === 'map') markDated(run);
+}
+
+// 17-B 중원 지도 판: 지금 이곳에서 일어날 이야기 기연·날짜 사건 (날짜 사건 먼저)
+export function worldStoryOpen(run, id, place = run.place, day = run.day) {
+  const w = WORLD_EVENTS[id];
+  const ev = EVENTS[id];
+  if (!w || !ev || !w.place.includes(place) || run.seenEvents.includes(id)) return false;
+  if (w.side && !w.side.includes(run.faction ?? null)) return false;
+  if (ev.dated) return day >= ev.dated[0] && day <= ev.dated[1];
+  return day >= (w.from ?? 0) && day <= (w.until ?? Infinity);
+}
+export function worldStoryAt(run) {
+  const ids = Object.keys(WORLD_EVENTS).filter((id) => worldStoryOpen(run, id));
+  return ids.find((id) => EVENTS[id].dated) ?? ids[0] ?? null;
 }
 
 // ── 날짜 사건 (11-B) ─────────────────────────
@@ -1007,9 +1031,12 @@ export function chooseEventOption(run, index) {
     // 인연 (12단계): 한 사건에서 같은 인물은 한 번만. 화면이 pendingBonds 를 회귀 기록에 옮김
     addBond: (id, n = 1) => {
       if (!BOND_IDS.includes(id) || (run.event.bonded ??= []).includes(id)) return false;
+      run.bondsLife ??= {};
+      // 중원 지도 판: 한 생에 오르는 인연에 상한 (17-B — 첫 생에 모든 문턱을 넘지 않게)
+      if (run.mode === 'world') n = Math.min(n, bondLifeCap(id, run.faction) - (run.bondsLife[id] ?? 0));
+      if (n <= 0) return false;
       run.event.bonded.push(id);
       (run.pendingBonds ??= []).push({ id, n });
-      run.bondsLife ??= {};
       run.bondsLife[id] = (run.bondsLife[id] ?? 0) + n;
       return true;
     },

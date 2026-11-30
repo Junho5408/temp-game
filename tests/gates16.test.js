@@ -23,6 +23,7 @@ function playStep(run, id, { lose = false } = {}) {
     const i = EVENTS[run.event.id].options.findIndex((o) => !o.disabled?.(run) && !o.needClue);
     chooseEventOption(run, i);
     leaveEvent(run);
+    skipStories(run);
     return;
   }
   const b = startEncounter(run);
@@ -31,6 +32,15 @@ function playStep(run, id, { lose = false } = {}) {
   while (run.phase === 'treasure' || run.phase === 'reward') {
     if (run.phase === 'treasure') chooseTreasure(run, null);
     else chooseReward(run, null);
+  }
+  skipStories(run);
+}
+// 17-B: 장소에 닿거나 일을 마치면 이야기 기연이 끼어들 수 있음 — 첫 선택으로 넘김
+function skipStories(run) {
+  for (let k = 0; k < 10 && run.phase === 'event'; k++) {
+    const i = EVENTS[run.event.id].options.findIndex((o) => !o.disabled?.(run) && !o.needClue);
+    chooseEventOption(run, i);
+    leaveEvent(run);
   }
 }
 function clearGate(run, id) {

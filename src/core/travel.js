@@ -62,7 +62,7 @@ export function travel(run, to) {
   run.lastTrain = null;
   run.trainStreak = 0;
   run.fatigue = Math.max(0, run.fatigue - 5 * opt.days); // 길을 걷는 동안 조금 풀림
-  toMap(run);
+  toMap(run, { quiet: true }); // 닿은 곳의 이야기는 길 위 사건 뒤에
   if (run.phase === 'nightfall') return { kind: 'night', days: opt.days };
   const roll = run.rng();
   const p = ROAD_EVENT[opt.risk];
@@ -77,7 +77,8 @@ export function travel(run, to) {
     run.phase = 'event';
     return { kind: 'event', days: opt.days };
   }
-  return { kind: 'arrive', days: opt.days };
+  toMap(run); // 닿았다: 그곳의 이야기·날짜 사건 (17-B)
+  return { kind: run.phase === 'event' ? 'story' : 'arrive', days: opt.days };
 }
 
 // 길 위 습격

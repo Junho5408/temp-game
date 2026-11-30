@@ -1,7 +1,8 @@
 // 17-A 넓힌 중원: 27개 류파 모두 배울 곳, 관문 B·C·D·문파 시험
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, startEncounter, finishBattle, chooseTreasure, chooseReward } from '../src/core/run.js';
+import { createRun, startEncounter, finishBattle, chooseTreasure, chooseReward, chooseEventOption, leaveEvent } from '../src/core/run.js';
+import { EVENTS } from '../src/core/events.js';
 import {
   GATES, TEACH, gateOpen, startGate, learnPool, teachableSchools, placeTestDone,
 } from '../src/core/gates.js';
@@ -20,6 +21,10 @@ function clear(run, id) {
     while (run.phase === 'treasure' || run.phase === 'reward') {
       if (run.phase === 'treasure') chooseTreasure(run, null);
       else chooseReward(run, null);
+    }
+    for (let j = 0; j < 10 && run.phase === 'event'; j++) {
+      chooseEventOption(run, EVENTS[run.event.id].options.findIndex((o) => !o.disabled?.(run) && !o.needClue));
+      leaveEvent(run);
     }
   }
   assert.ok(run.gatesDone.includes(id));
@@ -109,4 +114,63 @@ test('사파·마교 편은 비영각 시험을 볼 수 없음', () => {
   const run = world();
   run.faction = 'demonic';
   assert.equal(gateOpen(run, 'allianceTest').open, false);
+});
+
+test('17-B 이야기·날짜 사건 배치: 모든 항목이 있는 사건·장소, 밀명은 41~70 안', async () => {
+  const { WORLD_EVENTS } = await import('../src/core/world-events.js');
+  for (const [id, w] of Object.entries(WORLD_EVENTS)) {
+    assert.ok(EVENTS[id] && (EVENTS[id].story || EVENTS[id].dated), id);
+    for (const p of w.place) assert.ok(PLACES[p], `${id} ${p}`);
+  }
+  const d = EVENTS.datedSoohaOrder.dated;
+  assert.ok(d[0] >= 41 && d[1] <= 70);
+  // 옛 판의 이야기 기연은 (전선의 한 칸인 혈영대 막사 말고) 모두 어딘가에 놓임
+  for (const [id, ev] of Object.entries(EVENTS)) if ((ev.story || ev.dated) && id !== 'bloodCamp') assert.ok(WORLD_EVENTS[id], `${id} 장소 없음`);
+});
+
+test('17-B 그곳에 닿으면 이야기가 일어나고, 편이 다르면 안 일어남', async () => {
+  const { travel } = await import('../src/core/travel.js');
+  const run = world();
+  run.day = 15; // 성도 흰 학의 귀빈 (14~22)
+  run.place = 'inn';
+  run.seenEvents.push('juno');
+  run.rngCount = 0;
+  let hit = false;
+  for (let seed = 1; seed <= 20 && !hit; seed++) {
+    const r = createRun({ mode: 'world', seed, cls: 'sword' });
+    r.day = 15;
+    r.seenEvents.push('juno');
+    const res = travel(r, 'city');
+    if (res.kind === 'story') {
+      hit = true;
+      assert.equal(r.event.id, 'datedCraneGuest');
+    }
+  }
+  assert.ok(hit);
+  const { worldStoryOpen } = await import('../src/core/run.js');
+  const d = world();
+  d.faction = 'demonic';
+  d.day = 50;
+  assert.equal(worldStoryOpen(d, 'datedSoohaOrder', 'alliance'), false);
+  d.faction = null;
+  assert.equal(worldStoryOpen(d, 'datedSoohaOrder', 'alliance'), true);
+});
+
+test('17-B 인연은 한 생에 상한 (진소하 정 편 3·그 밖 1, 연화·복이 1)', () => {
+  const run = world();
+  run.phase = 'event';
+  for (let k = 0; k < 3; k++) {
+    run.event = { id: 'sooha', result: null };
+    const opt = EVENTS.sooha.options.findIndex((o) => String(o.effect).includes('addBond'));
+    if (opt >= 0) chooseEventOption(run, opt);
+  }
+  assert.ok((run.bondsLife?.sooha ?? 0) <= 1, '무소속은 1');
+  const o = world();
+  o.faction = 'orthodox';
+  o.bondsLife = { sooha: 2 };
+  o.phase = 'event';
+  o.event = { id: 'soohaCamp', result: null };
+  const i = EVENTS.soohaCamp.options.findIndex((x) => String(x.effect).includes('addBond'));
+  chooseEventOption(o, i);
+  assert.equal(o.bondsLife.sooha, 3);
 });

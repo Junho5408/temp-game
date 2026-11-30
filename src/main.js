@@ -588,7 +588,7 @@ function worldHandlers() {
       if (learnAll(meta, 'roads', run.roadsWalked)) saveMeta(); // 걸어 본 길 (다음 생에 위험 한 단계 아래)
       if (r.kind === 'ambush') showBanner(`길 위 습격! · ${r.days}일`, '#ff9a7a', 1400);
       else if (r.kind === 'event') showBanner(`길 위에서 · ${r.days}일`, '#f2c14e', 1200);
-      else if (r.kind === 'arrive') showBanner(`${PLACES[to].name} · ${r.days}일`, '#f4ead8', 1100);
+      else if (r.kind === 'arrive' || r.kind === 'story') showBanner(`${PLACES[to].name} · ${r.days}일`, '#f4ead8', 1100);
       show();
     },
     onTrain: (id, times) => {

@@ -1324,3 +1324,5 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
 .place-act.mini { margin-top: 0; flex: 0 0 auto; min-width: 46px; text-align: center; padding: 4px 6px; }
 .place-act { padding: 5px 9px; }
 #map-screen.world.wait .place-act, #map-screen.world.wait .place-node { pointer-events: none; }
+.place-node.dated { border-color: #f2c14e; color: #ffe7a8; }
+.place-node.dated:disabled small { color: #f2c14e; }

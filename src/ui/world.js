@@ -12,6 +12,17 @@ import {
   gatesAt, teachableSchools, entryFee, learnDays, FACTION_NAMES, nextGateStep,
 } from '../core/gates.js';
 import { schoolName } from '../core/schools.js';
+import { WORLD_EVENTS } from '../core/world-events.js';
+import { EVENTS } from '../core/events.js';
+
+// 회귀 지식 (17-B 달력): 지난 생에 본 날짜 사건은 그 장소에 금색 緣과 날짜로 — 아직 창이 지나지 않은 것만
+function knownDatedAt(run, placeId) {
+  return Object.entries(WORLD_EVENTS).filter(([id, w]) => {
+    const ev = EVENTS[id];
+    return ev?.dated && w.place[0] === placeId && (run.knownDated ?? []).includes(id)
+      && !run.seenEvents.includes(id) && run.day <= ev.dated[1] && (!w.side || w.side.includes(run.faction ?? null));
+  }).map(([id]) => EVENTS[id]);
+}
 
 const $ = (id) => document.getElementById(id);
 const RISK = { low: '낮음', mid: '보통', high: '높음' };
@@ -68,10 +79,13 @@ export function renderWorld(run, handlers) {
     b.className = `place-node${id === here ? ' current' : ''}${o?.open ? ' available' : ''}${!placeOpen(run, id).ok ? ' locked' : ''}`;
     b.style.left = `${at.x}px`;
     b.style.top = `${at.y}px`;
-    b.innerHTML = `<span>${pl.short ?? pl.name}</span>${o?.open ? `<small>${o.days}일 · 위험 ${RISK[o.risk]}</small>` : ''}`;
+    const dated = knownDatedAt(run, id);
+    if (dated.length) b.classList.add('dated');
+    b.innerHTML = `<span>${dated.length ? '緣 ' : ''}${pl.short ?? pl.name}</span>${o?.open ? `<small>${o.days}일 · 위험 ${RISK[o.risk]}</small>` : dated.length ? `<small>${dated.map((e) => `${e.dated[0]}~${e.dated[1]}일`).join(' · ')}</small>` : ''}`;
     b.title = id === here ? `${pl.name} (지금 있는 곳)`
       : o ? (o.open ? `${pl.name}로 · ${o.days}일 · 길 위험 ${RISK[o.risk]}` : `${pl.name} · ${o.why}`)
         : `${pl.name}${placeOpen(run, id).ok ? '' : ` · ${placeOpen(run, id).why}`}`;
+    if (dated.length) b.title += ` · 지난 생에 본 일: ${dated.map((e) => `${e.title}(${e.dated[0]}~${e.dated[1]}일)`).join(', ')}`;
     b.disabled = !o?.open;
     b.addEventListener('click', () => handlers.onTravel(id));
     wrap.appendChild(b);

@@ -108,7 +108,11 @@ test('묶음 수련: 여러 번을 한 번에, 사건이 끼면 멈춤', () => {
     if (r.interrupted) {
       stopped += 1;
       assert.equal(run.phase, 'event');
-    } else assert.equal(r.sessions, 3);
+    } else if (run.phase === 'place') assert.equal(r.sessions, 3);
+    else {
+      assert.equal(run.phase, 'event', '이야기 기연이 끼어듦 (17-B)');
+      stopped += 1;
+    }
   }
   assert.ok(stopped > 0);
 });
