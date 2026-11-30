@@ -22,7 +22,7 @@ import { DAY_LIMIT, daysLeft } from './core/calendar.js';
 import {
   PROLOGUE_INTRO, PROLOGUE_AFTER_THUG, PROLOGUE_DEATH, TUTORIAL_1_HINTS, TUTORIAL_2_HINTS,
   wakeLines, deathLines, CLUES, zone1Start, battleIntro, battleOutro, npcIntro,
-  zoneIntro, zoneClearLines, zoneName, zoneBackground, TRUE_BRIDGE, trueEndingLines, ENDING, SPEAKERS, nightfallLines,
+  zoneIntro, zoneClearLines, zoneName, zoneBackground, trueBridgeLines, trueEndingLines, ENDING, SPEAKERS, nightfallLines,
 } from './story/script.js';
 import { playDialogue } from './ui/dialogue.js';
 import {
@@ -339,14 +339,15 @@ async function showStep() {
       if (run.encounter.bridge) {
         // 진엔딩: 귀면이 쓰러진 자리에 백리현이 걸어 들어옴 (새로고침해도 다시 — BUG-030)
         setScreen('story');
-        const enter = TRUE_BRIDGE.findIndex((l) => l.who === 'narr');
-        await playDialogue(TRUE_BRIDGE.slice(0, enter + 1));
+        const bridge = trueBridgeLines(meta.clues); // 날짜 사건에서 본 흰 학·밀명이 있으면 몇 줄 더 (11-B)
+        const enter = bridge.findIndex((l) => l.who === 'narr');
+        await playDialogue(bridge.slice(0, enter + 1));
         await scene.setEnemy(ENEMIES.baekri.art);
         scene.reset();
         sfx('door');
         renderRunInfo(); // 숨을 고른 뒤의 체력 (BUG-031)
         showBanner('숨을 고른다 · 체력 회복', '#9fe0a0', 1300);
-        await playDialogue(TRUE_BRIDGE.slice(enter + 1));
+        await playDialogue(bridge.slice(enter + 1));
         delete run.encounter.bridge;
         saveRun();
       }
@@ -453,7 +454,12 @@ async function showStep() {
         const n = meetEventNpc(run, meta);
         saveMeta();
         saveRun();
-        const npcArt = { cultElder: 'foe-demonic-fist', bloodCamp: null }[ev.npc] ?? `npc-${ev.npc}`;
+        // 그림 없는 인물은 null (?? 로 넘기면 없는 그림 이름이 되어 멈춤 — 혈영대 막사도 같은 문제였음)
+        const ART_OF = {
+          cultElder: 'foe-demonic-fist', bloodCamp: null,
+          crane: null, scout: 'foe-demonic-assassin', advanceCart: 'npc-gangbro', bloodDrill: 'boss-gwimyeon', // 11단계 날짜 사건 (흰 학은 그림 없이)
+        };
+        const npcArt = Object.hasOwn(ART_OF, ev.npc) ? ART_OF[ev.npc] : `npc-${ev.npc}`;
         if (npcArt) await scene.setEnemy(npcArt);
         else scene.clearEnemy();
         scene.reset();

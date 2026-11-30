@@ -79,6 +79,7 @@ const stats = {
   zoneHold: { cards: {}, treasures: {} }, // BUG-077: 구역에 들어갈 때 가진 것 → 그 구역 돌파 (생존 편향 줄이기)
   zoneBattles: [[], [], [], []], // BUG-077: 돌파한 구역의 전투 수
   dayAtClear: [[], [], []], // 11단계: 구역을 끝낸 날
+  dated: {}, // 11-B 날짜 사건: id → { offered: 그 구역에 들어간 판, seen: 본 판 }
   nightfall: 0, // 100일이 되어 남은 칸을 건너뛰고 그날 밤으로 간 판
   zoneClear: [0, 0, 0, 0],
   earlyDeaths: 0,
@@ -189,6 +190,13 @@ for (let seed = 1; seed <= N; seed++) {
       leaveEvent(run);
     }
   }
+  for (const [eid, ev] of Object.entries(EVENTS)) {
+    if (!ev.dated || (ev.route ?? 'orthodox') !== FACTION) continue;
+    const reached = (ev.zone ?? 0) < run.zone || ((ev.zone ?? 0) === run.zone && run.day >= ev.dated[1]) || run.seenEvents.includes(eid);
+    if (!reached) continue;
+    bump(stats.dated, eid, 'offered');
+    if (run.seenEvents.includes(eid)) bump(stats.dated, eid, 'seen');
+  }
   if (run.phase === 'defeat' && run.zone === 0 && Number(run.position?.split('-')[0] ?? 0) <= 2) stats.earlyDeaths++;
   const won = run.zonesCleared >= 1; // 카드·보물 평가는 "1구역 돌파" 기준
   for (const id of new Set(run.deck.map((c) => c.id))) {
@@ -277,7 +285,8 @@ for (const t of treasureLift) if (t.held >= 40 && t.without >= 40 && t.lift > 15
 
 const result = {
   n: N, bot: '단순 봇 (점수순 카드 사용, 위급 시 물품)', zones, earlyDeaths: stats.earlyDeaths, avgBattles: Math.round((stats.battles / N) * 10) / 10,
-  battlesPerZone, daysAtClear, nightfall: stats.nightfall, enemies, cards, treasures, cardLift, treasureLift, items: stats.items, flags,
+  battlesPerZone, daysAtClear, nightfall: stats.nightfall,
+  dated: Object.fromEntries(Object.entries(stats.dated).map(([id, d]) => [id, { ...d, rate: pct(d.seen ?? 0, d.offered) }])), enemies, cards, treasures, cardLift, treasureLift, items: stats.items, flags,
 };
 fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(result, null, 2));
 
@@ -285,6 +294,7 @@ console.log(`봇 ${N}판 · ${FACTION}-${CLS}${TRUE_RUN ? ' · 진엔딩 판' : 
 for (const z of zones) console.log(`  ${z.zone}: 들어간 ${z.entered} → 돌파 ${z.cleared} (${z.rate}%)`);
 console.log(`  3층 이하 사망 ${stats.earlyDeaths}판, 판당 전투 ${result.avgBattles}회, 돌파한 구역의 전투 ${battlesPerZone.map((b) => `${b.zone} ${b.avgBattles}`).join(' · ')}`);
 console.log(`  끝낸 날 ${daysAtClear.map((d) => `${d.zone} ${d.avgDay}일(최대 ${d.maxDay})`).join(' · ')}, 100일에 끌려간 판 ${stats.nightfall}`);
+if (Object.keys(stats.dated).length) console.log(`  날짜 사건 본 비율: ${Object.entries(stats.dated).map(([id, d]) => `${EVENTS[id].title} ${pct(d.seen ?? 0, d.offered)}%`).join(' · ')}`);
 console.log('사망률 높은 적:', enemies.slice(0, 6).map((e) => `${e.name} ${e.deathRate}%`).join(', '));
 console.log(flags.length ? `이상 신호 ${flags.length}건:\n  - ${flags.join('\n  - ')}` : '이상 신호 없음');
 console.log(`결과: ${path.relative(process.cwd(), OUT)}/result.json`);

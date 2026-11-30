@@ -104,11 +104,12 @@ function factionScript(f) {
       md += `\n> ${ev.text.replace(/\n/g, ' / ')}\n\n`;
       for (const opt of ev.options) {
         let result = '';
+        const run = createRun({ seed: 1, faction: f });
         try {
-          const run = createRun({ seed: 1, faction: f });
           run.gold = 999;
           run.zone = z;
-          const api = { addClue: () => {}, removeFirst: () => true, addCard: () => {}, addItem: () => true };
+          if (ev.dated) run.day = ev.dated[0];
+          const api = { addClue: () => {}, removeFirst: () => true, addCard: () => {}, addItem: () => true, randomItem: () => 'smoke' };
           result = opt.effect(run, run.rng, api) ?? '';
         } catch (err) {
           result = `(결과 문구를 뽑지 못함: ${err.message})`;

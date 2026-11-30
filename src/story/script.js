@@ -6,6 +6,7 @@ import { josa } from '../core/josa.js';
 import { TRUE_CLUES } from '../core/routes.js';
 
 export const SPEAKERS = {
+  crane: { glyph: '鶴', name: '흰 학의 귀빈' }, // 11단계 날짜 사건. 정체(백리현)는 진엔딩 전까지 숨김 — 그림 없음
   me: { name: '나', art: 'orthodox-sword' },
   narr: { name: '' },
   boki: { name: '복이', art: 'npc-boki', glyph: '福' },
@@ -131,7 +132,7 @@ const WAKE_AFTER_DEATH = {
     { who: 'me', text: '(관문이 너무 쉽게 열렸다. 그게 자꾸 걸린다.)', thought: true },
   ],
   bloodWolf: [
-    { who: 'me', text: '혈랑의 이빨. "대주님이 찾던 얼굴"이라고 했지.' },
+    { who: 'me', text: '혈랑의 이빨. "흰 옷이 둘일 필요는 없다"고 했지.' },
     { who: 'me', text: '(놈들은 처음부터 흰 옷을 찾고 있었다. 내가 아니라.)', thought: true },
   ],
   heavenDemon: [
@@ -181,7 +182,7 @@ function wakeResolve(clues) {
   if (Object.values(TRUE_CLUES).every((id) => clues.includes(id))) {
     return { who: 'me', text: '흰 학의 전낭, 혈영대를 부른 서찰, 맹의 높은 자리. 조각은 다 모였다. 이번 생에서 끝낸다.' };
   }
-  if (clues.filter((id) => id !== 'wine').length >= 3) {
+  if (clues.filter((id) => id !== 'wine' && !SIDE_CLUES.includes(id)).length >= 3) {
     return { who: 'me', text: '(조각이 하나씩 맞물린다. 그날 밤의 모양이 조금씩 보인다.)', thought: true };
   }
   return { who: 'me', text: '(아직 아는 게 너무 적다. 이번엔 하나라도 더 건져 온다.)', thought: true };
@@ -259,6 +260,12 @@ export function deathLines(enemyName) {
 
 // ── 단서 (회귀해도 남음) ─────────────────────────
 export const CLUES = {
+  // ── 곁 단서 (11단계 날짜 사건): 진엔딩 조건에 들지 않음 ──
+  crane: { title: '흰 학의 귀빈', text: '비무대회 귀빈은 흰 학을 수놓은 도포를 입었다. 학 문양을 묻자 손이 잠깐 멈췄다. "맹의 어른들이 두루 쓰는 문양"이라 했다.' },
+  tryst: { title: '그믐 밤의 접선', text: '흰 옷의 밀사는 학 인장이 찍힌 밀명을 받았다. "다음다음 그믐 밤 청운객잔에서 맹주의 사람에게 맡은 것을 넘길 것." 그 그믐이 그날 밤이다.' },
+  drill: { title: '흰 옷만 보고 벤다', text: '혈영대는 버려진 역참에 가짜 객잔을 짓고 그날 밤을 연습했다. 귀면의 명은 하나, "흰 옷에 검. 얼굴은 볼 것 없다." 손가락 셋을 접으면 대주의 명이다.' },
+  advance: { title: '문 잠그는 값의 선금', text: '그날 밤 쉰 날쯤 전, 전장 수레가 청운객잔 주인에게 선금을 실어 왔다. 나머지는 "문을 잠근 뒤". 전표의 보낸 이 이름은 먹으로 지워져 있었다.' },
+  craneLeft: { title: '먼저 떠난 흰 학', text: '사파 연합이 무림맹 지부를 치던 날, 흰 학 휘장의 가마가 뒷문으로 먼저 빠져나갔다. 가마 속 목소리는 "뒷일은 우문 장로가 치를 것"이라 했다.' },
   mask: { title: '귀면 가면 = 혈영대', text: '그날 밤 자객들이 쓴 뿔 달린 귀면 가면은 마교 혈영대의 표식이다.' },
   envoy: { title: '흰 옷의 사내 = 무림맹', text: '나 대신 살아 나간 흰 옷의 사내는 무림맹의 패를 지니고 있었다.' },
   note: { title: '백 일 뒤, 청운객잔', text: '객잔 습격은 백 일 전부터 계획된 일이다. 노린 것은 흰 옷의 밀사와 그가 가진 밀서.' },
@@ -271,6 +278,10 @@ export const CLUES = {
   wine: { title: '백일취(百日醉)', text: '그날 밤 주노가 따라 준 술. 원한을 품고 죽은 자를 그날로부터 백 일 전 아침으로 돌려보낸다. 원한이 풀려야 깬다. 노인도 오래전 이 술을 마셨다.' },
   sender: { title: '귀면을 보낸 자', text: '귀면은 죽기 전에 "누가 우리를 보냈는지 아느냐"고 물었다. 혈영대를 움직인 것은 교주가 아니다.' },
 };
+
+// 곁 단서: 기록 화면엔 보이지만 진상 조각(wakeResolve "맞물린다")으로는 세지 않음
+export const SIDE_CLUES = ['crane', 'tryst', 'drill', 'advance', 'craneLeft'];
+
 
 // ── 구역 시작 (2구역부터) ─────────────────────────
 // 세력별 구역 이름·배경 (마지막은 그날 밤의 객잔)
@@ -392,7 +403,7 @@ export function zoneIntro(zone, meta, faction = 'orthodox') {
   if (faction === 'unorthodox') return UNORTHODOX_TEXT.intro[zone]?.(meta) ?? [];
   if (zone === 1) {
     return [
-      { who: 'narr', text: '비무대회가 끝나고 한 달.\n무림맹은 녹림 칠십이채를 치기 위해 토벌대를 꾸렸다.' },
+      { who: 'narr', text: '비무대회가 끝나고 며칠 뒤.\n무림맹은 녹림 칠십이채를 치기 위해 토벌대를 꾸렸다.' },
       { who: 'officer', text: '비무대회에서 이름 없이 올라온 자가 너인가. 쓸 만한 칼이면 신분은 묻지 않는다.' },
       { who: 'me', text: '(연무혁의 쪽지. 마교는 맹 안까지 손을 뻗고 있다. 맹 가까이에 있어야 한다.)', thought: true },
       ...(meta.clues.includes('leak')
@@ -402,7 +413,7 @@ export function zoneIntro(zone, meta, faction = 'orthodox') {
   }
   if (zone === 2) {
     return [
-      { who: 'narr', text: '녹림을 친 지 보름 만에, 북쪽 관문에서 봉화가 올랐다.\n마교가 움직였다.' },
+      { who: 'narr', text: '녹림을 친 지 며칠 만에, 북쪽 관문에서 봉화가 올랐다.\n마교가 움직였다.' },
       { who: 'me', text: '백 일이 거의 다 됐다. 그날 밤까지, 이제 얼마 남지 않았다.' },
       { who: 'me', text: '(혈영대도 이 전장 어딘가에 있다. 그리고 맹 안의 누군가도.)', thought: true },
     ];
@@ -597,7 +608,7 @@ export function battleIntro(enemyId, known) {
           { who: 'nokrimKing', text: '네놈 목을 걸어 두면 맹의 높으신 분들도 정신 좀 차리겠지!' },
         ];
     case 'bloodWolf':
-      return [{ who: 'bloodWolf', text: '흰 옷에 검… 대주님이 찾던 그 얼굴이군. 여기서 끝내 주마.' }];
+      return [{ who: 'bloodWolf', text: '흰 옷에 검이라. 쫓기만 하라는 명이지만… 흰 옷이 둘일 필요는 없지. 끝내 주마.' }];
     case 'heavenDemon':
       return [{ who: 'heavenDemon', text: '정파의 검이라… 피 맛이 싱겁겠구나.' }];
     case 'bloodElder':
@@ -767,7 +778,122 @@ export function battleOutro(enemyId, known) {
 }
 
 // 이야기 기연 앞 대사 (n = 이번 포함 만난 횟수, 회차를 넘어 누적)
+// ── 날짜 사건 앞 대사 (11단계). n = 이번 포함 그 npc 를 만난 횟수, meta.clues 로 갈림 ──
+const knows = (meta, id) => (meta.clues ?? []).includes(id);
+const soohaWho = (meta) => ((meta.met?.soohaNamed ?? 0) > 0 ? 'soohaNamed' : 'sooha');
+const think = (text) => ({ who: 'me', text, thought: true });
+
+const DATED_INTRO = {
+  // 정파 1구역 · 귀빈석의 흰 학
+  craneArena: (n, meta) => [
+    { who: 'narr', text: '예선을 마친 날. 귀빈석에서 내려온 사내가 승자들의 어깨를 하나하나 두드린다.' },
+    ...(n <= 1 ? [{ who: 'clerk', text: '(소곤) 맹에서 오신 큰 어른이오. 고개 숙이시오, 무명씨.' }] : []),
+    { who: 'crane', text: '이름 없는 참가자라… 좋네. 이름은 이기면서 생기는 법이지.' },
+    knows(meta, 'craneLeft') ? think('(이 목소리… 사파의 길에서, 장로를 버리고 지부를 먼저 빠져나간 가마 속 목소리다.)')
+      : knows(meta, 'payer') ? think('(흰 학. 객잔 주인 몫 장부가 든 그 전낭에도 이 문양이 있었다.)')
+        : knows(meta, 'request') ? think('(흰 학. 혈영대를 부른 서찰의 인장도 이 문양이었다.)')
+          : n >= 2 ? think('(이 목소리. 어디서 들은 적이 있다.)')
+            : think('(점잖은 말씨다. 그런데 눈은 내 얼굴보다 흰 옷을 먼저 본다.)'),
+    think('(그날 밤까지 여든 날 남짓. 맹의 큰 어른이 예선까지 챙기는군.)'),
+  ],
+  // 정파 2구역 · 밤에 온 전령
+  soohaOrder: (n, meta) => {
+    const who = soohaWho(meta);
+    return [
+      { who: 'narr', text: '토벌대가 산채 셋을 치고 쉬는 밤. 젖은 장작 연기 사이로 말발굽 소리가 났다.' },
+      who === 'soohaNamed'
+        ? think('(진소하에게 온 전령이다. 비 오는 그 밤까지 두 달이 채 안 남았다… 무슨 명일까.)')
+        : think('(흰 옷의 순찰사에게 온 전령이다. 나처럼 흰 옷이군.)'),
+      ...(knows(meta, 'tryst') ? [think('(저 서찰. 다음다음 그믐, 청운객잔의 접선 명령일 것이다.)')] : []),
+      ...(n >= 4 ? [{ who, text: '…거기 누구요. 처음 보는 얼굴인데, 이상하게 놀랍지가 않소.' }] : []),
+    ];
+  },
+  // 정파 3구역 · 남쪽 산길의 척후
+  scoutMap: (n, meta) => [
+    { who: 'narr', text: '관문의 함성이 멀다. 남쪽 산길로, 전장을 등진 발자국이 이어진다.' },
+    think('(마교 척후가 왜 전장 반대쪽으로…? 이 길 끝엔 그 객잔밖에 없다.)'),
+    { who: 'assassin', text: '한 달이 안 남았다. 대주께선 길을 한 치도 틀리지 말라 하셨다.' },
+    ...(knows(meta, 'drill') ? [think('(마교의 길에서 본 그 연습판. 놈들은 그날 밤의 길까지 미리 걸어 보고 있다.)')] : []),
+  ],
+  // 사파 1구역 · 쇠빗장 심부름
+  bokiErrand: (n, meta) => [
+    { who: 'narr', text: '흑도 골목 끝 대장간. 망치 소리 사이로 귀에 익은 수다가 들린다.' },
+    { who: 'boki', text: '아저씨, 좀 깎아 주세요! 저 청운객잔 점소이예요. 산길 끝 그 객잔이요! 국수 맛있는 데!' },
+    n <= 1
+      ? think('(복이다. 그날 밤 내게 국수를 권하던. …지금은 나를 모른다.)')
+      : think('(복이. 이번 생에도 이맘때 빗장을 사러 왔군.)'),
+    { who: 'boki', text: '어, 손님 흰 옷이네요? 흑도 골목에서 흰 옷은 엄청 눈에 띄어요. 아, 칭찬이에요!' },
+    ...(knows(meta, 'innkeeper') ? [think('(쇠빗장. 객잔 앞문을 잠글 물건이다.)')] : []),
+    ...(knows(meta, 'advance') ? [think('(주인은 벌써 선금을 기다리고 있겠지. 서른 날쯤 뒤면 그 수레가 온다.)')] : []),
+  ],
+  // 사파 2구역 · 선금 수레
+  advanceCart: (n, meta) => [
+    { who: 'narr', text: '녹림 깃발을 꽂은 산채 망루. 졸개가 침을 뱉으며 아래 길을 가리켰다.' },
+    { who: 'gangBro', text: '저 수레 말입죠. 돈놀이하는 전장(錢莊) 거라 손대면 뒤탈 난다고, 산채마다 그냥 보낸답니다.' },
+    knows(meta, 'advance') ? think('(그 선금 수레다. 이번 생에도 이날, 이 길로 지난다.)')
+      : knows(meta, 'innkeeper') ? think('(청운객잔 주인 앞… 그 밤은 아직 쉰 날 안팎 남았는데, 문 잠그는 값이 벌써 길 위에 있다.)')
+        : think('(청운객잔 주인 앞이라. 산길 끝 작은 객잔에 무슨 큰돈이 가지?)'),
+  ],
+  // 사파 3구역 · 먼저 떠나는 가마 (같은 판 안의 추론은 허용, 증명은 진엔딩에서 — STORY.md 복선 방침)
+  craneHall: (n, meta) => [
+    { who: 'narr', text: '지부 외곽에 불길이 오른다. 연합 졸개들이 앞문에 몰린 사이, 뒷길은 이상할 만큼 조용하다.' },
+    { who: 'narr', text: '흰 가마 한 채가 숲길로 접어든다. 휘장 너머에서 낮고 느긋한 목소리가 흘러나왔다.' },
+    { who: 'crane', text: '달이 아직 차지도 않았군. …서두를 것 없지. 스무 날은 더 남았네.' },
+    knows(meta, 'crane') ? think('(이 목소리… 비무대회에서 상을 내리던 흰 학의 귀빈이다.)')
+      : knows(meta, 'tryst') ? think('(달이 다 지는 밤, 그믐. 그날 밤이다. …저자가 그걸 왜 세고 있지?)')
+        : n >= 2 ? think('(…이 목소리, 어디서 들었더라.)')
+          : think('(…무엇이 스무 날 남았다는 거지. 그날 밤까지가 얼추 그만큼인데.)'),
+  ],
+  // 마교 2구역 · 혈영대의 연습판
+  bloodDrill: (n, meta) => [
+    { who: 'narr', text: '중원 길목의 폐역참. 그날 밤까지 쉰 날 남짓, 밤마다 판자 부수는 소리가 난다는 소문을 따라왔다.' },
+    { who: 'narr', text: '가짜 객잔 구석 탁자에, 흰 옷을 입히고 목검을 채운 허수아비가 앉아 있다.' },
+    knows(meta, 'drill')
+      ? think('(또 이 연습판이다. 허수아비는 이번에도 흰 옷이군.)')
+      : think('(…저 자리. 내가 국수를 먹던 그 자리 바로 옆이다.)'),
+    { who: 'gwimyeon', text: '흰 옷에 검. 그것만 보고 벤다. 얼굴은 볼 것 없다.' },
+    think('(…그래서 나였군. 놈들은 벌써 나를 몇 번이나 베고 있다.)'),
+  ],
+  // 마교 3구역 · 전선을 넘는 흰 옷
+  soohaFront: (n, meta) => {
+    const who = soohaWho(meta);
+    return [
+      { who: 'narr', text: '결전이 한창인 날. 혈영대 전령이 진영마다 같은 말을 외치고 다닌다.' },
+      { who: 'assassin', text: '흰 옷에 검을 찬 자를 보면 알려라! 베지는 말고, 어디로 가는지만!' },
+      { who: 'assassin', text: '…흰 옷? 아, 서열 1위 나리시군. 실례했습니다.' },
+      { who: 'me', text: '…됐다.' },
+      who === 'soohaNamed'
+        ? think('(베지 말라고? …저 흰 옷은 진소하다. 놈들은 그를 그날 밤 객잔까지 몰고 갈 셈이다.)')
+        : think('(베지 말라고? 놈들은 저 흰 옷을 그날 밤 객잔까지 몰고 갈 셈이다.)'),
+      think('(남은 날은 스무 날 남짓.)'),
+      ...(knows(meta, 'tryst') ? [think('(그믐 밤의 접선. 저 사내는 위에서 부른 길을 그대로 걷고 있다.)')] : []),
+      ...(n >= 4 ? [{ who: 'narr', text: '전선 너머, 흰 옷의 사내가 걸음을 멈추고 이쪽을 오래 바라본다.' }] : []),
+    ];
+  },
+};
+
+// 진엔딩 다리: 날짜 사건에서 흰 학·밀명을 봤으면 몇 줄 더 (진소하 "부맹주님…?" 다음)
+export function trueBridgeLines(clues = []) {
+  const lines = [...TRUE_BRIDGE];
+  const at = lines.findIndex((l) => l.who === 'soohaNamed') + 1;
+  const extra = [];
+  if (clues.includes('crane') && clues.includes('craneLeft')) {
+    extra.push(think('(비무대회 귀빈석의 흰 학, 지부를 먼저 빠져나간 가마 속 목소리. …백 일 내내 거기 있었다.)'));
+  } else if (clues.includes('crane')) {
+    extra.push(think('(흰 학의 귀빈. 비무대회에서 상을 내리던 그 손이다.)'));
+  } else if (clues.includes('craneLeft')) {
+    extra.push(think('(이 목소리. 장로를 버리고 먼저 떠난 가마 속 그 목소리다.)'));
+  }
+  if (clues.includes('tryst')) {
+    extra.push({ who: 'soohaNamed', text: '…그믐 밤 이 객잔으로 나를 부른 학 인장의 밀명. 그것도 부맹주님이었소?' });
+    extra.push({ who: 'baekri', text: '맹주님 이름은 쓰기 편하지. 자네처럼 곧은 사람일수록 의심 없이 오네.' });
+  }
+  lines.splice(at, 0, ...extra);
+  return lines;
+}
+
 export function npcIntro(npc, n, meta) {
+  if (DATED_INTRO[npc]) return DATED_INTRO[npc](n, meta); // 11단계 날짜 사건
   if (npc === 'juno') {
     // 1: 의심 → 2: 술 얘기를 슬쩍 → 3+: 고백 (백일취 단서를 얻기 전엔 자기 과거까지만)
     if (n === 1) {

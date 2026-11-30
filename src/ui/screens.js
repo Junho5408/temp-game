@@ -202,7 +202,7 @@ function calendarHtml(run) {
     if (run.seenEvents.includes(id)) { st = '이번 생에 봄'; cls = 'seen'; } else if (run.day > d1 || run.zone > (ev.zone ?? 0)) { st = '지나감'; cls = 'past'; } else if (run.day >= d0 && run.zone === (ev.zone ?? 0)) { st = '지금 열림'; cls = 'open'; }
     return known
       ? `<li class="${cls}"><b>${d0}~${d1}일</b><span>${(ev.zone ?? 0) + 1}구역 · ${ev.title}</span><em>${st}</em></li>`
-      : `<li class="unknown ${cls}"><b>? ? ?</b><span>아직 모르는 일 · ${(ev.zone ?? 0) + 1}구역</span><em>${cls === 'past' ? '지나감' : ''}</em></li>`;
+      : `<li class="unknown ${cls}"><b>? ? ?</b><span>아직 모르는 일 · ${(ev.zone ?? 0) + 1}구역</span><em>${cls === 'past' ? '지나감' : cls === 'open' ? '지금 열림' : ''}</em></li>`;
   });
   return `<h4>百日 달력 <small>오늘 第 ${run.day} 日 · 그날 밤까지 ${daysLeft(run)}일</small></h4>
     <ul>${rows.join('')}<li class="night"><b>100일</b><span>그날 밤 · 청운객잔</span><em></em></li></ul>
