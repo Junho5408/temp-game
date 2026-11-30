@@ -571,7 +571,13 @@ export function canPlay(s, uid) {
   if (c.unplayable) return false;
   if (c.goldCost && purse(s) < c.goldCost) return false;
   // 체력을 대가로 쓰는 무공은 대가보다 체력이 많아야 함 (스스로 쓰러지지 않게)
-  return c.cost <= s.player.energy && (!c.hpCost || s.player.hp > c.hpCost);
+  return cardCost(s, c) <= s.player.energy && (!c.hpCost || s.player.hp > c.hpCost);
+}
+
+// 이번에 낼 때 드는 내공 (15단계 내력 35: 이 전투 첫 심법 유지 카드 -1)
+export function cardCost(s, c) {
+  if (c.power && s.bonusFx?.powerDiscount && !s.powerDiscountUsed) return Math.max(0, c.cost - s.bonusFx.powerDiscount);
+  return c.cost;
 }
 
 // 전투 중 쓸 수 있는 은자
@@ -759,7 +765,8 @@ export function playCard(s, uid) {
   const p = s.player;
   const e = s.enemy;
 
-  p.energy -= c.cost;
+  p.energy -= cardCost(s, c);
+  if (c.power && s.bonusFx?.powerDiscount && !s.powerDiscountUsed) s.powerDiscountUsed = true;
   s.hand.splice(idx, 1);
   emit(s, { type: 'play', card: card.id, attack: !!(c.damage || c.burst) });
   s.turnLog.cards.push(card.id);

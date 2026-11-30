@@ -158,8 +158,11 @@ export function cardPool(run, rarity) {
   if (run.mode === 'world') {
     // 중원 지도 판: 무소속 기본(정파 계열 무공 중 류파 없는 것) + 배운 류파
     const learned = new Set(run.learned ?? []);
-    return cardsByRarity(rarity).filter((id) => CARDS[id].cls === cls
+    const pick = (r) => cardsByRarity(r).filter((id) => CARDS[id].cls === cls
       && ((CARDS[id].faction === 'orthodox' && !CARDS[id].school) || (CARDS[id].school && learned.has(CARDS[id].school))));
+    const pool = pick(rarity);
+    // 류파를 배우기 전에는 고급·희귀가 없음 → 일반으로 (리뷰 15: 객잔 빈칸·두목 보상 0장)
+    return pool.length || rarity === 'common' ? pool : pick('common');
   }
   return cardsByRarity(rarity).filter((id) => CARDS[id].faction === run.faction && CARDS[id].cls === cls);
 }
@@ -581,8 +584,18 @@ export function startEncounter(run) {
     cls: run.cls ?? 'sword',
     foresight: foresightFor(run, run.encounter.enemyId),
     phase2Strength: run.encounter.p2Strength ?? 0,
-    bonusFx: statBonusFx(run.stats), // 15단계 능력치 (없거나 모두 10이면 null)
+    bonusFx: encounterFx(run), // 15단계 능력치 (없거나 모두 10이면 null) + 지친 몸
   });
+}
+
+// 능력치 효과 + 피로 60 이상에서 습격당하면 첫 턴 내공 -1 (DESIGN-14 길 위 사건)
+export const TIRED_FATIGUE = 60;
+export function encounterFx(run) {
+  const fx = statBonusFx(run.stats);
+  if (!(run.encounter?.road && (run.fatigue ?? 0) >= TIRED_FATIGUE)) return fx;
+  const out = { ...(fx ?? {}) };
+  out.startStatus = { ...(out.startStatus ?? {}), energy: (out.startStatus?.energy ?? 0) - 1 };
+  return out;
 }
 
 // 회귀 지식으로 적의 수를 얼마나 아는가 (고수·두목만)
@@ -746,7 +759,10 @@ export function advanceZone(run, meta = null) {
 
 // 그날 밤의 객잔: 최종 결전 (진엔딩 조건이면 귀면 뒤 백리현)
 function startNight(run, meta) {
-  if (run.mode === 'world') run.place = NIGHT_PLACE;
+  if (run.mode === 'world') {
+    run.place = NIGHT_PLACE;
+    run.day = DAY_LIMIT; // 길·수련이 100일을 넘겨도 그날 밤은 100일 (리뷰 15)
+  }
   run.zone = ZONE_COUNT;
   run.position = null;
   run.visited = [];
@@ -861,6 +877,7 @@ export function makeShop(run) {
   for (const rarity of plan) {
     const pool = cardPool(run, rarity).filter((id) => !items.some((it) => it.id === id));
     const id = pickFromPool(run, pool);
+    if (!id) continue; // 풀이 비면 그 칸은 비움 (리뷰 15)
     items.push({ kind: 'card', id, price: shopPrice(run, randInt(run.rng, PRICE[rarity])), sold: false });
   }
   for (let i = 0; i < 2; i++) {

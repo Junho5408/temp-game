@@ -10,6 +10,7 @@ import {
 } from '../src/core/travel.js';
 import { PLACES, ROADS, neighbors, placeOpen, actOf } from '../src/core/world.js';
 import { CARDS } from '../src/core/cards.js';
+import * as battleMod from '../src/core/battle.js';
 import { EVENTS } from '../src/core/events.js';
 
 const world = (seed = 1, cls = 'sword') => createRun({ mode: 'world', seed, cls });
@@ -213,4 +214,68 @@ test('무작위 정책으로 1일부터 그날 밤까지 막힘 없이 돎 (40�
     }
     assert.equal(run.phase, 'nightfall', `${seed} day ${run.day}`);
   }
+});
+
+test('리뷰 15: 청운 마을 창은 도착일, 그날 밤은 100일, 지친 몸 습격, 노숙 습격', () => {
+  const run = world();
+  run.place = 'city';
+  run.day = 8; // 2일 길 → 10일 도착
+  assert.equal(travelOptions(run).find((o) => o.to === 'village').open, true);
+  run.day = 21; // 23일 도착
+  assert.equal(travelOptions(run).find((o) => o.to === 'village').open, false);
+  const n = world();
+  n.day = 99;
+  train(n, 'woodman');
+  if (n.phase === 'nightfall') beginNight(n, null);
+  assert.equal(n.day, 100);
+  const t = world(4);
+  t.fatigue = 70;
+  startAmbush(t, 'low');
+  const b = startEncounter(t);
+  b.player.status.evasion = 0;
+  const { startPlayerTurn } = battleMod;
+  startPlayerTurn(b);
+  assert.equal(b.player.energy, 2, '피로 60 이상 습격: 첫 턴 내공 -1');
+  let ambushed = 0;
+  for (let seed = 1; seed <= 80; seed++) {
+    const r = world(seed);
+    if (rest(r, { rough: true }).ambush) {
+      ambushed += 1;
+      assert.equal(r.phase, 'battle');
+    }
+  }
+  assert.ok(ambushed > 0 && ambushed < 25, String(ambushed));
+});
+
+test('리뷰 15: 객잔 진열에 빈 무공이 없고, 두목 보상도 무공이 나옴', async () => {
+  const { makeShop, cardPool } = await import('../src/core/run.js');
+  for (const cls of ['sword', 'fist', 'assassin']) {
+    const run = world(5, cls);
+    run.place = 'city';
+    const shop = makeShop(run);
+    assert.ok(shop.items.every((it) => it.id && (it.kind !== 'card' || CARDS[it.id])));
+    assert.ok(cardPool(run, 'rare').length > 0);
+    run.encounter = { enemyId: 'spy', tier: 'boss', scale: { hp: 1, strength: 0 } };
+    run.phase = 'battle';
+    const b = startEncounter(run);
+    b.phase = 'won';
+    finishBattle(run, b);
+    if (run.phase === 'treasure') chooseTreasure(run, null);
+    assert.ok(run.reward.cards.length > 0);
+  }
+});
+
+test('리뷰 15: 내력 35 — 이 전투 첫 심법 유지 카드만 내공 -1', async () => {
+  const { createStats, statBonusFx } = await import('../src/core/stats.js');
+  const { createBattle, startPlayerTurn, playCard, cardCost } = battleMod;
+  const powerId = Object.keys(CARDS).find((id) => CARDS[id].power && CARDS[id].cost >= 1);
+  const s = createBattle({ enemyId: 'dummy', seed: 1, bonusFx: statBonusFx(createStats({ qi: 35 })) });
+  startPlayerTurn(s);
+  s.hand = [{ uid: 900, id: powerId, upgraded: false }, { uid: 901, id: powerId, upgraded: false }];
+  s.player.energy = 9;
+  const c = CARDS[powerId];
+  assert.equal(cardCost(s, c), c.cost - 1);
+  playCard(s, 900);
+  assert.equal(s.player.energy, 9 - (c.cost - 1));
+  assert.equal(cardCost(s, c), c.cost);
 });

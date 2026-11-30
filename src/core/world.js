@@ -81,11 +81,12 @@ export function neighbors(placeId) {
 }
 
 // 이 장소에 지금 들어갈 수 있는가 { ok, why }
-export function placeOpen(run, placeId) {
+// arriveDay: 길을 떠나면 닿는 날 (창은 도착일로 판정 — 리뷰 15)
+export function placeOpen(run, placeId, arriveDay = run.day) {
   const p = PLACES[placeId];
   if (!p) return { ok: false, why: '알 수 없는 곳' };
   if (p.gate && !(run.gates ?? []).includes(placeId)) return { ok: false, why: p.gate };
-  if (p.window && (run.day < p.window[0] || run.day > p.window[1])) {
+  if (p.window && (arriveDay < p.window[0] || arriveDay > p.window[1])) {
     return { ok: false, why: `${p.window[0]}~${p.window[1]}일에만 들를 수 있다` };
   }
   return { ok: true, why: '' };

@@ -3,7 +3,7 @@
 import {
   createBattle, startPlayerTurn, playCard, canPlay, endPlayerTurn, runEnemyTurn, takeEvents, intentPreview,
   playerHitChance, playerEvasion, comboActive, useItem, cardPreviewDamage, cardHits, counterDamage, MAGI_MAX,
-  foresightPreview, rulePreview,
+  foresightPreview, rulePreview, cardCost,
 } from './core/battle.js';
 import { BAG_SIZE, CONSUMABLES, TREASURES, TREASURE_KIND } from './core/items.js';
 import { cardStats, CARDS } from './core/cards.js';
@@ -179,7 +179,7 @@ function showTitle() {
   const saved = meta.prologueDone ? loadRun() : null;
   renderTitle(meta, {
     saved: saved ? {
-      zone: saved.mode === 'world' ? `${ROUTES[saved.faction]?.name ?? '무소속'} · ${PLACES[saved.place]?.name ?? ''} · 第 ${saved.day} 日`
+      zone: saved.mode === 'world' ? `${ROUTES[saved.faction]?.name ?? '무소속'} · ${saved.zone >= 3 ? '청운객잔 · 그날 밤' : `${PLACES[saved.place]?.name ?? ''} · 第 ${Math.min(saved.day, DAY_LIMIT)} 日`}`
         : `${ROUTES[saved.faction]?.name ?? '정파'} · ${zoneName(saved.faction, saved.zone)}`,
       hp: saved.hp, maxHp: saved.maxHp,
     } : null,
@@ -585,7 +585,8 @@ function worldHandlers() {
     onRest: ({ rough, upgrade }) => {
       const done = (uid) => {
         const r = rest(run, { rough, upgradeUid: uid });
-        if (r) {
+        if (r?.ambush) showBanner('노숙하던 밤, 습격이다!', '#ff9a7a', 1400);
+        else if (r) {
           sfx('heal');
           showBanner(`息 체력 +${r.healed} · 피로 −${r.fatigue}${r.upgraded ? ` · 『${CARDS[r.upgraded].name}』 복습` : ''}`, '#9fe0a0', 1500);
         }
@@ -761,7 +762,7 @@ const shownHp = (who) => (view ? (who === 'enemy' ? view.ehp : view.php) : battl
 function renderStatus() {
   const s = battle;
   $('turn-label').textContent = `제 ${view?.turn ?? s.turn} 턴`;
-  renderUnit($('player-info'), '나', run ? `${ROUTES[run.faction]?.name ?? '정파'} ${CLASS_NAMES[run.cls] ?? '검객'}` : '떠돌이 무인', s.player, 'player', view?.php);
+  renderUnit($('player-info'), '나', run ? `${ROUTES[run.faction]?.name ?? (run.mode === 'world' ? '무소속' : '정파')} ${CLASS_NAMES[run.cls] ?? '검객'}` : '떠돌이 무인', s.player, 'player', view?.php);
   renderUnit($('enemy-info'), s.enemy.name, s.enemy.title, s.enemy, 'enemy', view?.ehp);
   renderIntent();
   renderRunInfo();
@@ -1020,7 +1021,7 @@ async function onCard(uid, el) {
     void el.offsetWidth;
     el.classList.add('denied');
     const card = battle.hand.find((c) => c.uid === uid);
-    if (card && cardStats(card).cost > battle.player.energy) showBanner('내공이 부족하다', '#ff9a9a', 700);
+    if (card && cardCost(battle, cardStats(card)) > battle.player.energy) showBanner('내공이 부족하다', '#ff9a9a', 700);
     return;
   }
   busy = true;

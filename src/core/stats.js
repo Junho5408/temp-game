@@ -8,7 +8,7 @@ export const STAT_BASE = 10;
 export const STAT_MAX = 99;
 export const STAT_INFO = {
   body: { name: '근골', glyph: '筋', desc: '최대 체력 +2/점. 경지 20·35 첫 턴 호신, 50 쉬기 회복 +20%' },
-  qi: { name: '내력', glyph: '氣', desc: '30·50 에서 내공 +1. 경지 20 쉬기 피로 회복 +10' },
+  qi: { name: '내력', glyph: '氣', desc: '30·50 에서 내공 +1. 경지 20 쉬기 피로 회복 +10, 35 전투의 첫 심법 유지 내공 -1' },
   power: { name: '완력', glyph: '力', desc: '10점마다 초식 피해 +1 (최대 +4). 경지 20 치명 +5%, 35 첫 턴 기세 +1, 50 치명 +10%' },
   agility: { name: '신법', glyph: '身', desc: '명중 +¼%·회피 +½%/점 (회피 최대 20%). 경지 20 첫 턴 경공 +1, 35 반격 +1, 50 회피 최대 25%' },
   insight: { name: '오성', glyph: '悟', desc: '전투 효과 없음. 경지 20 배울 때 4장 중 고름, 35 배우기 2일, 50 첫 턴 손패 +1' },
@@ -58,6 +58,7 @@ export function statBonusFx(stats) {
   add(startStatus, 'guard', body >= 35 ? 6 : body >= 20 ? 3 : 0);
   // 내력: 내공 상한
   add(fx, 'maxEnergy', qi >= 50 ? 2 : qi >= 30 ? 1 : 0);
+  add(fx, 'powerDiscount', qi >= 35 ? 1 : 0); // 내력 35: 이 전투 첫 심법 유지 카드 내공 -1
   // 완력: 초식 피해, 치명, 첫 턴 기세
   add(fx, 'attackBonus', Math.max(0, Math.min(4, Math.floor((power - STAT_BASE) / 10))));
   add(fx, 'critBonus', power >= 50 ? 10 : power >= 20 ? 5 : 0);

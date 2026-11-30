@@ -7,6 +7,7 @@ import {
 import { STAT_KEYS, STAT_INFO, realmOf, GRADE_NAME, statPerks } from '../core/stats.js';
 import { restHealAmount } from '../core/run.js';
 import { daysLeft } from '../core/calendar.js';
+import { canUpgrade } from '../core/cards.js';
 
 const $ = (id) => document.getElementById(id);
 const RISK = { low: '낮음', mid: '보통', high: '높음' };
@@ -19,6 +20,10 @@ export function renderWorld(run, handlers) {
   const el = $('map-screen');
   el.hidden = false;
   el.classList.add('world');
+  // 연타·두 번 탭으로 날을 두 번 쓰지 않게: 그린 직후 잠깐 입력을 막음 (리뷰 15)
+  el.classList.add('wait');
+  clearTimeout(renderWorld.timer);
+  renderWorld.timer = setTimeout(() => el.classList.remove('wait'), 380);
   const here = run.place;
   const opts = Object.fromEntries(travelOptions(run).map((o) => [o.to, o]));
 
@@ -97,7 +102,8 @@ export function renderWorld(run, handlers) {
     const heal = Math.min(run.maxHp - run.hp, Math.ceil(restHealAmount(run) * perks.restHealMul));
     const cost = restCost(run);
     add(`<b>息</b> 쉬기 <small>1일 · 은자 ${cost} · 피로 −${REST_FATIGUE + perks.restFatigueBonus} · 체력 +${heal}</small>`, () => handlers.onRest({ rough: false, upgrade: false }), { disabled: run.gold < cost, title: '1일 쉬며 기혈을 고른다' });
-    add('<small>+복습</small>', () => handlers.onRest({ rough: false, upgrade: true }), { disabled: run.gold < cost, cls: 'mini', title: '쉬면서 무공 하나를 복습(연마)' });
+    const canReview = run.deck.some(canUpgrade);
+    add('<small>+복습</small>', () => handlers.onRest({ rough: false, upgrade: true }), { disabled: run.gold < cost || !canReview, cls: 'mini', title: canReview ? '쉬면서 무공 하나를 복습(연마)' : '복습할 무공이 없다 (모두 연마됨)' });
     add('<small>노숙</small>', () => handlers.onRest({ rough: true, upgrade: false }), { cls: 'mini', title: `무료 · 피로 −${ROUGH_FATIGUE + perks.restFatigueBonus}` });
   }
   if (canDo(run, 'shop')) add('<b>店</b> 객잔·시전 <small>날이 가지 않음</small>', () => handlers.onShop());

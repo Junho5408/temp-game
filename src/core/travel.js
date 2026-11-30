@@ -40,7 +40,7 @@ export function travelOptions(run) {
   if (run.mode !== 'world' || run.phase !== 'place') return [];
   return neighbors(run.place).map((to) => {
     const road = roadBetween(run.place, to);
-    const { ok, why } = placeOpen(run, to);
+    const { ok, why } = placeOpen(run, to, run.day + road.days);
     return { to, name: PLACES[to].name, days: road.days, risk: road.risk, open: ok, why };
   });
 }
@@ -179,8 +179,15 @@ export function rest(run, { upgradeUid = null, rough = false } = {}) {
     upgraded = card.id;
   }
   toMap(run);
-  return { healed: run.hp - before.hp, fatigue: before.fatigue - run.fatigue, upgraded, cost };
+  const result = { healed: run.hp - before.hp, fatigue: before.fatigue - run.fatigue, upgraded, cost, ambush: false };
+  // 노숙: 밤 습격 ROUGH_AMBUSH
+  if (rough && run.phase === 'place' && run.rng() < ROUGH_AMBUSH) {
+    startAmbush(run, 'low');
+    result.ambush = true;
+  }
+  return result;
 }
+export const ROUGH_AMBUSH = 0.1;
 
 // 객잔·시전 (날이 가지 않음): 옛 객잔 화면 그대로, 나오면 장소로
 export function openShop(run) {
