@@ -512,7 +512,7 @@ function renderRunInfo() {
   $('bag-top').title = bag.length
     ? `행낭: ${bag.map((id) => `${CONSUMABLES[id].name}(${CONSUMABLES[id].desc})`).join(', ')}`
     : '행낭이 비었다 (전투 중에 한 번 쓰는 물품)';
-  const hp = battle && run.phase === 'battle' ? battle.player.hp : run.hp;
+  const hp = battle && run.phase === 'battle' ? view?.php ?? battle.player.hp : run.hp;
   $('run-hp').textContent = `❤ ${hp}/${run.maxHp}`;
   const gold = battle && run.phase === 'battle' ? Math.max(0, run.gold + battle.goldGained) : run.gold;
   $('run-gold').textContent = `銀 ${gold}`;
@@ -603,11 +603,14 @@ function render() {
   renderControls();
 }
 
+// 연출 중 화면 값: 재생 중인 이벤트가 일어난 순간의 체력·턴 (규칙은 이미 끝까지 계산돼 있음 — BUG-067)
+let view = null;
+
 function renderStatus() {
   const s = battle;
-  $('turn-label').textContent = `제 ${s.turn} 턴`;
-  renderUnit($('player-info'), '나', run ? `${ROUTES[run.faction]?.name ?? '정파'} ${CLASS_NAMES[run.cls] ?? '검객'}` : '떠돌이 무인', s.player, 'player');
-  renderUnit($('enemy-info'), s.enemy.name, s.enemy.title, s.enemy, 'enemy');
+  $('turn-label').textContent = `제 ${view?.turn ?? s.turn} 턴`;
+  renderUnit($('player-info'), '나', run ? `${ROUTES[run.faction]?.name ?? '정파'} ${CLASS_NAMES[run.cls] ?? '검객'}` : '떠돌이 무인', s.player, 'player', view?.php);
+  renderUnit($('enemy-info'), s.enemy.name, s.enemy.title, s.enemy, 'enemy', view?.ehp);
   renderIntent();
   renderRunInfo();
 }
@@ -624,7 +627,7 @@ function renderControls() {
 }
 
 // 머리 위: 이름 / 소속 / 체력 / 상태 효과 (방어 수치는 없음)
-function renderUnit(el, name, title, u, who) {
+function renderUnit(el, name, title, u, who, shownHp = u.hp) {
   if (!el.firstChild) {
     el.innerHTML = `
       <div class="name"></div><div class="title"></div>
@@ -635,8 +638,8 @@ function renderUnit(el, name, title, u, who) {
   el.style.top = `${HEAD_Y[who] - 56}px`;
   el.querySelector('.name').textContent = name;
   el.querySelector('.title').textContent = title;
-  el.querySelector('.fill').style.width = `${(u.hp / u.maxHp) * 100}%`;
-  el.querySelector('.hpbar .text').textContent = `${u.hp} / ${u.maxHp}`;
+  el.querySelector('.fill').style.width = `${(shownHp / u.maxHp) * 100}%`;
+  el.querySelector('.hpbar .text').textContent = `${shownHp} / ${u.maxHp}`;
   const st = el.querySelector('.statuses');
   const chips = Object.entries(u.status)
     .filter(([k, v]) => (v > 0 || (k === 'strength' && v < 0)) && STATUS_INFO[k])
@@ -927,7 +930,16 @@ async function impact(target, amount, crit) {
 }
 
 async function playEvents(events) {
+  try {
+    await playEventList(events);
+  } finally {
+    view = null;
+  }
+}
+
+async function playEventList(events) {
   for (const ev of events) {
+    if (ev.at) view = ev.at;
     if (engaged && !((ev.type === 'damage' || ev.type === 'miss') && (ev.of ?? 1) > 1 && ev.hit > 0)) releaseHold();
     switch (ev.type) {
       case 'play': {

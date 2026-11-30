@@ -184,6 +184,8 @@ function treasureStatus(s, id, kind, amount) {
 }
 
 function emit(s, event) {
+  // at: 이 일이 일어난 순간의 체력·턴 (화면이 연출 도중에 최종 값을 먼저 보여 주지 않게 — BUG-067)
+  event.at = { php: s.player.hp, ehp: s.enemy.hp, turn: s.turn };
   s.events.push(event);
 }
 
