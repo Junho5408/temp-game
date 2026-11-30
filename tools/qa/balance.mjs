@@ -194,12 +194,12 @@ for (let seed = 1; seed <= N; seed++) {
     if (z === 0) return; // 1구역은 거의 시작 덱이라 뺌
     for (const [kind, set] of [['cards', h.cards], ['treasures', h.treasures]]) {
       for (const id of set) {
-        bump(stats.zoneHold[kind], id, 'entered');
-        if (cleared) bump(stats.zoneHold[kind], id, 'cleared');
+        bump(stats.zoneHold[kind], id, `e${z}`);
+        if (cleared) bump(stats.zoneHold[kind], id, `c${z}`);
       }
     }
-    bump(stats.zoneHold, '_all', 'entered');
-    if (cleared) bump(stats.zoneHold, '_all', 'cleared');
+    bump(stats.zoneHold, '_all', `e${z}`);
+    if (cleared) bump(stats.zoneHold, '_all', `c${z}`);
   });
   for (const id of run.treasures) {
     bump(stats.treasures, id, 'runs');
@@ -226,13 +226,23 @@ const treasures = Object.entries(stats.treasures).map(([id, t]) => ({
 })).sort((a, b) => b.zone2ClearRate - a.zone2ClearRate);
 
 // 2구역 이후: 그 구역에 들어갈 때 가졌던 판의 돌파율 vs 안 가졌던 판 (얻은 뒤의 효과 — BUG-077)
-const allZ = stats.zoneHold._all ?? { entered: 0, cleared: 0 };
+const allZ = stats.zoneHold._all ?? {};
+// 구역마다 "가진 판 vs 안 가진 판" 돌파율 차이를, 가진 판 수로 가중 평균 (구역 난이도 차이가 섞이지 않게)
 const lift = (h) => {
-  const inE = h.entered ?? 0;
-  const inC = h.cleared ?? 0;
-  const outE = allZ.entered - inE;
-  const outC = (allZ.cleared ?? 0) - inC;
-  return { held: inE, without: outE, rateWith: pct(inC, inE), rateWithout: pct(outC, outE), lift: Math.round((pct(inC, inE) - pct(outC, outE)) * 10) / 10 };
+  let held = 0, without = 0, inC = 0, d = 0, outRateSum = 0;
+  for (const z of [1, 2, 3]) {
+    const e = h[`e${z}`] ?? 0;
+    const c = h[`c${z}`] ?? 0;
+    const oe = (allZ[`e${z}`] ?? 0) - e;
+    const oc = (allZ[`c${z}`] ?? 0) - c;
+    if (!e) continue;
+    held += e; inC += c; without += oe;
+    const ro = oe ? oc / oe : c / e;
+    outRateSum += ro * e;
+    d += (c / e - ro) * e;
+  }
+  const r = (x) => Math.round(x * 1000) / 10;
+  return { held, without, rateWith: held ? r(inC / held) : 0, rateWithout: held ? r(outRateSum / held) : 0, lift: held ? r(d / held) : 0 };
 };
 const cardLift = Object.entries(stats.zoneHold.cards).filter(([id]) => CARDS[id].rarity !== 'starter')
   .map(([id, h]) => ({ id, name: CARDS[id].name, rarity: CARDS[id].rarity, ...lift(h) })).sort((a, b) => b.lift - a.lift);

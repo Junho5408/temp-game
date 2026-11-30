@@ -283,14 +283,17 @@ async function startZone() {
 }
 
 // 이번 판에서 알아낸 단서를 회귀 기록에 옮기고 바로 저장 (죽어도 남음)
-function collectClues() {
-  if (!run) return;
-  for (const id of run.cluesFound) {
-    if (addClue(meta, id)) {
-      saveMeta();
-      showBanner(`단서 · ${CLUES[id]?.title ?? id}`, '#9cc4ff', 2200);
-    }
-  }
+// 새 단서를 회귀 기록에 저장. banner 가 false 면 알림은 돌려주기만 함 (연출 중 저장 — BUG-068)
+function collectClues({ banner = true } = {}) {
+  if (!run) return [];
+  const found = run.cluesFound.filter((id) => addClue(meta, id));
+  if (found.length) saveMeta();
+  if (banner) showClueBanners(found);
+  return found;
+}
+
+function showClueBanners(ids) {
+  for (const id of ids) if (Object.hasOwn(CLUES, id)) showBanner(`단서 · ${CLUES[id].title}`, '#9cc4ff', 2200);
 }
 
 // ── 한 판 흐름 ─────────────────────────
@@ -367,11 +370,14 @@ async function showStep() {
       const tierLabel = { elite: '고수 · ', boss: '두목 · ' }[b.enemy.tier] ?? '';
       // 승패를 확정·저장 — 규칙상 승패가 정해진 순간(연출 전)에 한 번 (BUG-001·068: 대사·연출 중 새로고침해도 다시 싸우지 않게)
       let committed = false;
+      let newClues = [];
       const commit = () => {
         if (committed) return;
         committed = true;
+        // 연출이 끝날 때까지 위쪽 체력·은자·행낭은 전투 화면 값으로 (finishBattle 이 run 을 먼저 바꾸므로 — BUG-067·068)
+        if (battleCtx) battleCtx.shown = { gold: Math.max(0, run.gold + (b.goldGained ?? 0)) };
         finishBattle(run, b);
-        collectClues();
+        newClues = collectClues({ banner: false });
         if (run.phase === 'defeat') {
           // 쓰러짐: 기억 후보까지 바로 기록 (새로고침하면 기억 고르기로 — BUG-002)
           clearRun();
@@ -393,6 +399,7 @@ async function showStep() {
       const result = await runBattle(b, { title: `${tierLabel}${b.enemy.title} ${b.enemy.name}`, boss: b.enemy.tier === 'boss', commit });
       commit();
       battle = null;
+      showClueBanners(newClues); // 연출이 끝난 뒤 알림
       // 진엔딩 판: 귀면이 쓰러지면 일반 엔딩 대신 백리현 등장 장면 (다음 전투 시작에서 — encounter.bridge)
       const outro = result !== 'won' ? null
         : enemyId === 'gwimyeon' && run.trueEnding ? null
@@ -525,14 +532,16 @@ function renderRunInfo() {
     const t = TREASURES[id];
     return `<span class="tr-chip ${t.kind}" title="${t.name} (${TREASURE_KIND[t.kind]}·영구): ${t.desc}">${t.glyph}</span>`;
   }).join('');
-  const bag = battle && run.phase === 'battle' ? battle.bag : run.bag;
+  const shown = battle ? battleCtx?.shown : null; // 승패가 정해진 뒤 연출 중
+  const fighting = !!battle && (run.phase === 'battle' || !!shown);
+  const bag = fighting ? battle.bag : run.bag;
   $('bag-top').innerHTML = `囊 ${bag.length}/${BAG_SIZE}`;
   $('bag-top').title = bag.length
     ? `행낭: ${bag.map((id) => `${CONSUMABLES[id].name}(${CONSUMABLES[id].desc})`).join(', ')}`
     : '행낭이 비었다 (전투 중에 한 번 쓰는 물품)';
-  const hp = battle && run.phase === 'battle' ? view?.php ?? battle.player.hp : run.hp;
+  const hp = fighting ? view?.php ?? battle.player.hp : run.hp;
   $('run-hp').textContent = `❤ ${hp}/${run.maxHp}`;
-  const gold = battle && run.phase === 'battle' ? Math.max(0, run.gold + battle.goldGained) : run.gold;
+  const gold = shown ? shown.gold : fighting ? Math.max(0, run.gold + battle.goldGained) : run.gold;
   $('run-gold').textContent = `銀 ${gold}`;
   $('deck-button').textContent = `덱 ${run.deck.length}`;
 }
@@ -623,6 +632,7 @@ function render() {
 
 // 연출 중 화면 값: 재생 중인 이벤트가 일어난 순간의 체력·턴 (규칙은 이미 끝까지 계산돼 있음 — BUG-067)
 let view = null;
+const shownHp = (who) => (view ? (who === 'enemy' ? view.ehp : view.php) : battle[who].hp);
 
 function renderStatus() {
   const s = battle;
@@ -645,7 +655,7 @@ function renderControls() {
 }
 
 // 머리 위: 이름 / 소속 / 체력 / 상태 효과 (방어 수치는 없음)
-function renderUnit(el, name, title, u, who, shownHp = u.hp) {
+function renderUnit(el, name, title, u, who, hpShown = u.hp) {
   if (!el.firstChild) {
     el.innerHTML = `
       <div class="name"></div><div class="title"></div>
@@ -656,8 +666,8 @@ function renderUnit(el, name, title, u, who, shownHp = u.hp) {
   el.style.top = `${HEAD_Y[who] - 56}px`;
   el.querySelector('.name').textContent = name;
   el.querySelector('.title').textContent = title;
-  el.querySelector('.fill').style.width = `${(shownHp / u.maxHp) * 100}%`;
-  el.querySelector('.hpbar .text').textContent = `${shownHp} / ${u.maxHp}`;
+  el.querySelector('.fill').style.width = `${(hpShown / u.maxHp) * 100}%`;
+  el.querySelector('.hpbar .text').textContent = `${hpShown} / ${u.maxHp}`;
   const st = el.querySelector('.statuses');
   const chips = Object.entries(u.status)
     .filter(([k, v]) => (v > 0 || (k === 'strength' && v < 0)) && STATUS_INFO[k])
@@ -999,7 +1009,7 @@ async function playEventList(events) {
           scene.hit('enemy', ev.amount);
           popup('enemy', `${ev.riposte ? '反' : ev.trap ? '陷' : '暗'} -${ev.amount}`, 'thrown');
           renderStatus();
-          if (battle.enemy.hp <= 0) scene.die('enemy');
+          if (shownHp('enemy') <= 0) scene.die('enemy');
           await wait(380);
           break;
         }
@@ -1022,7 +1032,7 @@ async function playEventList(events) {
           }
           popup(ev.target, ev.burst ? `毒爆 -${ev.amount}` : `毒 -${ev.amount}`, 'poison');
           renderStatus();
-          if (battle[ev.target].hp <= 0) scene.die(ev.target);
+          if (shownHp(ev.target) <= 0) scene.die(ev.target);
           await wait(450);
           break;
         }
@@ -1044,8 +1054,8 @@ async function playEventList(events) {
           await impact(ev.target, ev.amount, ev.crit);
         }
         renderStatus();
-        if (battle[ev.target].hp <= 0) scene.die(ev.target);
-        const more = (ev.of ?? 1) > 1 && ev.hit < ev.of - 1 && battle[ev.target].hp > 0;
+        if (shownHp(ev.target) <= 0) scene.die(ev.target);
+        const more = (ev.of ?? 1) > 1 && ev.hit < ev.of - 1 && shownHp(ev.target) > 0;
         endOfSwing(ev, from, ev.target);
         await wait(more ? 90 : 300);
         break;
