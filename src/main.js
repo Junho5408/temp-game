@@ -9,7 +9,7 @@ import { BAG_SIZE, CONSUMABLES, TREASURES, TREASURE_KIND } from './core/items.js
 import { cardStats, CARDS } from './core/cards.js';
 import {
   createMeta, parseMeta, serializeMeta, finishPrologue, startNewRun, recordRunEnd, clearPendingEnding,
-  memoryCandidates, validateLoadout, addClue, setPendingMemory, resolvePendingMemory, learnAll,
+  memoryCandidates, validateLoadout, addClue, setPendingMemory, resolvePendingMemory, learnAll, addBonds,
 } from './core/meta.js';
 import { ENEMIES, TRAITS } from './core/enemies.js';
 import { EVENTS } from './core/events.js';
@@ -449,6 +449,13 @@ async function showStep() {
     case 'event': {
       const ev = EVENTS[run.event.id];
       if (ev.dated && learnAll(meta, 'dated', [run.event.id])) saveMeta(); // 본 날짜 사건은 다음 생 달력에 (11-C)
+      if (run.pendingBonds?.length) {
+        // 인연 (12단계): 기록에 먼저 옮기고 판에서 비움 (새로고침해도 두 번 세지 않게)
+        addBonds(meta, run.pendingBonds);
+        run.pendingBonds = [];
+        saveMeta();
+        saveRun();
+      }
       if (ev.npc && !run.event.introDone) {
         // 만남을 판·기록에 함께 저장한 뒤 대사 (새로고침해도 한 번만 셈) — BUG-005
         const n = meetEventNpc(run, meta);

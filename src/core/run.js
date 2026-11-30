@@ -11,6 +11,7 @@ import {
 } from './items.js';
 import { createRng } from './rng.js';
 import { DAY_LIMIT, LONG_REST_DAYS, nightHasCome, nodeDays } from './calendar.js';
+import { BOND_IDS, FINALE_EFFECT, finaleAllies } from './bonds.js';
 
 export const START_GOLD = 60;
 export const REST_HEAL_RATIO = 0.3;
@@ -218,6 +219,9 @@ export function parseRun(text) {
     }
     run.day = Math.min(run.day, DAY_LIMIT + 10);
     run.nightBound = run.nightBound === true;
+    run.allies = Array.isArray(run.allies) ? run.allies.filter((id) => BOND_IDS.includes(id)) : [];
+    run.pendingBonds = Array.isArray(run.pendingBonds) ? run.pendingBonds.filter((b) => b && BOND_IDS.includes(b.id) && Number.isInteger(b.n) && b.n > 0) : [];
+    if (run.encounter && !Number.isFinite(run.encounter.p2Strength)) delete run.encounter.p2Strength;
     if (!Number.isInteger(run.longRestZone)) delete run.longRestZone;
     if (run.nightFrom && !(Number.isInteger(run.nightFrom.zone) && Number.isInteger(run.nightFrom.row))) delete run.nightFrom;
     // BUG-073: 보상 물품·카드 번호·제거 비용도 바로잡음
@@ -441,6 +445,7 @@ export function startEncounter(run) {
     faction: run.faction,
     cls: run.cls ?? 'sword',
     foresight: foresightFor(run, run.encounter.enemyId),
+    phase2Strength: run.encounter.p2Strength ?? 0,
   });
 }
 
@@ -604,6 +609,14 @@ function startNight(run, meta) {
   run.day = Math.max(run.day, DAY_LIMIT);
   run.encounter = { enemyId: routeOf(run).finalBoss, tier: 'boss', final: true, scale: { hp: 1, strength: 0 } };
   run.trueEnding = !!meta && hasTrueClues(meta.clues ?? []);
+  // 인연 (12단계): 문턱을 넘은 인물이 그날 밤을 바꿈
+  run.allies = meta ? finaleAllies(meta) : [];
+  for (const id of run.allies) {
+    const fx = FINALE_EFFECT[id];
+    if (fx.bossHp) run.encounter.scale.hp *= fx.bossHp;
+    if (fx.phase2Strength) run.encounter.p2Strength = (run.encounter.p2Strength ?? 0) + fx.phase2Strength;
+    if (fx.item) addItem(run, fx.item);
+  }
   run.phase = 'battle';
 }
 
@@ -774,6 +787,15 @@ export function chooseEventOption(run, index) {
     addItem: (id) => addItem(run, id),
     addTreasure: (id) => addTreasure(run, id),
     randomItem: () => rollItem(run),
+    // 인연 (12단계): 한 사건에서 같은 인물은 한 번만. 화면이 pendingBonds 를 회귀 기록에 옮김
+    addBond: (id, n = 1) => {
+      if (!BOND_IDS.includes(id) || (run.event.bonded ??= []).includes(id)) return false;
+      run.event.bonded.push(id);
+      (run.pendingBonds ??= []).push({ id, n });
+      run.bondsLife ??= {};
+      run.bondsLife[id] = (run.bondsLife[id] ?? 0) + n;
+      return true;
+    },
   };
   run.event.result = option.effect(run, run.rng, api);
   return run.event.result;

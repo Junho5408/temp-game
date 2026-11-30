@@ -26,6 +26,8 @@ export function createMeta() {
     routeStats: {}, // 세력별 { runs, bestZone, wins }
     foes: [], // 싸워 본 고수·두목 (그림 키) — 다음 생에 그다음 수까지 보임 (11-C)
     dated: [], // 본 적 있는 날짜 사건 id — 다음 생 달력에 날짜와 함께 (11-C)
+    bonds: { sooha: 0, yeonhwa: 0, boki: 0 }, // 인연 (12단계, bonds.js)
+    endings: [], // 본 결말·결말 조각 id (12단계, 기록 화면 "모은 결말")
   };
 }
 
@@ -49,6 +51,9 @@ export function parseMeta(text) {
     meta.clues = [...new Set(strList(data.clues))];
     meta.foes = [...new Set(strList(data.foes))];
     meta.dated = [...new Set(strList(data.dated))];
+    meta.endings = [...new Set(strList(data.endings))];
+    meta.bonds = { sooha: 0, yeonhwa: 0, boki: 0 };
+    for (const k of Object.keys(meta.bonds)) meta.bonds[k] = Math.min(99, count(data.bonds?.[k]));
     meta.met = {};
     for (const [k, v] of Object.entries(data.met && typeof data.met === 'object' ? data.met : {})) {
       if (Number.isInteger(v) && v > 0) meta.met[k] = v;
@@ -181,6 +186,18 @@ export function learnAll(meta, key, ids) {
       list.push(id);
       added = true;
     }
+  }
+  return added;
+}
+
+// 인연 쌓기 (12단계): 판에서 생긴 인연을 회귀 기록에 옮김
+export function addBonds(meta, gained) {
+  meta.bonds ??= { sooha: 0, yeonhwa: 0, boki: 0 };
+  let added = false;
+  for (const { id, n } of gained ?? []) {
+    if (!Object.hasOwn(meta.bonds, id) || !Number.isInteger(n) || n <= 0) continue;
+    meta.bonds[id] = Math.min(99, meta.bonds[id] + n);
+    added = true;
   }
   return added;
 }

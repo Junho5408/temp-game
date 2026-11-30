@@ -85,6 +85,7 @@ export function createBattle({
   faction = 'orthodox',
   cls = 'sword',
   foresight = 0, // 회귀 지식 (11-C): 1 = 그다음 수까지 보임, 2 = 나를 죽인 적 — 허초도 안 속음
+  phase2Strength = 0, // 인연 (12단계): 두목 2단계 기세 가감 (연화가 혈영대를 막으면 -2)
 } = {}) {
   const def = ENEMIES[enemyId];
   if (!def) throw new Error(`알 수 없는 적: ${enemyId}`);
@@ -156,6 +157,7 @@ export function createBattle({
   };
   if (s.enemy.traits.includes('killer')) s.enemy.crit = 25;
   s.foresight = foresight;
+  s.enemy.p2Strength = phase2Strength;
   return s;
 }
 
@@ -339,7 +341,8 @@ function afterEnemyHurt(s, amount) {
     e.intent = e.pattern[0];
     e.intentHidden = false;
     emit(s, { type: 'phase', text: p2.text, title: e.title });
-    if (p2.strength) addStatus(s, 'enemy', 'strength', p2.strength);
+    const p2s = Math.max(0, (p2.strength ?? 0) + (e.p2Strength ?? 0));
+    if (p2s) addStatus(s, 'enemy', 'strength', p2s);
   }
 }
 
