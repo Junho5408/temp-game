@@ -1273,3 +1273,11 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
 .record .bonds .full b { color: #f2c14e; }
 .record .bonds em { font-style: normal; font-size: 12px; color: #9fe0a0; margin-left: 4px; }
 .record .endings span { padding: 2px 10px; border: 1px solid rgba(242, 193, 78, .45); border-radius: 12px; color: #f2c14e; font-size: 13px; }
+
+/* 13단계 전투 깊이: 응수·끊기 줄, 고유 게이지 칩 */
+.intent .react { display: block; margin-top: 2px; font-size: 11px; color: #ffc48a; }
+.intent .react.seek { color: #9cd7ff; }
+.intent .react.on { color: #ffe27a; font-weight: 700; }
+.st.rule { background: rgba(120, 80, 20, .55); border-color: #e0b062; color: #ffe0a0; }
+.st.rule.done { opacity: .6; }
+.popup.st-rule { color: #ffd27a; }

@@ -23,6 +23,36 @@ export const TRAITS = {
   killer: { name: '살기', glyph: '殺', desc: '치명 확률 25%' },
 };
 
+// 13단계 고유 게이지 (적 데이터 rule: 'id'). on: 쌓이는 일 → 한 번에 오르는 양, full: 가득 차면 한 번
+//   쌓이는 일: pointFull(점혈이 가득) break(파기) crit(내 치명 타) riposte(내 반격 적중) drain(적 흡혈 회복량)
+//             feintDodged(숨긴 공격을 다 막거나 피함) counterIgnored(반격 자세 턴을 초식 없이 넘김)
+//   full: removeTraits, stun, strength, addMove(패턴 끝에 수 추가), title, p2StrengthDelta
+// 다른 적 데이터 (13단계)
+//   react: [{ when: { attacks|hits|dmg|skills|intoCounter|guardGte|evasionGte|magiGte: n, hpPctLt: 비율 }, to: 수 이름, from?: 이 수일 때만, label, hint: 'avoid'|'seek' }]
+//   reactMoves: { 이름: 수 } — pattern 에 없는 응수 전용 수
+//   foil: { move, dmg | hits, nextBreakAt?, label } — 그 수를 예고한 내 턴에 채우면 무산
+//   crack: { hits, off, text } — 한 턴에 n 타 맞으면 철포삼이 off 차례 꺼짐
+//   수 필드: counterOnce(반격이 첫 초식에만), bind(맞으면 다음 턴 내공 -n), healPerPoison·healMin·backlash(흡독공),
+//            selfAfter: { ironOff, ironOffMiss, status, text } (큰 수 뒤의 틈)
+export const RULES = {
+  // 13-B 고수
+  unmask: {
+    glyph: '破', name: '간파', max: 2, hint: 'fill',
+    desc: '숨긴 공격을 다 막거나 피할 때, 반격 자세 차례를 초식 없이 넘길 때 +1. 2가 되면 복면이 벗겨져 허초가 사라지고 한 차례 굳는다',
+    on: { feintDodged: 1, counterIgnored: 1 },
+    full: { removeTraits: ['feint'], stun: 1 },
+    fullText: '복면이 벗겨졌다 — 더는 수를 숨기지 못한다',
+  },
+  bloodAwaken: {
+    glyph: '血', name: '혈미 각성', max: 24, hint: 'avoid',
+    desc: '흡혈로 회복한 양이 24가 되면 각성해 기세 +3, 필살 「천마혈검」이 수에 들어간다',
+    on: { drain: 1 },
+    full: { strength: 3, addMove: { name: '천마혈검', damage: 26, charge: true, breakAt: 18 } },
+    fullText: '천마검귀의 눈이 핏빛으로 — 천마혈검이 열렸다',
+  },
+  testGauge: { glyph: '試', name: '시험 게이지', desc: '시험용', max: 3, on: { crit: 1, break: 2, pointFull: 2, counterIgnored: 1 }, full: { stun: 1, removeTraits: ['feint'], strength: 1 } },
+};
+
 // 점혈 게이지 최대치 (한 번 굳을 때마다 +6)
 export const POINT_MAX = { tutorial: 10, test: 10, normal: 10, elite: 14, boss: 20 };
 
@@ -81,11 +111,14 @@ export const ENEMIES = {
       { name: '그림자 숨기 · 살기를 모은다', strength: 2 },
       { name: '목 베기', damage: 15, charge: true, breakAt: 12 },
     ],
+    // 13-B 그림자 틈: 숨는 턴에 2타를 맞히면 숨기가 무산되고 다음 목 베기를 끊기 쉬워짐
+    foil: { move: '그림자 숨기 · 살기를 모은다', hits: 2, nextBreakAt: 8, label: '2타 → 숨기 무산', text: '그림자를 끌어냈다! 숨기가 무산되고, 목 베기의 파기 문턱이 8로' },
   },
   masked: {
     name: '무명', title: '정체불명의 복면객', art: 'elite-masked', tier: 'elite',
     maxHp: 64, evasion: 10, traits: ['feint'],
     clue: 'mask', // 쓰러뜨리면 얻는 단서
+    rule: 'unmask', // 13-B 간파
     pattern: [
       { name: '혈기 개방', strength: 2 },
       { name: '혈인쌍참', damage: 6, hits: 2 },
@@ -170,6 +203,8 @@ Object.assign(ENEMIES, {
       { name: '회전 난도', damage: 4, hits: 4 },
       { name: '귀두참', damage: 24, charge: true, breakAt: 16 },
     ],
+    // 13-B 살기 끊기
+    foil: { move: '살기 개방', dmg: 12, label: '12 피해 → 무산', text: '살기를 끊었다! 쌍도귀가 기세를 얻지 못한다' },
   },
   poisonKing: {
     name: '당철', title: '만독수', art: 'elite-poison-king', tier: 'elite',
@@ -177,7 +212,8 @@ Object.assign(ENEMIES, {
     pattern: [
       { name: '만독장', damage: 7, poison: 4 },
       { name: '독무', weak: 2, poison: 3 },
-      { name: '해독 · 흡독공', heal: 12, strength: 1 },
+      // 13-B 만독 역류: 회복 = 내 중독 × 3 (최소 4). 당철 몸의 독이 10 이상이면 회복 대신 피해·굳음
+      { name: '해독 · 흡독공', healPerPoison: 3, healMin: 4, strength: 1, backlash: 10, backlashText: '만독 역류! 당철의 몸에 쌓인 독이 거꾸로 돈다' },
       { name: '칠보단장', damage: 18, charge: true, breakAt: 14, poison: 5 },
     ],
   },
@@ -254,10 +290,14 @@ Object.assign(ENEMIES, {
       { name: '혈랑일섬', damage: 24, charge: true, breakAt: 16 },
       { name: '귀면 위압', damage: 10, weak: 2 },
     ],
+    // 13-B 피 냄새: 내 체력이 절반 아래면 반격 자세 대신 추격 물기
+    react: [{ from: '반격 자세', when: { hpPctLt: 0.5 }, to: '추격 물기', replace: true, label: '체력 절반↓ → 물기', hint: 'avoid', text: '피 냄새를 맡았다 — 혈랑이 반격 대신 달려든다' }],
+    reactMoves: { '추격 물기': { name: '추격 물기', damage: 7, hits: 2 } },
   },
   heavenDemon: {
     name: '천마검귀', title: '마교 검각 장로', art: 'elite-heaven-demon', tier: 'elite',
     maxHp: 115, traits: ['drain'],
+    rule: 'bloodAwaken', // 13-B 혈미 각성
     pattern: [
       { name: '천마검', damage: 14 },
       { name: '마공 운기', strength: 3 },
@@ -359,6 +399,33 @@ Object.assign(ENEMIES, {
     maxHp: 40,
     pattern: [{ name: '연타', damage: 4, hits: 2 }],
   },
+  // 13단계 엔진 확인용
+  dummyReact: {
+    name: '목인장', title: '응수 인형', art: 'foe-orthodox-fist', tier: 'test',
+    maxHp: 200,
+    pattern: [
+      { name: '타격', damage: 5 },
+      { name: '기 모으기', strength: 1 },
+      { name: '강타', damage: 20, charge: true, breakAt: 99 },
+    ],
+    react: [{ when: { attacks: 3 }, to: '받아치기', label: '초식 3↑ → 받아치기' }],
+    reactMoves: { 받아치기: { name: '받아치기', damage: 9 } },
+  },
+  dummyFoil: {
+    name: '목인장', title: '끊기 인형', art: 'foe-orthodox-fist', tier: 'test',
+    maxHp: 200,
+    pattern: [
+      { name: '기 모으기', strength: 3 },
+      { name: '강타', damage: 20, charge: true, breakAt: 30 },
+    ],
+    foil: { move: '기 모으기', dmg: 10, nextBreakAt: 6, label: '10 피해 → 무산' },
+  },
+  dummyGauge: {
+    name: '목인장', title: '게이지 인형', art: 'foe-orthodox-fist', tier: 'test',
+    maxHp: 200, traits: ['feint'],
+    rule: 'testGauge',
+    pattern: [{ name: '반격 자세', counter: 3 }, { name: '타격', damage: 5 }],
+  },
 });
 
 
@@ -390,7 +457,8 @@ Object.assign(ENEMIES, {
       { name: '도끼 내려찍기', damage: 12 },
       { name: '함성 · 기를 모은다', strength: 2 },
       { name: '휘두르기', damage: 4, hits: 3 },
-      { name: '돌진', damage: 18, charge: true, breakAt: 12 },
+      // 13-B 박힌 도끼: 돌진 뒤 도끼가 땅에 박혀 한 차례 철포삼이 꺼지고 무방비(내상 1), 빗나가거나 다 막히면 두 차례
+      { name: '돌진', damage: 18, charge: true, breakAt: 12, selfAfter: { ironOff: 1, ironOffMiss: 2, status: { vulnerable: 1 }, text: '도끼가 땅에 박혔다 — 무방비!' } },
     ],
   },
   gangLord: {
@@ -462,7 +530,7 @@ Object.assign(ENEMIES, {
       { name: '비도 삼연', damage: 5, hits: 3 },
       { name: '반격 자세', counter: 9 },
       { name: '추혼비', damage: 26, charge: true, breakAt: 18 },
-      { name: '포박', damage: 8, weak: 2 },
+      { name: '포박', damage: 8, weak: 2, bind: 1 }, // 13-B 맞으면 다음 턴 내공 -1 (호신으로 다 막으면 무효)
     ],
   },
   ironInstructor: {
@@ -474,6 +542,8 @@ Object.assign(ENEMIES, {
       { name: '붕산권', damage: 24, charge: true, breakAt: 16 },
       { name: '연환권', damage: 5, hits: 3 },
     ],
+    // 13-B 철피 균열: 한 턴에 4타 이상 맞으면 철포삼이 두 차례 꺼짐
+    crack: { hits: 4, off: 2, text: '철피 균열! 석무의 철포삼이 갈라졌다' },
   },
   allianceElder: {
     name: '우문혁', title: '무림맹 장로', art: 'boss-elder', tier: 'boss',
@@ -558,7 +628,7 @@ Object.assign(ENEMIES, {
     pattern: [
       { name: '쌍아 찌르기', damage: 4, hits: 2 },
       { name: '그림자 숨기', strength: 2 },
-      { name: '반격 자세', counter: 6 },
+      { name: '반격 자세', counter: 8, counterOnce: true }, // 13-B 서툰 반격: 첫 초식 한 장에만, 대신 8
       { name: '혈독침', damage: 8, poison: 3 },
     ],
   },
@@ -571,6 +641,8 @@ Object.assign(ENEMIES, {
       { name: '흡혈검', damage: 11 },
       { name: '천마일섬', damage: 18, charge: true, breakAt: 13 },
     ],
+    // 13-B 맞받기: 이번 턴 초식 3장 이상이면 흡혈검으로
+    react: [{ when: { attacks: 3 }, to: '흡혈검', label: '초식 3↑ → 흡혈검', hint: 'avoid', text: '적편이 맞받아친다 — 흡혈검!' }],
   },
   rivalProdigy: {
     name: '연화', title: '마교 서열 1위', art: 'boss-rival', tier: 'boss',
@@ -605,7 +677,11 @@ ENEMIES.gangLordD = { ...ENEMIES.gangLord, title: '중원 흑도의 주인', max
 ENEMIES.roninU = { ...ENEMIES.ronin, title: '흑도 판에 끼어든 낭인' };
 ENEMIES.gangThugD = { ...ENEMIES.gangThug, title: '서열전에 팔려 온 흑도 칼잡이' };
 ENEMIES.renegadeD = { ...ENEMIES.renegade, title: '마교를 등지고 맹에 붙은 낭인' };
-ENEMIES.bloodWolfD = { ...ENEMIES.bloodWolf, title: '혈영대 부대주 · 교주를 거스르는 자', maxHp: Math.round(ENEMIES.bloodWolf.maxHp * 0.9) };
+ENEMIES.bloodWolfD = {
+  ...ENEMIES.bloodWolf, title: '혈영대 부대주 · 교주를 거스르는 자', maxHp: Math.round(ENEMIES.bloodWolf.maxHp * 0.9),
+  // 13-B 마기 냄새: 마교 길은 체력 대신 내 마기 6 이상이면
+  react: [{ from: '반격 자세', when: { magiGte: 6 }, to: '추격 물기', replace: true, label: '마기 6↑ → 물기', hint: 'avoid', text: '마기 냄새를 맡았다 — 혈랑이 반격 대신 달려든다' }],
+};
 ENEMIES.allianceElderD = { ...ENEMIES.allianceElder, clue: null, title: '무림맹 장로 · 정마 결전의 선봉', maxHp: 205 };
 
 export const DEMONIC_POOLS = [

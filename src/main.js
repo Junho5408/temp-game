@@ -3,7 +3,7 @@
 import {
   createBattle, startPlayerTurn, playCard, canPlay, endPlayerTurn, runEnemyTurn, takeEvents, intentPreview,
   playerHitChance, playerEvasion, comboActive, useItem, cardPreviewDamage, cardHits, counterDamage, MAGI_MAX,
-  foresightPreview,
+  foresightPreview, rulePreview,
 } from './core/battle.js';
 import { BAG_SIZE, CONSUMABLES, TREASURES, TREASURE_KIND } from './core/items.js';
 import { cardStats, CARDS } from './core/cards.js';
@@ -11,7 +11,7 @@ import {
   createMeta, parseMeta, serializeMeta, finishPrologue, startNewRun, recordRunEnd, clearPendingEnding,
   memoryCandidates, validateLoadout, addClue, setPendingMemory, resolvePendingMemory, learnAll, addBonds,
 } from './core/meta.js';
-import { ENEMIES, TRAITS } from './core/enemies.js';
+import { ENEMIES, TRAITS, RULES as ENEMY_RULES } from './core/enemies.js';
 import { EVENTS } from './core/events.js';
 import {
   createRun, enterNode, startEncounter, finishBattle, chooseReward, chooseTreasure, restHeal, restUpgrade, swapRewardItem, leaveRest,
@@ -53,6 +53,7 @@ const STATUS_INFO = {
   stun: { glyph: '定', name: '굳음', tip: '다음 차례에 움직이지 못함' },
   riposte: { glyph: '反', name: '반격', tip: '적이 한 타 칠 때마다 되받아침 (피하면 2배): ' },
   guard: { glyph: '護', name: '호신', tip: '이번 적 차례에 받는 피해를 막음, 남은 양 ' },
+  bind: { glyph: '縛', name: '포박', tip: '다음 내 턴 내공이 줄어듦: -' },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -736,6 +737,10 @@ function renderUnit(el, name, title, u, who, hpShown = u.hp) {
   if (who === 'enemy') {
     // 점혈 게이지와 타고난 특성
     if (u.status.point > 0) chips.push(`<span class="st point" title="점혈: ${u.pointMax} 이 되면 한 차례 굳음">穴<b>${u.status.point}/${u.pointMax}</b></span>`);
+    // 13단계 고유 게이지·철포삼 꺼짐
+    const rp = rulePreview(battle);
+    if (rp.rule) chips.push(`<span class="st rule${rp.rule.done ? ' done' : ''}" title="${rp.rule.name}: ${rp.rule.desc}">${rp.rule.glyph}<b>${rp.rule.done ? '完' : `${rp.rule.v}/${rp.rule.max}`}</b></span>`);
+    if (rp.ironOff > 0 && u.traits.includes('ironBody')) chips.push(`<span class="st rule" title="철포삼이 꺼졌다: 첫 일격도 제 피해 (남은 차례 ${rp.ironOff})">鐵<b>✕</b></span>`);
     const traits = [];
     if (u.evasion > 0) traits.push(`<span class="trait" title="경신술: 회피율 ${u.evasion}%">迅 ${u.evasion}%</span>`);
     for (const t of u.traits) traits.push(`<span class="trait" title="${TRAITS[t].name}: ${TRAITS[t].desc}">${TRAITS[t].glyph} ${TRAITS[t].name}</span>`);
@@ -764,17 +769,24 @@ function renderIntent() {
     el.innerHTML = '<span class="label">허초 · 수를 숨겼다</span><span class="atk">? ? ?</span>';
     return;
   }
+  if (it.foiled) {
+    el.innerHTML = `<span class="label">${it.name}</span><span class="react on">斷 무산됨 · 이번 차례는 헛수</span>${foresightLine()}`;
+    return;
+  }
   const parts = [];
   if (it.damage) parts.push(`<span class="atk">⚔ ${it.damage}${it.hits > 1 ? ` × ${it.hits}` : ''}</span><span class="acc">명중 ${it.hitChance}%</span>`);
   if (it.strength) parts.push(`<span class="buf">勢 +${it.strength}</span>`);
-  if (it.counter) parts.push(`<span class="buf">反 반격 ${it.counter}</span>`);
+  if (it.counter) parts.push(`<span class="buf">反 반격 ${it.counter}${it.counterOnce ? ' · 첫 초식만' : ''}</span>`);
+  if (it.bind) parts.push(`<span class="deb">縛 내공 -${it.bind}</span>`);
+  if (it.backlash && battle.enemy.status.poison >= it.backlash) parts.push('<span class="react on">毒 역류할 판</span>');
+  if (it.selfAfter) parts.push('<span class="react seek">뒤에 무방비</span>');
   if (it.heal) parts.push(`<span class="buf">회복 ${it.heal}</span>`);
   if (it.vulnerable) parts.push(`<span class="deb">傷 ${it.vulnerable}</span>`);
   if (it.weak) parts.push(`<span class="deb">亂 ${it.weak}</span>`);
   if (it.poison) parts.push(`<span class="deb">毒 ${it.poison}</span>`);
-  const label = it.charge ? `필살 · ${it.name}` : `다음 초식 · ${it.name}`;
+  const label = it.charge ? `필살 · ${it.name}` : it.reacted ? `應 응수 · ${it.name}` : `다음 초식 · ${it.name}`;
   const brk = it.charge
-    ? `<span class="break">파기 ${Math.min(it.breakProgress, it.breakAt)} / ${it.breakAt}</span>` : '';
+    ? `<span class="break">파기 ${Math.min(it.breakProgress, it.breakAt)} / ${it.breakAt}</span>` : reactLines();
   el.innerHTML = `<span class="label">${label}</span>${parts.join(' &nbsp;')}${brk}${foresightLine()}`;
   el.title = it.charge ? `필살기: 이번 내 차례에 피해를 ${it.breakAt} 이상 주면 끊고(파기) 굳힐 수 있다`
     : it.counter ? `반격 자세: 다음 내 차례에 초식을 쓰면 카드마다 ${it.counter} 피해를 되받는다`
@@ -784,6 +796,23 @@ function renderIntent() {
 // 이번 판이 본 결말과 결말 조각 (12단계)
 function endingIds(r) {
   return [r.trueWin ? 'true' : 'normal', ...endingFragments(r.trueWin ? 'true' : 'normal', meta, r).map((f) => f.id)];
+}
+
+// 13단계: 응수(조건을 채우면 의도가 바뀜)·끊기(채우면 무산) 한 줄씩 — 필살 턴에는 파기 줄만
+function reactLines() {
+  const rp = rulePreview(battle);
+  const out = [];
+  if (rp.foil?.live) {
+    const unit = rp.foil.by === 'dmg' ? '피해' : '타';
+    out.push(`<span class="react seek" title="이번 내 차례에 ${rp.foil.need}${unit} 이상이면 이 수가 무산된다">斷 ${rp.foil.label ?? `${rp.foil.need}${unit} → 무산`} ${Math.min(rp.foil.now, rp.foil.need)}/${rp.foil.need}</span>`);
+  }
+  if (!rp.reacted) {
+    for (const r of rp.react.filter((x) => x.live)) {
+      const prog = r.key === 'hpPctLt' ? `체력 ${r.now}%` : `${Math.min(r.now, r.need)}/${r.need}`;
+      out.push(`<span class="react ${r.hint}${r.met ? ' on' : ''}" title="조건을 채우는 순간 지금 의도가 ${r.to}(으)로 바뀐다 (한 턴에 한 번)">應 ${r.label} · ${prog}</span>`);
+    }
+  }
+  return out.join('');
 }
 
 // 회귀 지식 (11-C): 지난 생에 싸워 본 적은 그다음 수까지
@@ -796,7 +825,7 @@ function foresightLine() {
   if (f.strength) bits.push(`勢 +${f.strength}`);
   if (f.counter) bits.push(`反 ${f.counter}`);
   if (f.heal) bits.push(`회복 ${f.heal}`);
-  return `<span class="fore" title="지난 생에 겪어 본 수 (회귀 지식)${f.maybe ? ' · 기세가 꺾이면 수가 바뀔 수 있다' : ''}">回 그다음 · ${f.charge ? '필살 ' : ''}${f.name}${bits.length ? ` ${bits.join(' ')}` : ''}${f.maybe ? ' ?' : ''}</span>`;
+  return `<span class="fore" title="지난 생에 겪어 본 수 (회귀 지식) · 지금대로면${f.maybe ? ' · 2단계·응수로 바뀔 수 있다' : ''}">回 그다음 · ${f.charge ? '필살 ' : ''}${f.name}${bits.length ? ` ${bits.join(' ')}` : ''}${f.maybe ? ' ?' : ''}</span>`;
 }
 
 // 행낭: 전투 중 한 번 쓰는 물품 (내공 안 씀)
@@ -986,7 +1015,7 @@ window.addEventListener('keydown', (e) => {
 // ── 연출 ─────────────────────────
 const STATUS_POPUP = {
   cleanse: '해독',
-  strength: '기세', vulnerable: '내상', weak: '흐트러짐', poison: '중독', evasion: '경공', insight: '간파', counter: '반격 자세', point: '점혈', riposte: '반격', guard: '호신',
+  strength: '기세', vulnerable: '내상', weak: '흐트러짐', poison: '중독', evasion: '경공', insight: '간파', counter: '반격 자세', point: '점혈', riposte: '반격', guard: '호신', bind: '포박',
 };
 
 // 연타 중인 쪽 (상대 앞에 머물러 있음) — 연타가 끝나면 돌아옴
@@ -1060,6 +1089,12 @@ async function playEventList(events) {
         break;
       }
       case 'enemyAct':
+        if (ev.foiled) {
+          sfx('stun');
+          showBanner(`${josa(ev.name, '이/가')} 무산되었다`, '#9cd7ff', 1100);
+          await wait(600);
+          break;
+        }
         if (ev.charge) {
           sfx('gong');
           await wait(cutin('enemy', ev.name) - 120);
@@ -1228,9 +1263,45 @@ async function playEventList(events) {
       case 'stun':
         sfx('stun');
         scene.shake(6);
-        showBanner(ev.reason === 'bribe' ? '매수! 은자를 받고 이번 차례는 손을 놓는다' : ev.next ? '점혈! 혈도가 막혔다 · 다음 차례에 굳는다' : '점혈! 혈도가 막혀 몸이 굳었다', '#9cd7ff', 1300);
+        showBanner(ev.reason === 'bribe' ? '매수! 은자를 받고 이번 차례는 손을 놓는다' : ev.reason === 'rule' ? (ev.next ? '빈틈! 다음 차례에 몸이 굳는다' : '빈틈! 이번 차례는 움직이지 못한다') : ev.next ? '점혈! 혈도가 막혔다 · 다음 차례에 굳는다' : '점혈! 혈도가 막혀 몸이 굳었다', '#9cd7ff', 1300);
         renderStatus();
         await wait(500);
+        break;
+      case 'react':
+        sfx('debuff');
+        scene.buff('enemy');
+        showBanner(`應! ${ev.text ?? `${ev.from} 대신 ${ev.to}`}`, '#ffb070', 1300);
+        renderStatus();
+        await wait(450);
+        break;
+      case 'foil':
+        sfx('gong');
+        scene.shake(7);
+        showBanner(ev.text ?? `斷! ${josa(ev.name, '이/가')} 끊겼다 — 이번 차례는 헛수`, '#9cd7ff', 1300);
+        renderStatus();
+        await wait(450);
+        break;
+      case 'rule': {
+        const R = ENEMY_RULES[ev.id];
+        popup('enemy', `${R.glyph} ${ev.v}/${ev.max}`, 'st-rule', -70);
+        if (ev.full) {
+          sfx('gong');
+          flash('phase');
+          scene.shake(9);
+          showBanner(`${R.name}! ${R.fullText ?? ''}`, '#ffd27a', 1800);
+          await wait(800);
+        } else {
+          sfx('point');
+          await wait(160);
+        }
+        renderStatus();
+        break;
+      }
+      case 'ruleFx':
+        sfx('stun');
+        if (ev.text) showBanner(ev.text, '#ffd27a', 1200);
+        renderStatus();
+        await wait(350);
         break;
       case 'trait':
         sfx('buff');

@@ -41,11 +41,17 @@
 //   (8-A) 호신(guard)        다음 적 차례 동안 받는 피해를 합계 n 까지 막음
 //   (8-B) 발도(opener)       이번 턴에 처음 쓰는 초식이면 한 타 피해 +n (심법·물품은 세지 않음)
 //
+// 13단계 전투 깊이 (적 데이터 react / foil / rule, enemies.js 의 RULES)
+//   응수(應, react)   이번 턴 내 행동이 조건(when)을 채우는 순간 적의 지금 의도가 다른 수로 바뀜.
+//                     한 턴에 한 번, 필살·굳은 턴에는 없음, 확률 없음. 원래 수는 다음 차례로 밀림(pending)
+//   끊기(foil)        정해진 수(필살 아님)를 예고한 턴에 피해·타수를 채우면 그 수가 무산됨
+//   고유 게이지(rule) 적마다 하나. 정해진 일(on)이 생기면 차오르고, 가득 차면 효과(full) 한 번
+//
 // 아이템 (items.js)
 //   - 행낭 물품(bag): useItem 으로 내 차례에 한 번 쓰고 사라짐 (내공 안 씀)
 //   - 보물(treasures): 전투 내내 자동 적용
 import { CARDS, STARTER_DECK, cardStats } from './cards.js';
-import { ENEMIES, POINT_MAX } from './enemies.js';
+import { ENEMIES, POINT_MAX, RULES } from './enemies.js';
 import { CONSUMABLES, TREASURES } from './items.js';
 import { createRng, shuffle } from './rng.js';
 
@@ -67,7 +73,9 @@ export const CURSE_HP = 2; // 입마가 손에 남았을 때 잃는 체력
 
 const newStatus = () => ({
   strength: 0, vulnerable: 0, weak: 0, poison: 0, evasion: 0, insight: 0, counter: 0, stun: 0, point: 0, riposte: 0, guard: 0,
+  bind: 0, // (13-B) 포박: 다음 내 턴 내공 -n
 });
+const newTurnLog = () => ({ attacks: 0, hits: 0, skills: 0, cards: [], intoCounter: 0 });
 
 // scale: 위층 적일수록 강하게 { hp: 배율, strength: 처음부터 붙은 기세 }
 // luck: false 면 빗나감·치명·허초 없음 (테스트용)
@@ -149,7 +157,22 @@ export function createBattle({
       berserkDone: false,
       turnDamage: 0, // 이번 내 턴에 받은 피해 (파기 판정)
       ironUsed: false,
+      // 13단계
+      react: def.react ?? null,
+      reactMoves: def.reactMoves ?? {},
+      foil: def.foil ?? null,
+      crack: def.crack ?? null,
+      rule: def.rule && RULES[def.rule] ? { id: def.rule, v: 0, max: def.ruleMax ?? RULES[def.rule].max, done: false } : null,
+      pending: null, // 응수로 밀린 원래 수
+      reactedTurn: 0,
+      foiled: false,
+      breakOverride: null, // 다음 필살의 파기 문턱 (독안귀)
+      ironOff: 0, // 철포삼이 꺼진 남은 차례
+      counterOnce: false, // 반격 자세가 첫 초식 한 장에만 (쌍아)
+      crackedTurn: 0,
+      postTick: null, // 적 차례가 끝난 뒤 스스로 붙는 상태 (마삼 무방비)
     },
+    turnLog: newTurnLog(),
     drawPile: shuffle(cards, rng),
     hand: [],
     discard: [],
@@ -219,6 +242,8 @@ export function startPlayerTurn(s) {
   s.turnCards = 0;
   s.enemy.turnDamage = 0;
   s.enemy.ironUsed = false;
+  s.enemy.foiled = false;
+  s.turnLog = newTurnLog();
   emit(s, { type: 'turnStart', turn: s.turn });
   if (tickPoison(s, 'player')) return;
   if (s.turn === 1) {
@@ -232,11 +257,155 @@ export function startPlayerTurn(s) {
   if (owns(s, 'taiji')) treasureStatus(s, 'taiji', 'evasion', 1);
   applyTreasureFx(s);
   applyPowers(s);
-  p.energy = p.maxEnergy + (s.pendingEnergy ?? 0);
+  p.energy = Math.max(0, p.maxEnergy + (s.pendingEnergy ?? 0) - p.status.bind);
+  if (p.status.bind) p.status.bind = 0;
   s.pendingEnergy = 0;
   drawCards(s, HAND_SIZE + (s.pendingDraw ?? 0));
   s.pendingDraw = 0;
   s.phase = 'player';
+  checkReact(s); // 내 상태로 거는 응수 (체력·마기 등)
+}
+
+// ── 13단계: 응수·끊기·고유 게이지 ─────────────────────────
+// 응수 조건(when)의 지금 값
+function whenValue(s, key) {
+  const p = s.player;
+  const L = s.turnLog;
+  switch (key) {
+    case 'attacks': return L.attacks;
+    case 'hits': return L.hits;
+    case 'dmg': return s.enemy.turnDamage;
+    case 'skills': return L.skills;
+    case 'intoCounter': return L.intoCounter;
+    case 'guardGte': return p.status.guard;
+    case 'evasionGte': return p.status.evasion;
+    case 'magiGte': return p.magi ?? 0;
+    case 'hpPctLt': return p.hp / p.maxHp;
+    default: return 0;
+  }
+}
+function whenMet(s, when) {
+  return Object.entries(when).every(([k, need]) => (k === 'hpPctLt' ? whenValue(s, k) < need : whenValue(s, k) >= need));
+}
+// 응수가 바꿔 넣을 수: 지금 단계 pattern 의 이름, 또는 reactMoves
+export function resolveMove(e, name) {
+  return e.pattern.find((a) => a.name === name) ?? e.reactMoves?.[name] ?? null;
+}
+// 지금 의도에 걸 수 있는 응수들 (from 이 있으면 그 수일 때만)
+function liveReacts(s) {
+  const e = s.enemy;
+  if (!e.react || e.hp <= 0 || e.status.stun > 0 || e.intent?.charge) return [];
+  return e.react.filter((r) => !r.from || r.from === e.intent?.name);
+}
+function checkReact(s) {
+  const e = s.enemy;
+  if (s.phase !== 'player' || e.reactedTurn === s.turn) return;
+  for (const r of liveReacts(s)) {
+    if (!whenMet(s, r.when)) continue;
+    const to = resolveMove(e, r.to);
+    if (!to || to === e.intent) continue;
+    const from = e.intent;
+    // replace: 그 수 "대신" (원래 수는 사라짐). 이미 한 번 밀렸던 수도 다시 밀지 않음 (끝없이 밀리지 않게)
+    e.pending = r.replace || e.fromPending ? null : from;
+    e.fromPending = false;
+    e.intent = to;
+    e.intentHidden = false;
+    e.reactedTurn = s.turn;
+    emit(s, { type: 'react', from: from.name, to: to.name, label: r.label, text: r.text });
+    return;
+  }
+}
+
+// 끊기: 이 수를 예고한 내 턴에 피해·타수를 채우면 무산
+function checkFoil(s) {
+  const e = s.enemy;
+  const f = e.foil;
+  if (!f || s.phase !== 'player' || e.foiled || e.hp <= 0 || e.status.stun > 0 || e.intent?.name !== f.move) return;
+  if ((f.dmg && e.turnDamage >= f.dmg) || (f.hits && s.turnLog.hits >= f.hits)) {
+    e.foiled = true;
+    if (f.nextBreakAt) e.breakOverride = f.nextBreakAt;
+    emit(s, { type: 'foil', name: f.move, text: f.text });
+  }
+}
+
+// 필살의 파기 문턱 (끊기로 낮아질 수 있음)
+export function breakAtOf(e, it = e.intent) {
+  return it?.charge && e.breakOverride ? Math.min(it.breakAt, e.breakOverride) : it?.breakAt;
+}
+
+// 고유 게이지: src 일이 n 번 생김
+function addGauge(s, src, n = 1) {
+  const r = s.enemy.rule;
+  if (!r || r.done || s.enemy.hp <= 0) return;
+  const R = RULES[r.id];
+  const k = R.on?.[src];
+  if (!k || n <= 0) return;
+  r.v = Math.min(r.max, r.v + k * n);
+  const full = r.v >= r.max;
+  emit(s, { type: 'rule', id: r.id, v: r.v, max: r.max, full });
+  if (full) {
+    r.done = true;
+    ruleFull(s, R);
+  }
+}
+function ruleFull(s, R) {
+  const e = s.enemy;
+  const f = R.full ?? {};
+  if (f.removeTraits) {
+    e.removedTraits = [...(e.removedTraits ?? []), ...f.removeTraits];
+    e.traits = e.traits.filter((t) => !f.removeTraits.includes(t));
+    if (f.removeTraits.includes('feint')) e.intentHidden = false;
+  }
+  if (f.title) e.title = f.title;
+  if (f.addMove) e.pattern = [...e.pattern, f.addMove];
+  if (f.strength) addStatus(s, 'enemy', 'strength', f.strength);
+  if (f.p2StrengthDelta) e.p2Strength = (e.p2Strength ?? 0) + f.p2StrengthDelta;
+  if (f.stun && e.status.stun === 0) {
+    e.status.stun = 1;
+    emit(s, { type: 'stun', reason: 'rule', next: s.phase === 'enemy' });
+  }
+}
+
+// 철피 균열 (석무): 한 턴에 n 타 이상 맞으면 철포삼이 꺼짐
+function checkCrack(s) {
+  const e = s.enemy;
+  const c = e.crack;
+  if (!c || e.crackedTurn === s.turn || s.turnLog.hits < c.hits || e.hp <= 0) return;
+  e.crackedTurn = s.turn;
+  e.ironOff = Math.max(e.ironOff, c.off);
+  emit(s, { type: 'ruleFx', id: 'crack', text: c.text });
+}
+
+// 화면·봇용: 적의 고유 규칙 상태
+export function rulePreview(s) {
+  const e = s.enemy;
+  const r = e.rule;
+  const R = r ? RULES[r.id] : null;
+  const reacts = (e.react ?? []).map((x) => {
+    const live = liveReacts(s).includes(x) && e.reactedTurn !== s.turn;
+    const [key, need] = Object.entries(x.when)[0] ?? [];
+    const now = key === 'hpPctLt' ? Math.round(whenValue(s, key) * 100) : whenValue(s, key);
+    return { label: x.label, hint: x.hint ?? 'avoid', live, met: live && whenMet(s, x.when), key, need: key === 'hpPctLt' ? Math.round(need * 100) : need, now, from: x.from ?? null, to: x.to };
+  });
+  const f = e.foil;
+  return {
+    rule: R ? { id: r.id, glyph: R.glyph, name: R.name, desc: R.desc, v: r.v, max: r.max, done: r.done, hint: R.hint ?? 'fill' } : null,
+    react: reacts,
+    reacted: e.reactedTurn === s.turn,
+    foil: f ? { move: f.move, need: f.dmg ?? f.hits, by: f.dmg ? 'dmg' : 'hits', now: f.dmg ? e.turnDamage : s.turnLog.hits, live: e.intent?.name === f.move && e.status.stun === 0, done: e.foiled, label: f.label } : null,
+    ironOff: e.ironOff,
+  };
+}
+
+// 스모크·테스트용: 이 전투에서 적의 13단계 규칙을 모두 끔
+export function muteEnemyRules(s) {
+  const e = s.enemy;
+  e.react = null;
+  e.foil = null;
+  e.crack = null;
+  if (e.rule) e.rule.done = true;
+  e.pending = null;
+  e.breakOverride = null;
 }
 
 // 중독 피해. 쓰러졌으면 true
@@ -319,10 +488,13 @@ function afterEnemyHurt(s, amount) {
   if (e.hp <= 0) return;
   e.turnDamage += amount;
   const it = e.intent;
-  if (s.phase === 'player' && it.charge && e.status.stun === 0 && e.turnDamage >= it.breakAt) {
+  if (s.phase === 'player' && it.charge && e.status.stun === 0 && e.turnDamage >= breakAtOf(e, it)) {
     e.status.stun = 1;
     emit(s, { type: 'break', name: it.name });
+    addGauge(s, 'break');
   }
+  checkFoil(s);
+  if (e.hp <= 0) return;
   const def = ENEMIES[e.id];
   if (has(e, 'berserk') && !e.berserkDone && e.hp <= e.maxHp / 2) {
     e.berserkDone = true;
@@ -330,20 +502,31 @@ function afterEnemyHurt(s, amount) {
     addStatus(s, 'enemy', 'strength', 3);
   }
   const p2 = def.phase2;
-  if (p2 && !e.phase2Done && e.hp <= e.maxHp * p2.at) {
-    e.phase2Done = true;
-    if (p2.title) e.title = p2.title;
-    if (p2.traits) e.traits = [...new Set([...e.traits, ...p2.traits])];
-    if (p2.evasion !== undefined) e.evasion = p2.evasion;
-    e.pattern = p2.pattern;
-    e.patternMode = p2.patternMode ?? 'cycle';
-    e.patternIndex = 0;
-    e.intent = e.pattern[0];
-    e.intentHidden = false;
-    emit(s, { type: 'phase', text: p2.text, title: e.title });
-    const p2s = Math.max(0, (p2.strength ?? 0) + (e.p2Strength ?? 0));
-    if (p2s) addStatus(s, 'enemy', 'strength', p2s);
-  }
+  if (p2 && !e.phase2Done && e.hp <= e.maxHp * p2.at) enterPhase2(s);
+}
+
+// 두목 2단계로 (체력 문턱, 또는 13단계 규칙이 앞당김 — noStrength 면 2단계 기세를 받지 못함)
+function enterPhase2(s, { noStrength = false } = {}) {
+  const e = s.enemy;
+  const p2 = ENEMIES[e.id].phase2;
+  if (!p2 || e.phase2Done) return;
+  e.phase2Done = true;
+  if (p2.title) e.title = p2.title;
+  if (p2.traits) e.traits = [...new Set([...e.traits, ...p2.traits])].filter((t) => !(e.removedTraits ?? []).includes(t));
+  if (p2.evasion !== undefined) e.evasion = p2.evasion;
+  e.pattern = p2.pattern;
+  e.patternMode = p2.patternMode ?? 'cycle';
+  e.patternIndex = 0;
+  e.intent = e.pattern[0];
+  e.intentHidden = false;
+  e.pending = null;
+  e.breakOverride = null;
+  if (p2.react !== undefined) e.react = p2.react;
+  if (p2.reactMoves) e.reactMoves = { ...e.reactMoves, ...p2.reactMoves };
+  if (p2.foil !== undefined) e.foil = p2.foil;
+  emit(s, { type: 'phase', text: p2.text, title: e.title });
+  const p2s = noStrength ? 0 : Math.max(0, (p2.strength ?? 0) + (e.p2Strength ?? 0));
+  if (p2s) addStatus(s, 'enemy', 'strength', p2s);
 }
 
 // 점혈 게이지
@@ -362,6 +545,7 @@ function addPoint(s, n) {
     e.status.stun = 1;
     // 적 차례(함정) 중에 차면 이번 수는 그대로, 다음 차례에 굳음 (BUG-045)
     emit(s, { type: 'stun', reason: 'point', next: s.phase === 'enemy' });
+    addGauge(s, 'pointFull');
   }
 }
 
@@ -562,6 +746,12 @@ export function playCard(s, uid) {
   p.energy -= c.cost;
   s.hand.splice(idx, 1);
   emit(s, { type: 'play', card: card.id, attack: !!(c.damage || c.burst) });
+  s.turnLog.cards.push(card.id);
+  if (!c.damage && !c.burst) s.turnLog.skills += 1;
+  else {
+    s.turnLog.attacks += 1;
+    if (e.status.counter > 0) s.turnLog.intoCounter += 1;
+  }
   if (c.goldCost) {
     s.goldGained -= c.goldCost;
     emit(s, { type: 'gold', amount: -c.goldCost });
@@ -612,14 +802,17 @@ export function playCard(s, uid) {
       let dmg = computeDamage(p, e, base);
       if (crit) dmg = Math.floor(dmg * CRIT_MULT);
       let guarded = false;
-      if (has(e, 'ironBody') && !e.ironUsed && dmg > 0) {
+      if (has(e, 'ironBody') && !e.ironUsed && !(e.ironOff > 0) && dmg > 0) {
         e.ironUsed = true;
         dmg = Math.ceil(dmg / 2);
         guarded = true;
       }
       e.hp = Math.max(0, e.hp - dmg);
       emit(s, { type: 'damage', target: 'enemy', amount: dmg, crit, guarded, hit: h, of: hits });
+      s.turnLog.hits += 1;
       afterEnemyHurt(s, dmg);
+      if (crit) addGauge(s, 'crit');
+      checkCrack(s);
       if (c.lifesteal && dmg > 0) {
         const before = p.hp;
         p.hp = Math.min(p.maxHp, p.hp + Math.floor(dmg * (c.lifesteal + tfx(s, 'lifestealBonus'))));
@@ -637,6 +830,12 @@ export function playCard(s, uid) {
       const dmg = computeDamage(e, p, e.status.counter);
       p.hp = Math.max(0, p.hp - dmg);
       emit(s, { type: 'damage', target: 'player', amount: dmg, counter: true });
+      if (e.counterOnce) {
+        // 서툰 반격 (쌍아): 첫 초식 한 장에만 되받고 풀림
+        e.status.counter = 0;
+        e.counterOnce = false;
+        emit(s, { type: 'ruleFx', id: 'counterOnce', text: '반격 자세가 풀렸다' });
+      }
     }
     s.turnAttacks += 1;
     if (c.magiSpend && p.magi > 0) addMagi(s, -p.magi);
@@ -709,6 +908,7 @@ export function playCard(s, uid) {
   if (draw && s.phase === 'player') drawCards(s, draw);
 
   checkEnd(s);
+  checkReact(s);
   return true;
 }
 
@@ -722,6 +922,7 @@ export function useItem(s, index) {
   const p = s.player;
   const e = s.enemy;
   emit(s, { type: 'item', id });
+  s.turnLog.skills += 1;
   if (it.heal) {
     const before = p.hp;
     p.hp = Math.min(p.maxHp, p.hp + it.heal);
@@ -748,6 +949,7 @@ export function useItem(s, index) {
     if (it.point) addPoint(s, it.point);
   }
   checkEnd(s);
+  checkReact(s);
   return true;
 }
 
@@ -775,6 +977,8 @@ export function endPlayerTurn(s) {
     discardFromHand(s, card);
   }
   if (s.phase !== 'player') return true;
+  // 반격 자세를 초식 없이 넘김 (무명 간파)
+  if (s.enemy.status.counter > 0 && s.turnLog.attacks === 0) addGauge(s, 'counterIgnored');
   tickStatus(s.player);
   s.phase = 'enemy';
   return true;
@@ -783,7 +987,13 @@ export function endPlayerTurn(s) {
 function setNextIntent(s) {
   const e = s.enemy;
   const n = e.pattern.length;
-  if (e.patternMode === 'random' && n > 1) {
+  e.fromPending = false;
+  if (e.pending) {
+    // 응수로 밀린 원래 수가 이번 차례 (패턴 자리는 그대로)
+    e.intent = e.pending;
+    e.pending = null;
+    e.fromPending = true;
+  } else if (e.patternMode === 'random' && n > 1) {
     let next = Math.floor(s.rng() * (n - 1));
     if (next >= e.patternIndex) next += 1; // 같은 수 연속 금지
     e.patternIndex = next;
@@ -801,7 +1011,10 @@ export function runEnemyTurn(s) {
   const e = s.enemy;
   const p = s.player;
   e.status.counter = 0; // 반격 자세는 적이 움직이면 풀림
+  e.counterOnce = false;
+  if (e.ironOff > 0) e.ironOff -= 1;
   let phaseShift = false;
+  const wasCharge = !!e.intent?.charge;
 
   if (tickPoison(s, 'enemy')) return true;
 
@@ -821,6 +1034,12 @@ export function runEnemyTurn(s) {
     }
   }
   tickStatus(e);
+  if (e.postTick && e.hp > 0) {
+    // 적이 스스로 드러낸 틈 (마삼: 돌진 뒤 무방비) — 다음 내 턴 동안
+    for (const [k, v] of Object.entries(e.postTick)) addStatus(s, 'enemy', k, v);
+  }
+  e.postTick = null;
+  if (wasCharge) e.breakOverride = null;
   if (!phaseShift) setNextIntent(s);
 
   checkEnd(s);
@@ -844,11 +1063,29 @@ function riposte(s, dodged) {
 function enemyAct(s, act) {
   const e = s.enemy;
   const p = s.player;
+  if (e.foiled && act === e.intent) {
+    // 끊기: 예고한 수가 무산됨
+    emit(s, { type: 'enemyAct', name: act.name, foiled: true });
+    return;
+  }
   emit(s, { type: 'enemyAct', name: act.name, charge: !!act.charge });
+  const heal = enemyHealAmount(s, act);
+  if (act.backlash && heal && e.status.poison >= act.backlash) {
+    // 만독 역류 (당철): 몸에 독이 너무 많으면 흡독이 거꾸로 — 회복 대신 피해, 한 차례 굳음
+    e.hp = Math.max(0, e.hp - heal);
+    emit(s, { type: 'ruleFx', id: 'backlash', text: act.backlashText ?? '독이 역류한다' });
+    emit(s, { type: 'damage', target: 'enemy', amount: heal, poison: true });
+    checkEnd(s);
+    if (e.hp > 0) {
+      e.status.stun = 1;
+      emit(s, { type: 'stun', reason: 'rule', next: true });
+    }
+    return;
+  }
   if (act.strength) addStatus(s, 'enemy', 'strength', act.strength);
-  if (act.heal) {
+  if (heal) {
     const before = e.hp;
-    e.hp = Math.min(e.maxHp, e.hp + act.heal);
+    e.hp = Math.min(e.maxHp, e.hp + heal);
     emit(s, { type: 'heal', target: 'enemy', amount: e.hp - before });
   }
   if (act.damage) {
@@ -891,6 +1128,7 @@ function enemyAct(s, act) {
         const before = e.hp;
         e.hp = Math.min(e.maxHp, e.hp + Math.ceil(dmg / 2));
         if (e.hp > before) emit(s, { type: 'heal', target: 'enemy', amount: e.hp - before });
+        addGauge(s, 'drain', Math.ceil(dmg / 2));
       }
       if (has(e, 'venom') && p.hp > 0 && !fullyGuarded) addStatus(s, 'player', 'poison', 1);
     }
@@ -899,13 +1137,32 @@ function enemyAct(s, act) {
       if (act.weak) addStatus(s, 'player', 'weak', act.weak);
       if (act.vulnerable) addStatus(s, 'player', 'vulnerable', act.vulnerable);
       if (act.poison) addStatus(s, 'player', 'poison', act.poison);
+      if (act.bind) addStatus(s, 'player', 'bind', act.bind);
+    }
+    // 숨긴 공격을 다 막거나 피함 (무명 간파)
+    if (landed === 0 && e.intentHidden && act === e.intent) addGauge(s, 'feintDodged');
+    if (act.selfAfter) {
+      // 큰 수 뒤의 틈 (마삼 돌진): 철포삼이 꺼지고 무방비, 빗나가거나 다 막히면 더 길게
+      const a = act.selfAfter;
+      e.ironOff = Math.max(e.ironOff, landed === 0 && a.ironOffMiss ? a.ironOffMiss : a.ironOff ?? 0);
+      if (a.status) e.postTick = { ...a.status };
+      emit(s, { type: 'ruleFx', id: 'selfAfter', text: a.text });
     }
   } else if (p.hp > 0) {
     if (act.weak) addStatus(s, 'player', 'weak', act.weak);
     if (act.vulnerable) addStatus(s, 'player', 'vulnerable', act.vulnerable);
     if (act.poison) addStatus(s, 'player', 'poison', act.poison);
   }
-  if (act.counter) addStatus(s, 'enemy', 'counter', act.counter);
+  if (act.counter) {
+    addStatus(s, 'enemy', 'counter', act.counter);
+    e.counterOnce = !!act.counterOnce;
+  }
+}
+
+// 적 회복량 (당철 흡독공: 내 중독 × n, 최소 m)
+export function enemyHealAmount(s, act) {
+  if (act.healPerPoison) return Math.max(act.healMin ?? 0, s.player.status.poison * act.healPerPoison);
+  return act.heal ?? 0;
 }
 
 // 반격 자세 한 번에 실제로 되받는 피해 (적 기세·흐트러짐, 내 내상 반영) — BUG-023
@@ -920,13 +1177,18 @@ export function intentPreview(s) {
   if (e.status.stun > 0) return { name: '몸이 굳었다', stunned: true, damage: 0, hits: 1 };
   if (e.intentHidden) return { name: '허초', hidden: true, damage: 0, hits: 1 };
   const it = e.intent;
+  const heal = enemyHealAmount(s, it);
   return {
     ...it,
     damage: it.damage ? computeDamage(e, s.player, it.damage) : 0,
     hits: it.hits ?? 1,
     hitChance: it.damage ? enemyHitChance(s, it) : 0,
+    breakAt: breakAtOf(e, it),
     breakProgress: it.charge ? e.turnDamage : 0,
     counter: it.counter ? counterDamage(s, it.counter) : 0,
+    ...(heal ? { heal } : {}),
+    foiled: e.foiled,
+    reacted: e.reactedTurn === s.turn, // 응수로 바뀐 수
   };
 }
 
@@ -934,15 +1196,17 @@ export function intentPreview(s) {
 export function foresightPreview(s) {
   if (!s.foresight) return null;
   const e = s.enemy;
-  if (e.patternMode === 'random' && e.pattern.length > 1) return { unknown: true };
-  const it = e.pattern[(e.patternIndex + 1) % e.pattern.length];
+  if (!e.pending && e.patternMode === 'random' && e.pattern.length > 1) return { unknown: true };
+  // 응수로 밀린 수가 있으면 그것이 그다음 (13-A)
+  const it = e.pending ?? e.pattern[(e.patternIndex + 1) % e.pattern.length];
   // 이번 수가 기세를 올리면 그다음 수는 오른 기세로 (BUG-085)
   const gain = e.intent?.strength && !e.intentHidden ? e.intent.strength : 0;
   const next = gain ? { ...e, status: { ...e.status, strength: e.status.strength + gain } } : e;
   return {
     ...it,
     damage: it.damage ? computeDamage(next, s.player, it.damage) : 0,
-    maybe: !!(ENEMIES[e.id]?.phase2 && !e.phase2Done), // 두목 2단계가 남았으면 바뀔 수 있음
+    // 두목 2단계가 남았거나 아직 안 걸린 응수가 있으면 바뀔 수 있음
+    maybe: !!(ENEMIES[e.id]?.phase2 && !e.phase2Done) || (!!e.react?.length && e.reactedTurn !== s.turn),
     hits: it.hits ?? 1,
     counter: it.counter ? counterDamage(s, it.counter) : 0,
   };

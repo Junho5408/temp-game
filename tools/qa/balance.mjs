@@ -10,7 +10,7 @@ import {
   restHeal, restUpgrade, leaveRest, buyCard, canBuy, leaveShop, chooseEventOption, leaveEvent, advanceZone, beginNight,
 } from '../../src/core/run.js';
 import {
-  startPlayerTurn, playCard, endPlayerTurn, runEnemyTurn, intentPreview, useItem, cardPreviewDamage, cardHits,
+  startPlayerTurn, playCard, endPlayerTurn, runEnemyTurn, intentPreview, useItem, cardPreviewDamage, cardHits, rulePreview,
 } from '../../src/core/battle.js';
 import { cardStats, CARDS } from '../../src/core/cards.js';
 import { ENEMIES } from '../../src/core/enemies.js';
@@ -90,6 +90,27 @@ const bump = (obj, key, field, n = 1) => {
   obj[key][field] = (obj[key][field] ?? 0) + n;
 };
 
+// 13단계 smart 봇: 화면에 보이는 응수 줄(rulePreview)만 읽고 판단 — 피해야 할 응수를 이 카드가 채우면 건너뜀
+function smartSkip(b, c) {
+  const cs = cardStats(c);
+  const attack = !!(cs.damage || cs.burst);
+  const lethal = attack && cardPreviewDamage(b, cs) * cardHits(b, cs) >= b.enemy.hp;
+  if (lethal) return false;
+  if (attack && b.enemy.status.counter > 0 && cs.type === 'attack') return true;
+  const rp = rulePreview(b);
+  if (rp.reacted) return false;
+  for (const r of rp.react) {
+    if (!r.live || r.met || r.hint !== 'avoid') continue;
+    if (r.key === 'attacks' && attack && r.now + 1 >= r.need) return true;
+    if (r.key === 'hits' && attack && r.now + cardHits(b, cs) >= r.need) return true;
+    if (r.key === 'skills' && !attack && r.now + 1 >= r.need) return true;
+    if (r.key === 'intoCounter' && attack && b.enemy.status.counter > 0) return true;
+    if (r.key === 'guardGte' && cs.guard && b.player.status.guard + cs.guard >= r.need) return true;
+    if (r.key === 'magiGte' && cs.magi && (b.player.magi ?? 0) + cs.magi >= r.need) return true;
+  }
+  return false;
+}
+
 function autoBattle(b) {
   startPlayerTurn(b);
   let guard = 0;
@@ -108,10 +129,7 @@ function autoBattle(b) {
     while (played && b.phase === 'player') {
       played = false;
       for (const c of [...b.hand].sort((x, y) => score(y, attacking, b) - score(x, attacking, b))) {
-        if (SMART && b.enemy.status.counter > 0) {
-          const cs = cardStats(c);
-          if (cs.type === 'attack' && cardPreviewDamage(b, cs) * cardHits(b, cs) < b.enemy.hp) continue;
-        }
+        if (SMART && smartSkip(b, c)) continue;
         if (playCard(b, c.uid)) { played = true; break; }
       }
     }
@@ -164,6 +182,12 @@ for (let seed = 1; seed <= N; seed++) {
       // 받은 피해 합 (흡혈·회복을 빼지 않은 값 — 약한 적 경고용, BUG-077)
       bump(stats.enemies, id, 'dmgTaken', (b.events ?? []).reduce((a, ev) => a + (ev.type === 'damage' && ev.target === 'player' && !ev.blood ? ev.amount : 0), 0));
       bump(stats.enemies, id, 'turns', b.turn);
+      // 13단계: 응수가 걸린 수·끊은 수·게이지를 채운 판
+      for (const ev of b.events ?? []) {
+        if (ev.type === 'react') bump(stats.enemies, id, 'reactFired');
+        if (ev.type === 'foil') bump(stats.enemies, id, 'foilDone');
+        if (ev.type === 'rule' && ev.full) bump(stats.enemies, id, 'ruleDone');
+      }
       if (run.phase === 'defeat') bump(stats.enemies, id, 'deaths');
       if (run.phase === 'victory') stats.zoneClear[3]++;
     } else if (run.phase === 'treasure') {
@@ -233,6 +257,7 @@ const enemies = Object.entries(stats.enemies).map(([id, e]) => ({
   id, name: ENEMIES[id].name, tier: ENEMIES[id].tier, fights: e.fights, avgHpLost: Math.round((e.hpLost / e.fights) * 10) / 10,
   deathRate: pct(e.deaths ?? 0, e.fights), avgTurns: Math.round((e.turns / e.fights) * 10) / 10, avgHpIn: Math.round(((e.hpIn ?? 0) / e.fights) * 10) / 10,
   avgDmgTaken: Math.round(((e.dmgTaken ?? 0) / e.fights) * 10) / 10,
+  reactPerFight: Math.round(((e.reactFired ?? 0) / e.fights) * 100) / 100, foilPerFight: Math.round(((e.foilDone ?? 0) / e.fights) * 100) / 100, ruleDoneRate: pct(e.ruleDone ?? 0, e.fights),
 })).sort((a, b) => b.deathRate - a.deathRate);
 const baseClear = pct(stats.zoneClear[0], N);
 const cards = Object.entries(stats.cards).filter(([id]) => CARDS[id].rarity !== 'starter').map(([id, c]) => ({

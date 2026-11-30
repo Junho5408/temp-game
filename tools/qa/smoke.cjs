@@ -58,6 +58,8 @@ async function winBattle(page) {
   await page.evaluate(() => {
     const b = window.__game.battle;
     b.enemy.hp = 1; b.enemy.evasion = 0; b.player.missStreak = 9; b.enemy.traits = []; b.enemy.status.counter = 0; b.enemy.phase2Done = true;
+    // 13단계 적 규칙도 끔 (battle.js muteEnemyRules 와 같음)
+    b.enemy.react = null; b.enemy.foil = null; b.enemy.crack = null; b.enemy.pending = null; if (b.enemy.rule) b.enemy.rule.done = true;
   });
   const card = await page.$('#hand .card.attack:not(.disabled)');
   expect(card, '쓸 수 있는 초식 카드가 없음');
@@ -314,7 +316,7 @@ async function startLife(page) {
     await enterForced(page, 'battle');
     await skipDialogue(page);
     await page.waitForTimeout(1500);
-    await page.evaluate(() => { window.__game.run.deck.push({ uid: 999, id: 'flash', upgraded: false }); window.__game.battle.player.hp = 1; window.__game.battle.enemy.intent = { name: '일격', damage: 30, accuracy: 100 }; });
+    await page.evaluate(() => { window.__game.run.deck.push({ uid: 999, id: 'flash', upgraded: false }); window.__game.battle.player.hp = 1; window.__game.battle.enemy.intent = { name: '일격', damage: 30, accuracy: 100 }; window.__game.battle.enemy.pending = null; window.__game.battle.enemy.react = null; });
     await page.click('#end-turn');
     for (let i = 0; i < 40 && !(await page.isVisible('#dialogue')); i++) await page.waitForTimeout(250);
     await skipDialogue(page);
