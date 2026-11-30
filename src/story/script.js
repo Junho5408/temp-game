@@ -904,8 +904,9 @@ export function trueBridgeLines(clues = []) {
   return lines;
 }
 
-export function npcIntro(npc, n, meta) {
-  if (DATED_INTRO[npc]) return DATED_INTRO[npc](n, meta); // 11단계 날짜 사건
+// run: 이번 판 (같은 판에서 본 장면에 따라 갈리는 대사 — 12단계)
+export function npcIntro(npc, n, meta, run = null) {
+  if (DATED_INTRO[npc]) return DATED_INTRO[npc](n, meta, run); // 11단계 날짜 사건
   if (npc === 'juno') {
     // 1: 의심 → 2: 술 얘기를 슬쩍 → 3+: 고백 (백일취 단서를 얻기 전엔 자기 과거까지만)
     if (n === 1) {

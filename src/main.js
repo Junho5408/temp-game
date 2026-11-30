@@ -472,7 +472,7 @@ async function showStep() {
         else scene.clearEnemy();
         scene.reset();
         setScreen('story');
-        await playDialogue(npcIntro(ev.intro ?? ev.npc, n, meta));
+        await playDialogue(npcIntro(ev.intro ?? ev.npc, n, meta, run));
         scene.clearEnemy();
       }
       setScreen('panel');
