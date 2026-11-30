@@ -174,3 +174,55 @@ test('17-B 인연은 한 생에 상한 (진소하 정 편 3·그 밖 1, 연화·
   chooseEventOption(o, i);
   assert.equal(o.bondsLife.sooha, 3);
 });
+
+test('리뷰 17: 독사방을 넘거나 쫓겨나도 흑도로 빠져나옴, 초청장이면 남궁에서 점창으로', () => {
+  const run = world();
+  run.place = 'snakePass';
+  run.day = 27;
+  run.phase = 'place';
+  const opts = travelOptionsOf(run);
+  assert.ok(opts.heukdo, '흑도로 가는 길');
+  const n = world();
+  n.invites.push('namgung');
+  n.day = 70;
+  n.place = 'namgungHouse';
+  assert.ok(travelOptionsOf(n).diancang, '남궁 → 점창');
+});
+import { travelOptions as _travelOptions } from '../src/core/travel.js';
+function travelOptionsOf(run) {
+  return Object.fromEntries(_travelOptions(run).filter((o) => o.open).map((o) => [o.to, o]));
+}
+
+test('리뷰 17: 그림을 빌려 쓰는 시험 고수는 회귀 지식이 따로', async () => {
+  const { foresightFor } = await import('../src/core/run.js');
+  const run = world();
+  run.encounter = { enemyId: 'hwasanElder', tier: 'elite', scale: { hp: 1, strength: 0 } };
+  run.phase = 'battle';
+  const b = startEncounter(run);
+  b.phase = 'won';
+  finishBattle(run, b);
+  assert.equal(foresightFor(run, 'hwasanElder'), 1);
+  assert.equal(foresightFor(run, 'wudangElder'), 0);
+  assert.equal(foresightFor(run, 'namgungHeir'), 0);
+});
+
+test('리뷰 17: 관문을 막 넘었으면 장소 이야기는 그 대사 뒤에 (startPlaceStory)', async () => {
+  const { startPlaceStory } = await import('../src/core/run.js');
+  const run = world();
+  run.place = 'bandit';
+  run.day = 55; // 선금 수레(44~52)가 지난 뒤
+  run.gateProgress = { banditJoin: 2 };
+  startGate(run, 'banditJoin');
+  const b = startEncounter(run);
+  b.phase = 'won';
+  finishBattle(run, b);
+  while (run.phase === 'treasure' || run.phase === 'reward') {
+    if (run.phase === 'treasure') chooseTreasure(run, null);
+    else chooseReward(run, null);
+  }
+  assert.equal(run.faction, 'unorthodox');
+  assert.equal(run.phase, 'place', '맹세 대사 전에는 이야기 없음');
+  run.gateJustDone = null; // 화면이 다 넘음 대사를 보여 줌
+  assert.ok(startPlaceStory(run));
+  assert.equal(run.event.id, 'soohaAmbush');
+});

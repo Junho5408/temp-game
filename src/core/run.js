@@ -317,7 +317,7 @@ export function toMap(run, { quiet = false } = {}) {
     if (run.zone < ZONE_COUNT) run.zone = actOf(run.day);
     run.phase = nightHasCome(run) && run.zone < ZONE_COUNT ? 'nightfall' : 'place';
     // 17-B: 그곳에 이야기·날짜 사건이 있으면 바로 (quiet: 길을 떠나는 중·불러오기)
-    if (run.phase === 'place' && !quiet) {
+    if (run.phase === 'place' && !quiet && !run.gateJustDone) { // 관문을 막 넘었으면 그 대사 뒤에 (startPlaceStory)
       const id = worldStoryAt(run);
       if (id) {
         run.seenEvents.push(id);
@@ -337,6 +337,16 @@ export function worldStoryOpen(run, id, place = run.place, day = run.day) {
   if (w.side && !w.side.includes(run.faction ?? null)) return false;
   if (ev.dated) return day >= ev.dated[0] && day <= ev.dated[1];
   return day >= (w.from ?? 0) && day <= (w.until ?? Infinity);
+}
+// 장소 화면이 관문 대사를 보여 준 뒤 부름: 그곳 이야기가 있으면 시작 (리뷰 17)
+export function startPlaceStory(run) {
+  if (run.phase !== 'place') return false;
+  const id = worldStoryAt(run);
+  if (!id) return false;
+  run.seenEvents.push(id);
+  run.event = { id, result: null };
+  run.phase = 'event';
+  return true;
 }
 export function worldStoryAt(run) {
   const ids = Object.keys(WORLD_EVENTS).filter((id) => worldStoryOpen(run, id));
@@ -439,11 +449,16 @@ export function encounterFx(run) {
 }
 
 // 회귀 지식으로 적의 수를 얼마나 아는가 (고수·두목만)
+// 회귀 지식의 열쇠: 그림 키 (변형은 같은 적으로 침). 그림을 빌려 쓰는 시험 고수는 knowKey 로 따로 (리뷰 17)
+export function foeKey(def) {
+  return def?.knowKey ?? def?.art ?? null;
+}
 export function foresightFor(run, enemyId) {
   const def = ENEMIES[enemyId];
   if (!def || (def.tier !== 'elite' && def.tier !== 'boss')) return 0;
-  if (run.nemesis && run.nemesis === def.art) return 2;
-  return (run.knownFoes ?? []).includes(def.art) ? 1 : 0;
+  const key = foeKey(def);
+  if (run.nemesis && run.nemesis === key) return 2;
+  return (run.knownFoes ?? []).includes(key) ? 1 : 0;
 }
 
 export function finishBattle(run, battle) {
@@ -451,7 +466,7 @@ export function finishBattle(run, battle) {
   if (battle.finished) return false;
   // 싸워 본 고수·두목은 기억에 남음 (같은 생의 다음 만남부터, 다음 생에도 — 화면이 회귀 기록에 옮김)
   const foe = ENEMIES[battle.enemy.id];
-  if (foe && (foe.tier === 'elite' || foe.tier === 'boss') && !(run.knownFoes ??= []).includes(foe.art)) run.knownFoes.push(foe.art);
+  if (foe && (foe.tier === 'elite' || foe.tier === 'boss') && !(run.knownFoes ??= []).includes(foeKey(foe))) run.knownFoes.push(foeKey(foe));
   if (battle.phase === 'lost') {
     battle.finished = true;
     if (run.mode === 'world' && GATES[run.encounter?.gate]?.expel) {

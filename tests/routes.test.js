@@ -96,14 +96,14 @@ test('세력은 판 저장에 남고, 맹세 전(무소속)은 null, 옛 v1 저�
   assert.equal(parseRun(JSON.stringify(old)), null);
 });
 
-test('세력별 기록 (판 수, 최고 구역, 그날 밤을 넘긴 수)', () => {
+test('세력별 기록 (판 수, 그날 밤을 넘긴 수) — 중원 지도 판 (리뷰 17)', () => {
   const meta = createMeta();
   const run = createRun({ seed: 8, faction: 'unorthodox' });
-  run.zonesCleared = 2;
   run.phase = 'defeat';
-  run.position = '3-0';
   recordRunEnd(meta, run);
+  const won = createRun({ seed: 9, faction: 'unorthodox' });
+  won.phase = 'victory';
+  recordRunEnd(meta, won);
   const back = parseMeta(serializeMeta(meta));
-  assert.deepEqual(back.routeStats.unorthodox, { runs: 1, bestZone: 2, wins: 0 });
-  assert.equal(back.clears.zone2, 1);
+  assert.deepEqual(back.routeStats.unorthodox, { runs: 2, bestZone: 3, wins: 1 });
 });

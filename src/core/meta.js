@@ -154,7 +154,7 @@ export function recordRunEnd(meta, run, { abandoned = false } = {}) {
   const f = run.faction ?? 'orthodox';
   const st = meta.routeStats[f] ?? { runs: 0, bestZone: 0, wins: 0 };
   st.runs += 1;
-  st.bestZone = Math.max(st.bestZone, run.zonesCleared ?? 0);
+  st.bestZone = Math.max(st.bestZone, run.phase === 'victory' ? 3 : 0); // 중원 지도 판: 그날 밤을 넘겼는가 (리뷰 17)
   if (run.phase === 'victory') st.wins += 1;
   meta.routeStats[f] = st;
   if (run.phase === 'victory') {

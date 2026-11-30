@@ -103,7 +103,7 @@ export function renderRecord(meta, onBack) {
       <div class="route-stats">
         ${Object.entries(ROUTES).filter(([f]) => meta.routeStats?.[f]?.runs).map(([f, r]) => {
     const st = meta.routeStats[f];
-    return `<span><b>${r.name}</b> ${st.runs}번 · 최고 ${st.bestZone >= 3 ? '그날 밤' : `${st.bestZone}구역 돌파`} · 넘김 ${st.wins}</span>`;
+    return `<span><b>${r.name}</b> ${st.runs}번 · 그날 밤 넘김 ${st.wins}</span>`;
   }).join('')}
       </div>
       <h3>기억한 무공</h3>

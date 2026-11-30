@@ -14,8 +14,11 @@ if (!sprite || !outFile) {
 
 (async () => {
   const { createRun, serializeRun } = await import(path.join(ROOT, 'src/core/run.js'));
-  const run = createRun({ seed: 5, faction: 'unorthodox' });
-  run.map.rows[0].forEach((n) => { n.type = 'boss'; }); // 사파 1구역 두목 = boss-gang 그림 자리를 빌림
+  const run = createRun({ seed: 5 });
+  // 중원 지도 판(17-D): 흑도 맹주 조광(boss-gang 그림) 전투로 바로 — 그 그림 자리를 빌림
+  run.phase = 'battle';
+  run.place = 'heukdo';
+  run.encounter = { enemyId: 'gangLord', tier: 'boss', scale: { hp: 1, strength: 0 } };
   const { server, url } = await startServer();
   const { browser, page, errors } = await openGame(url);
   const target = asPlayer ? 'orthodox-sword.webp' : 'boss-gang.webp';
@@ -26,7 +29,7 @@ if (!sprite || !outFile) {
   for (let i = 0; i < 80; i++) {
     if (await page.evaluate(() => window.__game.battle?.phase === 'player')) break;
     if (await page.isVisible('#dialogue')) await page.click('#dialogue .dlg-box').catch(() => {});
-    else if (await page.isVisible('.map-node.available')) await page.click('.map-node.available').catch(() => {});
+    else if (await page.isVisible('.place-node.available')) await page.click('.place-node.available').catch(() => {});
     await page.waitForTimeout(250);
   }
   await page.waitForTimeout(3800); // 두목 이름 띠가 사라질 때까지

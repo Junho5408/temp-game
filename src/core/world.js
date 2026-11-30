@@ -166,6 +166,8 @@ export const ROADS = [
   ['snakePass', 'tang', 3, 'high'],
   ['snakePass', 'valley', 2, 'high'],
   ['tang', 'diancang', 3, 'high'],
+  ['heukdo', 'snakePass', 3, 'high'], // 리뷰 17: 독사방이 청운 마을(10~22일)만 거쳐 닿아 갇히던 것 (DESIGN-14 흑도–독사방)
+  ['namgungHouse', 'diancang', 4, 'high'], // 리뷰 17: 초청장으로 점창에 갈 길 (DESIGN-14 남궁–점창)
   ['tang', 'alliance', 3, 'mid'],
 ];
 

@@ -15,7 +15,7 @@ import { ENEMIES, TRAITS, RULES as ENEMY_RULES } from './core/enemies.js';
 import { EVENTS } from './core/events.js';
 import {
   createRun, startEncounter, finishBattle, chooseReward, chooseTreasure, swapRewardItem,
-  buyCard, removeCard, leaveShop, chooseEventOption, leaveEvent, serializeRun, parseRun, meetEventNpc, beginNight,
+  buyCard, removeCard, leaveShop, chooseEventOption, leaveEvent, serializeRun, parseRun, meetEventNpc, beginNight, foeKey, startPlaceStory,
 } from './core/run.js';
 import { DAY_LIMIT, daysLeft } from './core/calendar.js';
 import {
@@ -26,6 +26,7 @@ import {
   actLines, ACT_LATE_LIMIT, RAIN_DAY, RAIN_LINES, placeLines,
 } from './story/script.js';
 import { PLACES } from './core/world.js';
+import { WORLD_EVENTS } from './core/world-events.js';
 import { travel, trainMany, rest, openShop } from './core/travel.js';
 import { STAT_INFO } from './core/stats.js';
 import { renderWorld, hideWorld, renderLearn } from './ui/world.js';
@@ -282,7 +283,7 @@ async function beginLife() {
     run = createRun({
       seed: (Math.random() * 2 ** 31) | 0, extraCards: memories, cls: artKey.split('-')[1], knownClues: meta.clues,
       // 회귀 지식 (11-C): 싸워 본 적·나를 죽인 적·본 적 있는 날짜 사건
-      knownFoes: meta.foes, nemesis: ENEMIES[meta.lastDeath]?.art ?? null, knownDated: meta.dated,
+      knownFoes: meta.foes, nemesis: foeKey(ENEMIES[meta.lastDeath]), knownDated: meta.dated,
       knownGates: meta.gates, knownRoads: meta.roads, // 16단계 회귀 지식: 넘어 본 관문·걸어 본 길
       knownPlaces: meta.places, // 17-C: 지난 생에 와 본 곳 (장소 첫 대사 first/known — 도착하면 meta.places 가 바뀌므로 스냅숏)
     });
@@ -379,6 +380,8 @@ async function showStep() {
         if (learnAll(meta, 'gates', run.gatesDone)) saveMeta(); // 넘어 본 관문 (회귀 지식: 지름길)
       }
       if (learnAll(meta, 'places', [run.place])) saveMeta(); // 가 본 곳 (회귀 지식)
+      // 관문을 막 넘은 대사 뒤에 그곳 이야기가 있으면 이어서 (리뷰 17: 이야기가 맹세 장면보다 먼저 나오던 것)
+      if (startPlaceStory(run)) show();
       break;
     }
     case 'learn':
@@ -500,6 +503,16 @@ async function showStep() {
       break;
     case 'event': {
       const ev = EVENTS[run.event.id];
+      if (Object.hasOwn(WORLD_EVENTS, run.event.id) && !run.event.result) {
+        // 장소 이야기 앞에 아직 못 본 그믐·비·장소 첫 대사 (리뷰 17: 습격·수련 뒤 바로 이야기로 가면 빠지던 것)
+        applyZoneLook();
+        const lines = arrivalLines();
+        if (lines.length) {
+          saveRun();
+          setScreen('story');
+          await playDialogue(lines);
+        }
+      }
       if (ev.dated && learnAll(meta, 'dated', [run.event.id])) saveMeta(); // 본 날짜 사건은 다음 생 달력에 (11-C)
       if (run.pendingBonds?.length) {
         // 인연 (12단계): 기록에 먼저 옮기고 판에서 비움 (새로고침해도 두 번 세지 않게)
@@ -599,7 +612,9 @@ function worldHandlers() {
       else if (r.kind === 'event') showBanner(`길 위에서 · ${r.days}일`, '#f2c14e', 1200);
       else if (r.kind === 'arrive' || r.kind === 'story') showBanner(`${PLACES[to].name} · ${r.days}일`, '#f4ead8', 1100);
       if (r.kind === 'story') {
-        // 닿자마자 이야기가 일어나도 그 앞에 그믐·비·장소 대사 (17-C)
+        // 닿자마자 이야기가 일어나도 그 앞에 그믐·비·장소 대사 (17-C) — 배경·이름은 닿은 곳으로 먼저 (리뷰 17)
+        applyZoneLook();
+        renderRunInfo();
         const lines = arrivalLines();
         if (lines.length) {
           saveRun();

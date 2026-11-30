@@ -226,16 +226,16 @@ for (let seed = 1; seed <= N; seed++) {
 const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
 const avg = (xs) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : 0);
 const result = {
-  n: N, cls: CLS, oath: OATH, style: STYLE, smart: SMART,
+  n: N, cls: CLS, oathFaction: OATH, style: STYLE, smart: SMART, trueRun: TRUE_RUN,
   nightReached: pct(stats.nightReached, N), nightWin: pct(stats.nightWins, N), nightWinOfReached: pct(stats.nightWins, stats.nightReached),
   deathBeforeNight: pct(stats.deaths - (stats.nightReached - stats.nightWins), N), avgDeathDay: avg(stats.deathDays),
-  oath: pct(stats.oath, N), avgOathDay: avg(stats.oathDays), tourneyWin: pct(stats.tourney, N), frontClue: pct(stats.trueClue, N),
+  oathRate: pct(stats.oath, N), avgOathDay: avg(stats.oathDays), tourneyWin: pct(stats.tourney, N), frontClue: pct(stats.trueClue, N),
   expelsPerRun: Math.round((stats.expels / N) * 100) / 100, learnedPerRun: Math.round((stats.learned / N) * 100) / 100,
   stuck: stats.stuck ?? 0, killers: Object.fromEntries(Object.entries(stats.killers ?? {}).sort((x, y) => y[1] - x[1])), avgStatSumAtNight: avg(stats.statSum), battlesPerRun: Math.round((stats.battles / N) * 10) / 10,
 };
 fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(result, null, 2));
 console.log(`중원 봇 ${N}판 · ${CLS} · 맹세 ${OATH} · ${STYLE}${SMART ? ' · smart' : ''}`);
 console.log(`  그날 밤 도달 ${result.nightReached}% · 밤 승리 ${result.nightWin}% (도달한 판 중 ${result.nightWinOfReached}%) · 밤 전 죽음 ${result.deathBeforeNight}% (평균 ${result.avgDeathDay}일)`);
-console.log(`  맹세 ${result.oath}% (평균 ${result.avgOathDay}일) · 비무대회 우승 ${result.tourneyWin}% · 핵심 단서 ${result.frontClue}% · 쫓겨남 ${result.expelsPerRun}/판 · 배우기 ${result.learnedPerRun}/판`);
+console.log(`  맹세 ${result.oathRate}% (평균 ${result.avgOathDay}일) · 비무대회 우승 ${result.tourneyWin}% · 핵심 단서 ${result.frontClue}% · 쫓겨남 ${result.expelsPerRun}/판 · 배우기 ${result.learnedPerRun}/판`);
 console.log(`  죽인 적: ${Object.entries(result.killers).slice(0, 6).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 console.log(`  밤의 능력치 합 ${result.avgStatSumAtNight} (시작 50) · 판당 전투 ${result.battlesPerRun}`);

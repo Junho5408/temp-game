@@ -307,6 +307,7 @@ async function startLife(page) {
     await page.evaluate(() => { const r = window.__game.run; r.place = 'bandit'; r.day = 16; r.hp = r.maxHp; r.gateProgress = { banditRaid: 1 }; r.phase = 'place'; window.__game.show(); });
     await page.waitForTimeout(800);
     await skipDialogue(page); // 장소 첫 대사 (17-C)
+    await skipStory(page); // 산채에 닿으면 그곳 이야기(토벌대 막사)가 먼저 (17-B)
     await page.click('.place-act.gate:has-text("녹림 토벌")');
     await page.waitForTimeout(800);
     await skipDialogue(page);
@@ -494,6 +495,7 @@ async function startLife(page) {
       await page.click('#flow .title-actions .btn');
       await page.waitForTimeout(1200);
       await skipDialogue(page); // 장소 첫 대사·그믐 (17-C)
+      await skipStory(page); // 그곳 이야기가 먼저 나올 수 있음 (17-B)
     };
     await edit({ place: 'heukdo', gold: 200, day: 12 });
     const learn = await page.$('.place-act:has-text("배우기")');

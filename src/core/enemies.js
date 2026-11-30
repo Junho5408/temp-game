@@ -736,6 +736,7 @@ export const TRUE_BOSS = 'baekri';
 // ══ 17단계 문파 시험의 고수 (그림은 있는 것을 빌림) ══════════════
 Object.assign(ENEMIES, {
   hwasanElder: {
+    knowKey: 'hwasanElder', // 그림을 빌려 써서 회귀 지식은 따로 (리뷰 17)
     name: '매운', title: '화산 이대제자', art: 'foe-orthodox-sword', tier: 'elite',
     maxHp: 80, evasion: 10,
     pattern: [
@@ -746,6 +747,7 @@ Object.assign(ENEMIES, {
     ],
   },
   wudangElder: {
+    knowKey: 'wudangElder', // 그림을 빌려 써서 회귀 지식은 따로 (리뷰 17)
     name: '현진', title: '무당 장문제자', art: 'foe-orthodox-sword', tier: 'elite',
     maxHp: 88,
     pattern: [
@@ -756,6 +758,7 @@ Object.assign(ENEMIES, {
     ],
   },
   namgungHeir: {
+    knowKey: 'namgungHeir', // 그림을 빌려 써서 회귀 지식은 따로 (리뷰 17)
     name: '남궁호', title: '남궁세가 소가주', art: 'foe-orthodox-sword', tier: 'elite',
     maxHp: 95,
     pattern: [
@@ -766,6 +769,7 @@ Object.assign(ENEMIES, {
     ],
   },
   beggarElder: {
+    knowKey: 'beggarElder', // 그림을 빌려 써서 회귀 지식은 따로 (리뷰 17)
     name: '취개', title: '개방 장로', art: 'npc-drunk-thug', tier: 'elite',
     maxHp: 92, traits: ['ironBody'],
     pattern: [
@@ -775,6 +779,7 @@ Object.assign(ENEMIES, {
     ],
   },
   haomunBoss: {
+    knowKey: 'haomunBoss', // 그림을 빌려 써서 회귀 지식은 따로 (리뷰 17)
     name: '쥐꼬리', title: '하오문 정보상', art: 'foe-unorthodox-assassin', tier: 'elite',
     maxHp: 70, evasion: 20, traits: ['feint'], patternMode: 'random',
     pattern: [
@@ -784,6 +789,7 @@ Object.assign(ENEMIES, {
     ],
   },
   tangHeir: {
+    knowKey: 'tangHeir', // 그림을 빌려 써서 회귀 지식은 따로 (리뷰 17)
     name: '당소', title: '사천당가 암기 고수', art: 'foe-orthodox-assassin', tier: 'elite',
     maxHp: 76, evasion: 15, traits: ['venom'],
     pattern: [
@@ -793,6 +799,7 @@ Object.assign(ENEMIES, {
     ],
   },
   diancangSword: {
+    knowKey: 'diancangSword', // 그림을 빌려 써서 회귀 지식은 따로 (리뷰 17)
     name: '사마령', title: '점창 쾌검수', art: 'foe-unorthodox-sword', tier: 'elite',
     maxHp: 82, evasion: 20, traits: ['killer'],
     pattern: [
