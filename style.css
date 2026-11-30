@@ -1238,3 +1238,18 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
 .map-node .days { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 2px); font-size: 11px; color: #e8d9b8; white-space: nowrap; text-shadow: 0 1px 2px #000; pointer-events: none; }
 .map-floor small { opacity: .75; font-size: .85em; }
 .choice.risky small { color: #ff9a8a; }
+.map-node.dated { border-color: #f2c14e !important; box-shadow: 0 0 0 2px rgba(242, 193, 78, .35), 0 0 16px rgba(242, 193, 78, .55); color: #f2c14e; animation: datedPulse 1.6s ease-in-out infinite; }
+@keyframes datedPulse { 50% { box-shadow: 0 0 0 3px rgba(242, 193, 78, .5), 0 0 26px rgba(242, 193, 78, .8); } }
+.intent .fore { display: block; margin-top: 3px; padding-top: 3px; border-top: 1px dashed rgba(156, 196, 255, .35); font-size: 12px; color: #9cc4ff; }
+.cal-btn { position: absolute; right: 28px; top: 96px; z-index: 3; padding: 4px 12px; font: inherit; font-size: 14px; color: #f2c14e; background: rgba(20, 18, 24, .85); border: 1px solid rgba(242, 193, 78, .5); border-radius: 4px; cursor: pointer; }
+.cal-box { position: absolute; right: 28px; top: 130px; z-index: 4; width: 330px; padding: 12px 14px; background: rgba(16, 14, 20, .96); border: 1px solid rgba(242, 193, 78, .45); border-radius: 6px; color: #e8d9b8; box-shadow: 0 8px 24px rgba(0, 0, 0, .6); }
+.cal-box h4 { margin: 0 0 8px; font-size: 16px; color: #f2c14e; }
+.cal-box h4 small { font-size: 12px; color: #c8b896; margin-left: 6px; }
+.cal-box ul { list-style: none; margin: 0; padding: 0; }
+.cal-box li { display: grid; grid-template-columns: 70px 1fr auto; gap: 6px; padding: 4px 0; border-bottom: 1px dashed rgba(255, 255, 255, .08); font-size: 13px; }
+.cal-box li em { font-style: normal; font-size: 12px; color: #9cc4ff; }
+.cal-box li.open em { color: #f2c14e; font-weight: 700; }
+.cal-box li.past, .cal-box li.unknown { opacity: .55; }
+.cal-box li.seen em { color: #9fe0a0; }
+.cal-box li.night b, .cal-box li.night span { color: #ff8a7a; }
+.cal-box p { margin: 8px 0 0; font-size: 12px; color: #a89a80; }

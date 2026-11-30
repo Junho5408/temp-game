@@ -3,12 +3,13 @@
 import {
   createBattle, startPlayerTurn, playCard, canPlay, endPlayerTurn, runEnemyTurn, takeEvents, intentPreview,
   playerHitChance, playerEvasion, comboActive, useItem, cardPreviewDamage, cardHits, counterDamage, MAGI_MAX,
+  foresightPreview,
 } from './core/battle.js';
 import { BAG_SIZE, CONSUMABLES, TREASURES, TREASURE_KIND } from './core/items.js';
 import { cardStats, CARDS } from './core/cards.js';
 import {
   createMeta, parseMeta, serializeMeta, finishPrologue, startNewRun, recordRunEnd, clearPendingEnding,
-  memoryCandidates, validateLoadout, addClue, setPendingMemory, resolvePendingMemory,
+  memoryCandidates, validateLoadout, addClue, setPendingMemory, resolvePendingMemory, learnAll,
 } from './core/meta.js';
 import { ENEMIES, TRAITS } from './core/enemies.js';
 import { EVENTS } from './core/events.js';
@@ -257,7 +258,11 @@ async function beginLife() {
     hideFlow();
     startNewRun(meta);
     saveMeta();
-    run = createRun({ seed: (Math.random() * 2 ** 31) | 0, extraCards: memories, faction: artKey.split('-')[0], cls: artKey.split('-')[1], knownClues: meta.clues });
+    run = createRun({
+      seed: (Math.random() * 2 ** 31) | 0, extraCards: memories, faction: artKey.split('-')[0], cls: artKey.split('-')[1], knownClues: meta.clues,
+      // 회귀 지식 (11-C): 싸워 본 적·나를 죽인 적·본 적 있는 날짜 사건
+      knownFoes: meta.foes, nemesis: ENEMIES[meta.lastDeath]?.art ?? null, knownDated: meta.dated,
+    });
     run.art = artKey;
     applyZoneLook();
     startZone();
@@ -380,6 +385,7 @@ async function showStep() {
         if (battleCtx) battleCtx.shown = { gold: Math.max(0, run.gold + (b.goldGained ?? 0)) };
         finishBattle(run, b);
         newClues = collectClues({ banner: false });
+        if (learnAll(meta, 'foes', run.knownFoes)) saveMeta(); // 싸워 본 고수·두목 (11-C)
         if (run.phase === 'defeat') {
           // 쓰러짐: 기억 후보까지 바로 기록 (새로고침하면 기억 고르기로 — BUG-002)
           clearRun();
@@ -441,6 +447,7 @@ async function showStep() {
       break;
     case 'event': {
       const ev = EVENTS[run.event.id];
+      if (ev.dated && learnAll(meta, 'dated', [run.event.id])) saveMeta(); // 본 날짜 사건은 다음 생 달력에 (11-C)
       if (ev.npc && !run.event.introDone) {
         // 만남을 판·기록에 함께 저장한 뒤 대사 (새로고침해도 한 번만 셈) — BUG-005
         const n = meetEventNpc(run, meta);
@@ -744,10 +751,23 @@ function renderIntent() {
   const label = it.charge ? `필살 · ${it.name}` : `다음 초식 · ${it.name}`;
   const brk = it.charge
     ? `<span class="break">파기 ${Math.min(it.breakProgress, it.breakAt)} / ${it.breakAt}</span>` : '';
-  el.innerHTML = `<span class="label">${label}</span>${parts.join(' &nbsp;')}${brk}`;
+  el.innerHTML = `<span class="label">${label}</span>${parts.join(' &nbsp;')}${brk}${foresightLine()}`;
   el.title = it.charge ? `필살기: 이번 내 차례에 피해를 ${it.breakAt} 이상 주면 끊고(파기) 굳힐 수 있다`
     : it.counter ? `반격 자세: 다음 내 차례에 초식을 쓰면 카드마다 ${it.counter} 피해를 되받는다`
       : '적이 다음 차례에 할 행동 (명중률은 내 경공에 따라 내려감)';
+}
+
+// 회귀 지식 (11-C): 지난 생에 싸워 본 적은 그다음 수까지
+function foresightLine() {
+  const f = foresightPreview(battle);
+  if (!f) return '';
+  if (f.unknown) return '<span class="fore">回 그다음 · 수가 일정하지 않다</span>';
+  const bits = [];
+  if (f.damage) bits.push(`⚔ ${f.damage}${f.hits > 1 ? ` × ${f.hits}` : ''}`);
+  if (f.strength) bits.push(`勢 +${f.strength}`);
+  if (f.counter) bits.push(`反 ${f.counter}`);
+  if (f.heal) bits.push(`회복 ${f.heal}`);
+  return `<span class="fore" title="지난 생에 겪어 본 수 (회귀 지식)">回 그다음 · ${f.charge ? '필살 ' : ''}${f.name}${bits.length ? ` ${bits.join(' ')}` : ''}</span>`;
 }
 
 // 행낭: 전투 중 한 번 쓰는 물품 (내공 안 씀)

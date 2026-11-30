@@ -83,3 +83,86 @@ test('날짜는 저장·불러오기에 남고, 날짜 없는 옛 저장은 짐�
   data.phase = 'nightfall';
   assert.ok(parseRun(JSON.stringify(data)), 'nightfall 저장도 이어짐');
 });
+
+test('11-B 날짜 사건: 창이 열리면 갈 수 있는 칸 하나가 금색 기연, 들어가면 그 사건, 창이 닫히면 원래 칸', async () => {
+  const { EVENTS, EVENT_IDS } = await import('../src/core/events.js');
+  EVENTS.__dated = { story: true, dated: [3, 6], zone: 0, route: 'orthodox', title: '시험', text: '', options: [{ label: 'a', effect: () => 'ok' }] };
+  EVENT_IDS.push('__dated');
+  try {
+    const run = createRun({ seed: 7 });
+    assert.ok(!run.map.rows.flat().some((n) => n.dated), '1일에는 아직');
+    enterType(run, 'battle'); // 3일
+    run.phase = 'shop';
+    run.shop = { items: [] };
+    leaveShop(run);
+    const host = availableNodes(run).find((n) => n.dated === '__dated');
+    assert.ok(host, '다음 칸 중 하나에 올라옴');
+    assert.equal(host.type, 'event');
+    // 창이 닫히면 원래대로
+    run.day = 7;
+    run.phase = 'shop';
+    leaveShop(run);
+    assert.ok(!availableNodes(run).some((n) => n.dated));
+    // 다시 열고 들어가 봄
+    run.day = 4;
+    run.phase = 'shop';
+    leaveShop(run);
+    const h2 = availableNodes(run).find((n) => n.dated === '__dated');
+    enterNode(run, h2.id);
+    assert.equal(run.event.id, '__dated');
+    assert.equal(run.phase, 'event');
+  } finally {
+    delete EVENTS.__dated;
+    EVENT_IDS.splice(EVENT_IDS.indexOf('__dated'), 1);
+  }
+});
+
+test('11-C 회귀 지식: 싸워 본 고수·두목은 그다음 수까지, 나를 죽인 적은 허초도 안 속음', async () => {
+  const { startEncounter, finishBattle, foresightFor } = await import('../src/core/run.js');
+  const { foresightPreview, createBattle } = await import('../src/core/battle.js');
+  const { ENEMIES } = await import('../src/core/enemies.js');
+  const run = createRun({ seed: 11 });
+  run.encounter = { enemyId: 'spy', tier: 'boss', scale: { hp: 1, strength: 0 } };
+  run.phase = 'battle';
+  assert.equal(foresightFor(run, 'spy'), 0);
+  const b = startEncounter(run);
+  assert.equal(foresightPreview(b), null);
+  b.phase = 'won';
+  finishBattle(run, b);
+  assert.ok(run.knownFoes.includes(ENEMIES.spy.art), '싸우고 나면 기억');
+  // 다음 생: knownFoes 로 시작
+  const next = createRun({ seed: 12, knownFoes: run.knownFoes, nemesis: ENEMIES.gwimyeon.art });
+  assert.equal(foresightFor(next, 'spy'), 1);
+  assert.equal(foresightFor(next, 'gwimyeon'), 2);
+  assert.equal(foresightFor(next, 'ironFist'), 0, '일반 적은 아님');
+  const s = createBattle({ enemyId: 'spy', seed: 1, foresight: 1 });
+  const f = foresightPreview(s);
+  assert.equal(f.name, ENEMIES.spy.pattern[1].name);
+  // 나를 죽인 적: 허초 없음
+  const g = createBattle({ enemyId: 'gwimyeon', seed: 3, foresight: 2 });
+  for (let i = 0; i < 30; i++) {
+    g.enemy.patternIndex = i % g.enemy.pattern.length;
+    g.enemy.intent = g.enemy.pattern[g.enemy.patternIndex];
+  }
+  const { learnAll, createMeta, parseMeta, serializeMeta } = await import('../src/core/meta.js');
+  const meta = createMeta();
+  assert.ok(learnAll(meta, 'foes', ['boss-spy']));
+  assert.equal(learnAll(meta, 'foes', ['boss-spy']), false);
+  learnAll(meta, 'dated', ['x']);
+  const back = parseMeta(serializeMeta(meta));
+  assert.deepEqual([back.foes, back.dated], [['boss-spy'], ['x']]);
+});
+
+test('11-C 허초: foresight 2 면 다음 의도가 숨지 않음', async () => {
+  const { createBattle, startPlayerTurn, endPlayerTurn, runEnemyTurn } = await import('../src/core/battle.js');
+  let hidden = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = createBattle({ enemyId: 'gwimyeon', seed, foresight: 2 });
+    startPlayerTurn(s);
+    s.hand = [];
+    endPlayerTurn(s);
+    runEnemyTurn(s);
+    if (s.enemy.intentHidden) hidden++;
+  }
+  assert.equal(hidden, 0);
+});

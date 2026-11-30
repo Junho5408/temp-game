@@ -84,6 +84,7 @@ export function createBattle({
   gold = 0, // 판의 은자 (매수·전낭 던지기에 씀)
   faction = 'orthodox',
   cls = 'sword',
+  foresight = 0, // 회귀 지식 (11-C): 1 = 그다음 수까지 보임, 2 = 나를 죽인 적 — 허초도 안 속음
 } = {}) {
   const def = ENEMIES[enemyId];
   if (!def) throw new Error(`알 수 없는 적: ${enemyId}`);
@@ -154,6 +155,7 @@ export function createBattle({
     events: [],
   };
   if (s.enemy.traits.includes('killer')) s.enemy.crit = 25;
+  s.foresight = foresight;
   return s;
 }
 
@@ -787,6 +789,7 @@ function setNextIntent(s) {
   }
   e.intent = e.pattern[e.patternIndex];
   e.intentHidden = s.luck && has(e, 'feint') && !e.intent.charge && s.rng() < 0.4;
+  if (s.foresight >= 2) e.intentHidden = false; // 나를 죽인 적의 허초는 이미 겪어 봤다
 }
 
 // 적 행동 실행 후, 전투가 계속되면 다음 플레이어 턴 시작
@@ -920,6 +923,20 @@ export function intentPreview(s) {
     hits: it.hits ?? 1,
     hitChance: it.damage ? enemyHitChance(s, it) : 0,
     breakProgress: it.charge ? e.turnDamage : 0,
+    counter: it.counter ? counterDamage(s, it.counter) : 0,
+  };
+}
+
+// 회귀 지식 (11-C): 지난 생에 싸워 본 고수·두목은 그다음 수까지 보임. 무작위로 수를 고르는 적은 알 수 없음
+export function foresightPreview(s) {
+  if (!s.foresight) return null;
+  const e = s.enemy;
+  if (e.patternMode === 'random' && e.pattern.length > 1) return { unknown: true };
+  const it = e.pattern[(e.patternIndex + 1) % e.pattern.length];
+  return {
+    ...it,
+    damage: it.damage ? computeDamage(e, s.player, it.damage) : 0,
+    hits: it.hits ?? 1,
     counter: it.counter ? counterDamage(s, it.counter) : 0,
   };
 }

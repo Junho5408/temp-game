@@ -43,11 +43,17 @@ export const SNOW_LOTUS_HEAL = 6;
 
 // extraCards: 회귀하며 기억한 무공 (시작 덱에 추가), faction: 몸을 담은 세력 (routes.js)
 // knownClues: 회귀 기록이 아는 단서 (미래를 아는 자의 선택지 needClue 에 씀)
-export function createRun({ seed = 1, extraCards = [], faction = 'orthodox', cls = 'sword', knownClues = [] } = {}) {
+// knownFoes: 지난 생에 싸워 본 고수·두목(그림 키), nemesis: 직전 생에 나를 죽인 적의 그림 키, knownDated: 본 적 있는 날짜 사건 (11-C 회귀 지식)
+export function createRun({
+  seed = 1, extraCards = [], faction = 'orthodox', cls = 'sword', knownClues = [], knownFoes = [], nemesis = null, knownDated = [],
+} = {}) {
   const route = ROUTES[faction] ?? ROUTES.orthodox;
   const run = {
     seed,
     knownClues: [...knownClues],
+    knownFoes: [...knownFoes],
+    nemesis: typeof nemesis === 'string' ? nemesis : null,
+    knownDated: [...knownDated],
     faction: ROUTES[faction] ? faction : 'orthodox',
     cls: route.classes?.[cls] ? cls : 'sword', // 계열 (8-A)
     rng: null,
@@ -81,6 +87,7 @@ export function createRun({ seed = 1, extraCards = [], faction = 'orthodox', cls
   attachRng(run);
   for (const id of classOf(run).deck) addCard(run, id);
   for (const id of extraCards) addCard(run, id);
+  markDated(run);
   return run;
 }
 
@@ -166,7 +173,7 @@ export function parseRun(text) {
     // 계열: 문자열이고 그 세력에 열린 계열만 (BUG-052: toString·배열 등 거름)
     const classes = ROUTES[run.faction].classes ?? {};
     if (typeof run.cls !== 'string' || !Object.hasOwn(classes, run.cls)) run.cls = guessClass(run, classes); // 계열이 없던 옛 저장 (BUG-051)
-    for (const key of ['bag', 'treasures', 'cluesFound', 'visited', 'seenEvents', 'knownClues']) {
+    for (const key of ['bag', 'treasures', 'cluesFound', 'visited', 'seenEvents', 'knownClues', 'knownFoes', 'knownDated']) {
       if (!Array.isArray(run[key])) run[key] = [];
     }
     run.bag = run.bag.filter((id) => CONSUMABLES[id]).slice(0, BAG_SIZE);
@@ -177,6 +184,8 @@ export function parseRun(text) {
     run.hp = Math.min(run.hp, run.maxHp);
     if (run.position != null && !run.map.rows.flat().some((n) => n?.id === run.position)) return null;
     run.trueEnding = run.trueEnding === true;
+    for (const key of ['knownFoes', 'knownDated', 'knownClues', 'seenEvents', 'cluesFound', 'visited']) run[key] = run[key].filter((x) => typeof x === 'string');
+    if (typeof run.nemesis !== 'string') run.nemesis = null;
     // 날짜가 없던 옛 저장 (11단계 전): 구역과 지나온 칸으로 짐작
     if (!Number.isInteger(run.day) || run.day < 1) {
       run.day = 1 + Math.min(run.zone, ZONE_COUNT) * 30
@@ -265,6 +274,40 @@ export function availableNodes(run) {
 // 한 칸을 마치고 지도로: 100일이 되었으면 남은 칸을 건너뛰고 그날 밤으로 (nightfall → beginNight)
 function toMap(run) {
   run.phase = nightHasCome(run) && run.zone < ZONE_COUNT ? 'nightfall' : 'map';
+  if (run.phase === 'map') markDated(run);
+}
+
+// ── 날짜 사건 (11-B) ─────────────────────────
+// 그 날짜 범위에 그 구역에 있을 때만 열리는 이야기 사건 (events.js 의 dated: [시작일, 끝일])
+export function datedEventsOpen(run) {
+  return EVENT_IDS.filter((id) => {
+    const ev = EVENTS[id];
+    return ev.dated && (ev.route ?? 'orthodox') === run.faction && (ev.zone ?? 0) === run.zone
+      && run.day >= ev.dated[0] && run.day <= ev.dated[1] && !run.seenEvents.includes(id);
+  });
+}
+
+// 열린 날짜 사건을 다음에 갈 수 있는 칸 하나에 올려 둠 (금색 緣). 창이 닫히면 원래 칸으로
+const DATED_HOST = ['event', 'battle', 'shop', 'rest'];
+function markDated(run) {
+  const open = datedEventsOpen(run);
+  for (const n of run.map.rows.flat()) {
+    if (n.dated && !open.includes(n.dated) && !run.visited.includes(n.id)) {
+      n.type = n.origType ?? n.type;
+      delete n.dated;
+      delete n.origType;
+    }
+  }
+  const avail = availableNodes(run);
+  for (const id of open) {
+    if (avail.some((n) => n.dated === id)) continue;
+    const hosts = avail.filter((n) => !n.dated && DATED_HOST.includes(n.type));
+    if (!hosts.length) continue;
+    const host = hosts[Math.floor(hosts.length / 2)];
+    host.origType = host.type;
+    host.type = 'event';
+    host.dated = id;
+  }
 }
 
 export function enterNode(run, id) {
@@ -291,7 +334,7 @@ export function enterNode(run, id) {
     run.shop = makeShop(run);
     run.phase = 'shop';
   } else if (node.type === 'event') {
-    const eventId = pickEvent(run, node.row);
+    const eventId = node.dated ?? pickEvent(run, node.row);
     run.seenEvents.push(eventId);
     run.event = { id: eventId, result: null };
     run.phase = 'event';
@@ -301,11 +344,11 @@ export function enterNode(run, id) {
 
 // 이야기 기연(주노, 흰 옷의 사내)은 조건이 맞으면 그 판에서 먼저 한 번씩 나오고, 나머지는 무작위
 function pickEvent(run, row) {
-  const story = EVENT_IDS.find((e) => EVENTS[e].story && (EVENTS[e].zone ?? 0) === run.zone
+  const story = EVENT_IDS.find((e) => EVENTS[e].story && !EVENTS[e].dated && (EVENTS[e].zone ?? 0) === run.zone
     && (EVENTS[e].route ?? 'orthodox') === run.faction
     && !run.seenEvents.includes(e) && row >= (EVENTS[e].minRow ?? 0));
   if (story) return story;
-  const normal = EVENT_IDS.filter((e) => !EVENTS[e].story);
+  const normal = EVENT_IDS.filter((e) => !EVENTS[e].story && !EVENTS[e].dated);
   const fresh = normal.filter((e) => !run.seenEvents.includes(e));
   const pool = fresh.length ? fresh : normal;
   return pool[Math.floor(run.rng() * pool.length)];
@@ -374,12 +417,24 @@ export function startEncounter(run) {
     gold: run.gold,
     faction: run.faction,
     cls: run.cls ?? 'sword',
+    foresight: foresightFor(run, run.encounter.enemyId),
   });
+}
+
+// 회귀 지식으로 적의 수를 얼마나 아는가 (고수·두목만)
+export function foresightFor(run, enemyId) {
+  const def = ENEMIES[enemyId];
+  if (!def || (def.tier !== 'elite' && def.tier !== 'boss')) return 0;
+  if (run.nemesis && run.nemesis === def.art) return 2;
+  return (run.knownFoes ?? []).includes(def.art) ? 1 : 0;
 }
 
 export function finishBattle(run, battle) {
   // 한 전투는 한 번만 (BUG-068: 화면이 승패 확정 순간과 연출 뒤에 두 번 부를 수 있음)
   if (battle.finished) return false;
+  // 싸워 본 고수·두목은 기억에 남음 (같은 생의 다음 만남부터, 다음 생에도 — 화면이 회귀 기록에 옮김)
+  const foe = ENEMIES[battle.enemy.id];
+  if (foe && (foe.tier === 'elite' || foe.tier === 'boss') && !(run.knownFoes ??= []).includes(foe.art)) run.knownFoes.push(foe.art);
   if (battle.phase === 'lost') {
     battle.finished = true;
     run.hp = 0;

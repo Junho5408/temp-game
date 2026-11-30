@@ -154,7 +154,15 @@ export function renderMap(run, onPick) {
     <svg class="map-lines" viewBox="0 0 960 540" width="960" height="540">${lines}</svg>
     <div class="map-nodes"></div>
     <div class="map-legend">${Object.entries(NODE_TYPES).map(([k, t]) => `<span><i class="node-dot ${k}">${t.icon}</i>${t.name}</span>`).join('')}</div>
+    <button type="button" class="cal-btn" title="백 일 달력 · 지난 생에 본 날짜 사건">曆 달력</button>
+    <div class="cal-box" hidden></div>
     <div class="map-floor">${run.position ? `${Math.min(ROWS, byId[run.position].row + 1)}층` : '출발'} · 第 ${run.day} 日 <small>(그날 밤까지 ${daysLeft(run)}일)</small></div>`;
+
+  const cal = el.querySelector('.cal-box');
+  el.querySelector('.cal-btn').addEventListener('click', () => {
+    cal.hidden = !cal.hidden;
+    if (!cal.hidden) cal.innerHTML = calendarHtml(run);
+  });
 
   const wrap = el.querySelector('.map-nodes');
   for (const n of nodes) {
@@ -170,10 +178,35 @@ export function renderMap(run, onPick) {
     b.style.left = `${p.x}px`;
     b.style.top = `${p.y}px`;
     b.title = `${t.name} · ${nodeDays(n)}일`;
+    if (n.dated && !visited.has(n.id)) {
+      // 날짜 사건 (11-B): 그 날짜에만 열리는 이야기
+      const ev = EVENTS[n.dated];
+      b.classList.add('dated');
+      b.title = `날짜 사건 · ${ev.title} (${ev.dated[0]}~${ev.dated[1]}일에만) · ${nodeDays(n)}일`;
+    }
     b.innerHTML = `<span>${t.icon}</span>${avail.has(n.id) ? `<small class="days">${nodeDays(n)}일</small>` : ''}`;
     b.addEventListener('click', () => onPick(n.id));
     wrap.appendChild(b);
   }
+}
+
+// 백 일 달력 (11-C): 이 세력의 날짜 사건 — 지난 생에 본 것만 날짜·이름이 보임
+function calendarHtml(run) {
+  const list = Object.entries(EVENTS).filter(([, ev]) => ev.dated && (ev.route ?? 'orthodox') === run.faction)
+    .sort((a, b) => a[1].dated[0] - b[1].dated[0]);
+  const rows = list.map(([id, ev]) => {
+    const [d0, d1] = ev.dated;
+    const known = run.knownDated?.includes(id) || run.seenEvents.includes(id);
+    let st = '다가옴';
+    let cls = 'soon';
+    if (run.seenEvents.includes(id)) { st = '이번 생에 봄'; cls = 'seen'; } else if (run.day > d1 || run.zone > (ev.zone ?? 0)) { st = '지나감'; cls = 'past'; } else if (run.day >= d0 && run.zone === (ev.zone ?? 0)) { st = '지금 열림'; cls = 'open'; }
+    return known
+      ? `<li class="${cls}"><b>${d0}~${d1}일</b><span>${(ev.zone ?? 0) + 1}구역 · ${ev.title}</span><em>${st}</em></li>`
+      : `<li class="unknown ${cls}"><b>? ? ?</b><span>아직 모르는 일 · ${(ev.zone ?? 0) + 1}구역</span><em>${cls === 'past' ? '지나감' : ''}</em></li>`;
+  });
+  return `<h4>百日 달력 <small>오늘 第 ${run.day} 日 · 그날 밤까지 ${daysLeft(run)}일</small></h4>
+    <ul>${rows.join('')}<li class="night"><b>100일</b><span>그날 밤 · 청운객잔</span><em></em></li></ul>
+    <p>한 번 본 일은 다음 생에도 날짜를 기억한다.</p>`;
 }
 
 export function hideMap() {

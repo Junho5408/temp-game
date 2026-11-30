@@ -24,6 +24,8 @@ export function createMeta() {
     lastEnd: null, // 직전 생이 끝난 방식: death(전투에서 쓰러짐) · abandon(포기) · normal(일반 엔딩) · true(진엔딩)
     pendingEnding: null, // 아직 끝까지 보지 못한 엔딩 { kind: 'true'|'normal', floor, battlesWon, deck, gold } — BUG-030
     routeStats: {}, // 세력별 { runs, bestZone, wins }
+    foes: [], // 싸워 본 고수·두목 (그림 키) — 다음 생에 그다음 수까지 보임 (11-C)
+    dated: [], // 본 적 있는 날짜 사건 id — 다음 생 달력에 날짜와 함께 (11-C)
   };
 }
 
@@ -45,6 +47,8 @@ export function parseMeta(text) {
     for (const k of Object.keys(base.clears)) meta.clears[k] = count(data.clears?.[k]);
     meta.memories = [...new Set(strList(data.memories).filter((id) => CARDS[id]))];
     meta.clues = [...new Set(strList(data.clues))];
+    meta.foes = [...new Set(strList(data.foes))];
+    meta.dated = [...new Set(strList(data.dated))];
     meta.met = {};
     for (const [k, v] of Object.entries(data.met && typeof data.met === 'object' ? data.met : {})) {
       if (Number.isInteger(v) && v > 0) meta.met[k] = v;
@@ -164,4 +168,17 @@ export function validateLoadout(meta, ids, upcoming = 0) {
 export function meetNpc(meta, id) {
   meta.met[id] = (meta.met[id] ?? 0) + 1;
   return meta.met[id];
+}
+
+// 회귀 지식 (11-C): 새로 알게 된 것만 더하고, 더한 게 있으면 true
+export function learnAll(meta, key, ids) {
+  const list = meta[key] ?? (meta[key] = []);
+  let added = false;
+  for (const id of ids ?? []) {
+    if (typeof id === 'string' && !list.includes(id)) {
+      list.push(id);
+      added = true;
+    }
+  }
+  return added;
 }
