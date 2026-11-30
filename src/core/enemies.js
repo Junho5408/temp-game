@@ -266,7 +266,7 @@ Object.assign(ENEMIES, {
   },
   bloodElder: {
     name: '위극', title: '혈마 장로', art: 'boss-blood-elder', tier: 'boss',
-    maxHp: 250, traits: ['drain'],
+    maxHp: 270, traits: ['drain'], // 250 → 270 (정파 3구역 돌파 64% → 기준 60% 아래로)
     clue: 'traitor',
     pattern: [
       { name: '혈마장', damage: 15 },

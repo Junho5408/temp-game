@@ -27,6 +27,7 @@ const N = Number(arg('n', 400));
 const FACTION = arg('faction', 'orthodox'); // 세력 루트 (routes.js)
 const CLS = arg('cls', 'sword'); // 계열 (8-A)
 const TRUE_RUN = arg('true', '0') === '1'; // 1 이면 진엔딩 판 (세 길의 단서를 다 모은 회귀 — 귀면 뒤 백리현)
+const SMART = arg('smart', '0') === '1'; // 1 이면 반격 자세에 초식을 넣지 않음 (끝낼 수 있을 때만) — 사람에 가까운 판단 비교용
 const RUN = arg('run', new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19));
 const OUT = path.join(ROOT, 'qa-output', RUN, 'balance');
 fs.mkdirSync(OUT, { recursive: true });
@@ -102,6 +103,10 @@ function autoBattle(b) {
     while (played && b.phase === 'player') {
       played = false;
       for (const c of [...b.hand].sort((x, y) => score(y, attacking, b) - score(x, attacking, b))) {
+        if (SMART && b.enemy.status.counter > 0) {
+          const cs = cardStats(c);
+          if (cs.type === 'attack' && cardPreviewDamage(b, cs) * cardHits(b, cs) < b.enemy.hp) continue;
+        }
         if (playCard(b, c.uid)) { played = true; break; }
       }
     }
@@ -137,6 +142,7 @@ for (let seed = 1; seed <= N; seed++) {
       stats.battles++;
       bump(stats.enemies, id, 'fights');
       bump(stats.enemies, id, 'hpLost', before - run.hp);
+      bump(stats.enemies, id, 'hpIn', before);
       bump(stats.enemies, id, 'turns', b.turn);
       if (run.phase === 'defeat') bump(stats.enemies, id, 'deaths');
       if (run.phase === 'victory') stats.zoneClear[3]++;
@@ -184,7 +190,7 @@ const zones = [0, 1, 2, 3].map((z) => ({
 }));
 const enemies = Object.entries(stats.enemies).map(([id, e]) => ({
   id, name: ENEMIES[id].name, tier: ENEMIES[id].tier, fights: e.fights, avgHpLost: Math.round((e.hpLost / e.fights) * 10) / 10,
-  deathRate: pct(e.deaths ?? 0, e.fights), avgTurns: Math.round((e.turns / e.fights) * 10) / 10,
+  deathRate: pct(e.deaths ?? 0, e.fights), avgTurns: Math.round((e.turns / e.fights) * 10) / 10, avgHpIn: Math.round(((e.hpIn ?? 0) / e.fights) * 10) / 10,
 })).sort((a, b) => b.deathRate - a.deathRate);
 const baseClear = pct(stats.zoneClear[0], N);
 const cards = Object.entries(stats.cards).filter(([id]) => CARDS[id].rarity !== 'starter').map(([id, c]) => ({
