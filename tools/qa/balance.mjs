@@ -13,6 +13,7 @@ import {
   startPlayerTurn, playCard, endPlayerTurn, runEnemyTurn, intentPreview, useItem, cardPreviewDamage, cardHits, rulePreview,
 } from '../../src/core/battle.js';
 import { cardStats, CARDS } from '../../src/core/cards.js';
+import { autoBattle } from './bot-battle.mjs';
 import { createStats, statMaxHp } from '../../src/core/stats.js';
 import { ENEMIES } from '../../src/core/enemies.js';
 import { EVENTS } from '../../src/core/events.js';
@@ -49,30 +50,6 @@ function staticValue(c) {
   return (dmg + util - cost) / Math.max(0.7, c.cost);
 }
 
-function score(card, attacking, b) {
-  const c = cardStats(card);
-  const dmg = c.damage ? cardPreviewDamage(b, c) : 0;
-  const magi = b.player.magi ?? 0;
-  const curses = b.hand.filter((x) => CARDS[x.id].unplayable).length;
-  const knives = b.hand.filter((x) => x.uid !== card.uid && CARDS[x.id].thrown).length;
-  const v = dmg * cardHits(b, c)
-    + (c.burst ? b.enemy.status.poison * c.burst : 0) + (c.bribe ? (attacking ? 16 : 4) : 0)
-    + (c.magi ?? 0) * 1.5 + (c.purge ? curses * 5 : 0) + (c.magiDouble ? magi * 2 : 0)
-    + (c.poisonKeep ? 10 : 0) + (c.bloodSea ? 6 : 0) + (c.redraw ? 2 + knives * 4 : 0) + (c.throwAll ? knives * 5 : 0)
-    - (c.curse ?? 0) * 4 - (c.goldCost ?? 0) * 0.2
-    + (c.power ? Object.values(c.power).reduce((x, y) => x + y, 0) * 5 * Math.max(1, 6 - b.turn) : 0)
-    + (c.trap ? ((c.trap.damage ?? 0) + (c.trap.poison ?? 0) * 1.5 + (c.trap.weak ?? 0) * 3) * (attacking ? 1 : 0.4) : 0)
-    + (c.steal ? Math.min(c.steal, Math.max(0, b.enemy.status.strength)) * 6 + c.steal : 0)
-    // 검기 마무리는 다른 카드를 다 쓴 뒤에 (사람처럼) — 내공이 남고 다른 카드가 있으면 미룸
-    - (c.swordQi && b.hand.some((x) => x.uid !== card.uid && !CARDS[x.id].swordQi && !CARDS[x.id].unplayable && cardStats(x).cost <= b.player.energy - c.cost) ? 30 : 0) + (c.strength ?? 0) * 6 + (c.draw ?? 0) * 3 + (c.energy ?? 0) * 8
-    + (c.weak ?? 0) * (attacking ? 4 : 1.5) + (c.vulnerable ?? 0) * 3
-    + (c.evasion ?? 0) * (attacking ? 3 : 0.5) + (c.point ?? 0) * 0.7 + (c.insight ?? 0) * 6
-    + (c.poison ?? 0) * 1.5 + (c.gold ?? 0) * 0.3
-    - (c.hpCost ?? 0) * 0.8 + (c.lifesteal ? dmg * c.lifesteal : 0)
-    + (attacking ? (c.riposte ?? 0) * (b.enemy.intent.hits ?? 1) * 1.3 + Math.min(c.guard ?? 0, (b.enemy.intent.damage ?? 0) * (b.enemy.intent.hits ?? 1)) : 0);
-  return v / Math.max(1, c.cost);
-}
-
 const stats = {
   enemies: {}, // id → { fights, hpLost, deaths, turns }
   cards: {}, // id → { picked, inWinningDeck, inDeck }
@@ -92,55 +69,6 @@ const bump = (obj, key, field, n = 1) => {
   obj[key] ??= {};
   obj[key][field] = (obj[key][field] ?? 0) + n;
 };
-
-// 13단계 smart 봇: 화면에 보이는 응수 줄(rulePreview)만 읽고 판단 — 피해야 할 응수를 이 카드가 채우면 건너뜀
-function smartSkip(b, c) {
-  const cs = cardStats(c);
-  const attack = !!(cs.damage || cs.burst);
-  const lethal = attack && cardPreviewDamage(b, cs) * cardHits(b, cs) >= b.enemy.hp;
-  if (lethal) return false;
-  if (attack && b.enemy.status.counter > 0 && cs.type === 'attack') return true;
-  const rp = rulePreview(b);
-  if (rp.reacted) return false;
-  for (const r of rp.react) {
-    if (!r.live || r.met || r.hint !== 'avoid') continue;
-    if (r.key === 'attacks' && attack && r.now + 1 >= r.need) return true;
-    if (r.key === 'hits' && attack && r.now + cardHits(b, cs) >= r.need) return true;
-    if (r.key === 'skills' && !attack && r.now + 1 >= r.need) return true;
-    if (r.key === 'intoCounter' && attack && b.enemy.status.counter > 0) return true;
-    if (r.key === 'guardGte' && cs.guard && b.player.status.guard + cs.guard >= r.need) return true;
-    if (r.key === 'magiGte' && cs.magi && (b.player.magi ?? 0) + cs.magi >= r.need) return true;
-  }
-  return false;
-}
-
-function autoBattle(b) {
-  startPlayerTurn(b);
-  let guard = 0;
-  while (b.phase === 'player' && guard++ < 200) {
-    // 위급하면 행낭 물품 (회복·해독 먼저), 아니면 공격 물품은 아낌없이
-    for (let i = b.bag.length - 1; i >= 0; i--) {
-      const it = CONSUMABLES[b.bag[i]];
-      const low = b.player.hp < b.player.maxHp * 0.4;
-      if ((it.heal && low) || (it.cleanse && b.player.status.poison >= 4) || (!it.heal && !it.cleanse && low)) {
-        bump(stats.items, b.bag[i], 'used');
-        useItem(b, i);
-      }
-    }
-    const attacking = intentPreview(b).damage > 0;
-    let played = true;
-    while (played && b.phase === 'player') {
-      played = false;
-      for (const c of [...b.hand].sort((x, y) => score(y, attacking, b) - score(x, attacking, b))) {
-        if (SMART && smartSkip(b, c)) continue;
-        if (playCard(b, c.uid)) { played = true; break; }
-      }
-    }
-    if (b.phase !== 'player') break;
-    endPlayerTurn(b);
-    runEnemyTurn(b);
-  }
-}
 
 for (let seed = 1; seed <= N; seed++) {
   const run = createRun({ seed, faction: FACTION, cls: CLS });
@@ -180,7 +108,7 @@ for (let seed = 1; seed <= N; seed++) {
       const id = run.encounter.enemyId;
       const before = run.hp;
       const b = startEncounter(run);
-      autoBattle(b);
+      autoBattle(b, { smart: SMART, onItem: (id) => bump(stats.items, id, 'used') });
       finishBattle(run, b);
       stats.battles++;
       zb[run.zone] = (zb[run.zone] ?? 0) + 1;

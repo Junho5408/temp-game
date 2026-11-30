@@ -427,6 +427,64 @@ async function startLife(page) {
     return '';
   });
 
+  await check('F17', '관문·맹세·배우기: 흑도에서 배우기 → 녹림 산채 토벌(정파 맹세) → 화산이 열림', page, errors, dir, async () => {
+    // 저장을 만져 산채 앞 15일로 (그 전 길은 F16 이 봄)
+    const raw = await page.evaluate(() => localStorage.getItem('temp-game.run.v1'));
+    expect(!!raw, '저장 없음');
+    const base = JSON.parse(raw);
+    // F16 이 그날 밤까지 갔으므로, 새 판을 만들어 씀
+    await page.evaluate(() => localStorage.removeItem('temp-game.run.v1'));
+    await setSave(page, META_AFTER_PROLOGUE);
+    await page.click('#flow .title-actions .btn');
+    await page.waitForTimeout(500);
+    await skipDialogue(page);
+    await page.waitForSelector('#flow .select-grid', { timeout: 8000 });
+    await page.click('#flow .panel-actions .btn');
+    await page.waitForTimeout(400);
+    await skipDialogue(page);
+    await page.waitForTimeout(500);
+    const edit = async (patch) => {
+      await page.evaluate((p) => localStorage.setItem('temp-game.run.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('temp-game.run.v1')), ...p })), patch);
+      await page.reload();
+      await page.waitForTimeout(900);
+      await page.click('#flow .title-actions .btn');
+      await page.waitForTimeout(1200);
+    };
+    await edit({ place: 'heukdo', gold: 200, day: 12 });
+    const learn = await page.$('.place-act:has-text("배우기")');
+    expect(!!learn, '배우기 단추 없음');
+    await learn.click();
+    await page.waitForTimeout(700);
+    expect(await page.isVisible('#panel .card'), '배울 무공 후보 없음');
+    await page.click('#panel .card >> nth=0');
+    await page.waitForTimeout(600);
+    let r = await page.evaluate(() => ({ learned: window.__game.run.learned, phase: window.__game.run.phase }));
+    expect(r.learned.length === 1 && r.phase === 'place', JSON.stringify(r));
+    await edit({ place: 'bandit', day: 16, hp: 70 });
+    for (let i = 0; i < 12; i++) {
+      r = await page.evaluate(() => ({ phase: window.__game.run.phase, faction: window.__game.run.faction }));
+      if (r.faction) break;
+      if (r.phase === 'place') {
+        const g = await page.$('.place-act.gate:not([disabled])');
+        expect(!!g, '관문 단추 없음');
+        await g.click();
+        await page.waitForTimeout(800);
+        await skipDialogue(page);
+        await page.waitForTimeout(600);
+      } else if (r.phase === 'battle') await winBattle(page);
+      else if (r.phase === 'treasure' || r.phase === 'reward') {
+        const c = await page.$('#panel .card');
+        if (c) await c.click();
+        else await page.click('#panel .panel-actions .btn');
+        await page.waitForTimeout(500);
+      } else break;
+      await skipDialogue(page);
+    }
+    r = await page.evaluate(() => ({ faction: window.__game.run.faction, gates: window.__game.run.gates }));
+    expect(r.faction === 'orthodox' && r.gates.includes('huashan'), `맹세 ${JSON.stringify(r)}`);
+    return `base day ${base.day}`;
+  });
+
   await browser.close();
   server.close();
   const summary = { total: results.length, passed: results.filter((r) => r.ok).length, results };
