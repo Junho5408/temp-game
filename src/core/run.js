@@ -1,5 +1,6 @@
 // 한 판(런) 진행: 지도 이동, 칸별 처리, 보상, 휴식, 객잔, 기연
 // 전투 자체는 battle.js 가 맡고, 여기서는 전투 전후만 다룸.
+import { statBonusFx } from './stats.js';
 import { createBattle, PLAYER_MAX_HP } from './battle.js';
 import { CARDS, STARTER_DECK, canUpgrade, cardsByRarity } from './cards.js';
 import { ENEMIES, TRUE_BOSS } from './enemies.js';
@@ -447,6 +448,7 @@ export function startEncounter(run) {
     cls: run.cls ?? 'sword',
     foresight: foresightFor(run, run.encounter.enemyId),
     phase2Strength: run.encounter.p2Strength ?? 0,
+    bonusFx: statBonusFx(run.stats), // 15단계 능력치 (없거나 모두 10이면 null)
   });
 }
 

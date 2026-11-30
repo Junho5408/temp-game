@@ -13,6 +13,7 @@ import {
   startPlayerTurn, playCard, endPlayerTurn, runEnemyTurn, intentPreview, useItem, cardPreviewDamage, cardHits, rulePreview,
 } from '../../src/core/battle.js';
 import { cardStats, CARDS } from '../../src/core/cards.js';
+import { createStats, statMaxHp } from '../../src/core/stats.js';
 import { ENEMIES } from '../../src/core/enemies.js';
 import { EVENTS } from '../../src/core/events.js';
 import { CONSUMABLES, TREASURES } from '../../src/core/items.js';
@@ -28,6 +29,8 @@ const FACTION = arg('faction', 'orthodox'); // 세력 루트 (routes.js)
 const CLS = arg('cls', 'sword'); // 계열 (8-A)
 const TRUE_RUN = arg('true', '0') === '1'; // 1 이면 진엔딩 판 (세 길의 단서를 다 모은 회귀 — 귀면 뒤 백리현)
 const SMART = arg('smart', '0') === '1'; // 1 이면 반격 자세에 초식을 넣지 않음 (끝낼 수 있을 때만) — 사람에 가까운 판단 비교용
+// 15-A: 능력치를 고정해서 돌림 (예: --stats=body:30,power:25) — 능력치 → 승률 곡선 측정용
+const STATS = Object.fromEntries((arg('stats', '') || '').split(',').filter(Boolean).map((kv) => { const [k, v] = kv.split(':'); return [k, Number(v)]; }));
 const RUN = arg('run', new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19));
 const OUT = path.join(ROOT, 'qa-output', RUN, 'balance');
 fs.mkdirSync(OUT, { recursive: true });
@@ -141,6 +144,11 @@ function autoBattle(b) {
 
 for (let seed = 1; seed <= N; seed++) {
   const run = createRun({ seed, faction: FACTION, cls: CLS });
+  if (Object.keys(STATS).length) {
+    run.stats = createStats(STATS);
+    run.maxHp += statMaxHp(run.stats);
+    run.hp = run.maxHp;
+  }
   const picked = [];
   let steps = 0;
   stats.zoneEnter[0]++;

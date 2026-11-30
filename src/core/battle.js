@@ -94,6 +94,7 @@ export function createBattle({
   cls = 'sword',
   foresight = 0, // 회귀 지식 (11-C): 1 = 그다음 수까지 보임, 2 = 나를 죽인 적 — 허초도 안 속음
   phase2Strength = 0, // 인연 (12단계): 두목 2단계 기세 가감 (연화가 혈영대를 막으면 -2)
+  bonusFx = null, // 15단계 능력치 효과 (stats.js statBonusFx) — 보물 fx 와 같은 키로 더해짐
 } = {}) {
   const def = ENEMIES[enemyId];
   if (!def) throw new Error(`알 수 없는 적: ${enemyId}`);
@@ -122,13 +123,14 @@ export function createBattle({
     traps: [], // 깔아 둔 함정
     turnCards: 0, // 이번 턴에 쓴 카드 수 (검기)
     bag: [...bag], // 행낭 물품 id
+    bonusFx, // 15단계 능력치 효과
     treasures: new Set(treasures), // 보물 id
     player: {
       hp: playerHp,
       maxHp: playerMaxHp,
       energy: 0,
       maxEnergy: MAX_ENERGY + (treasures.includes('daeHwan') ? 1 : 0)
-        + treasures.reduce((a, id) => a + (TREASURES[id]?.fx?.maxEnergy ?? 0), 0),
+        + treasures.reduce((a, id) => a + (TREASURES[id]?.fx?.maxEnergy ?? 0), 0) + (bonusFx?.maxEnergy ?? 0),
       status: newStatus(),
       missStreak: 0,
       shield: treasures.includes('silkArmor'), // 천잠보의: 첫 일격 무효
@@ -188,13 +190,14 @@ const owns = (s, id) => s.treasures?.has(id);
 
 // 7-D 보물 공통 효과(fx): 가진 보물들의 fx[key] 합
 function tfx(s, key) {
-  let v = 0;
+  let v = s.bonusFx?.[key] ?? 0; // 능력치 효과도 같은 키로 (15단계)
   for (const id of s.treasures ?? []) v += TREASURES[id]?.fx?.[key] ?? 0;
   return v;
 }
 // 가진 보물들의 fx[key] 객체를 합침 ({ strength: 1 } + { strength: 1, evasion: 2 })
 function tfxObj(s, key) {
   const out = {};
+  for (const [k, v] of Object.entries(s.bonusFx?.[key] ?? {})) out[k] = (out[k] ?? 0) + v;
   for (const id of s.treasures ?? []) {
     for (const [k, v] of Object.entries(TREASURES[id]?.fx?.[key] ?? {})) out[k] = (out[k] ?? 0) + v;
   }
@@ -448,7 +451,8 @@ export function playerHitChance(s, c) {
 }
 
 export function playerEvasion(s) {
-  return Math.min(MAX_EVASION, s.player.status.evasion * EVASION_PER_STACK);
+  // 경공 + 능력치(신법)의 고정 회피 (15단계)
+  return Math.min(MAX_EVASION, s.player.status.evasion * EVASION_PER_STACK + (s.bonusFx?.evasionPct ?? 0));
 }
 
 // 적 공격의 명중률 (%)
@@ -594,7 +598,7 @@ function applyTreasureFx(s) {
     const fx = tfxObj(s, g);
     if (!Object.keys(fx).length) continue;
     for (const id of treasureFxIds(s, g)) emit(s, { type: 'treasure', id });
-    for (const k of ['strength', 'evasion', 'insight']) if (fx[k]) addStatus(s, 'player', k, fx[k]);
+    for (const k of ['strength', 'evasion', 'insight', 'guard']) if (fx[k]) addStatus(s, 'player', k, fx[k]);
     if (fx.magi) addMagi(s, fx.magi);
     if (fx.draw) s.pendingDraw = (s.pendingDraw ?? 0) + fx.draw;
     if (fx.energy) s.pendingEnergy = (s.pendingEnergy ?? 0) + fx.energy;
