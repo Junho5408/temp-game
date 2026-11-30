@@ -63,7 +63,10 @@ export function parseMeta(text) {
     meta.lastEnd = ['death', 'abandon', 'normal', 'true'].includes(data.lastEnd) ? data.lastEnd : null;
     const pe = data.pendingEnding;
     meta.pendingEnding = pe && typeof pe === 'object' && ['true', 'normal'].includes(pe.kind)
-      ? { kind: pe.kind, floor: count(pe.floor), battlesWon: count(pe.battlesWon), deck: count(pe.deck), gold: count(pe.gold) }
+      ? {
+        kind: pe.kind, floor: count(pe.floor), battlesWon: count(pe.battlesWon), deck: count(pe.deck), gold: count(pe.gold),
+        allies: strList(pe.allies).filter((id) => ['sooha', 'yeonhwa', 'boki'].includes(id)),
+      }
       : null;
     for (const [f, st] of Object.entries(data.routeStats && typeof data.routeStats === 'object' ? data.routeStats : {})) {
       if (st && typeof st === 'object') meta.routeStats[f] = { runs: count(st.runs), bestZone: count(st.bestZone), wins: count(st.wins) };
@@ -142,6 +145,7 @@ export function recordRunEnd(meta, run, { abandoned = false } = {}) {
   if (run.phase === 'victory') {
     meta.pendingEnding = {
       kind: run.trueWin ? 'true' : 'normal', floor: runFloor(run), battlesWon: run.battlesWon ?? 0, deck: run.deck?.length ?? 0, gold: run.gold ?? 0,
+      allies: [...(run.allies ?? [])], // 결말 조각 다시 보기 (12단계)
     };
   }
 }

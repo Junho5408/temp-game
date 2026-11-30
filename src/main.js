@@ -464,7 +464,7 @@ async function showStep() {
         saveRun();
         // 그림 없는 인물은 null (?? 로 넘기면 없는 그림 이름이 되어 멈춤 — 혈영대 막사도 같은 문제였음)
         const ART_OF = {
-          cultElder: 'foe-demonic-fist', bloodCamp: null,
+          cultElder: 'foe-demonic-fist', bloodCamp: null, rival: 'boss-rival',
           crane: null, scout: 'foe-demonic-assassin', advanceCart: 'npc-gangbro', bloodDrill: 'boss-gwimyeon', // 11단계 날짜 사건 (흰 학은 그림 없이)
         };
         const npcArt = Object.hasOwn(ART_OF, ev.npc) ? ART_OF[ev.npc] : `npc-${ev.npc}`;

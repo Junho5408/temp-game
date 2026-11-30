@@ -219,6 +219,7 @@ export function parseRun(text) {
     }
     run.day = Math.min(run.day, DAY_LIMIT + 10);
     run.nightBound = run.nightBound === true;
+    if (typeof run.bokiGift !== 'boolean') delete run.bokiGift;
     run.allies = Array.isArray(run.allies) ? run.allies.filter((id) => BOND_IDS.includes(id)) : [];
     run.pendingBonds = Array.isArray(run.pendingBonds) ? run.pendingBonds.filter((b) => b && BOND_IDS.includes(b.id) && Number.isInteger(b.n) && b.n > 0) : [];
     if (run.encounter && !Number.isFinite(run.encounter.p2Strength)) delete run.encounter.p2Strength;
@@ -615,7 +616,7 @@ function startNight(run, meta) {
     const fx = FINALE_EFFECT[id];
     if (fx.bossHp) run.encounter.scale.hp *= fx.bossHp;
     if (fx.phase2Strength) run.encounter.p2Strength = (run.encounter.p2Strength ?? 0) + fx.phase2Strength;
-    if (fx.item) addItem(run, fx.item);
+    if (fx.item) run.bokiGift = addItem(run, fx.item); // 행낭이 가득하면 false — 대사가 달라짐
   }
   run.phase = 'battle';
 }
