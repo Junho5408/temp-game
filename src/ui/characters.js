@@ -25,7 +25,7 @@ const NOTES = {
   'demonic-sword': '같은 얼굴(주인공) · 흰 도포에 붉은 깃·검은 띠, 검붉은 기운이 서린 검',
   'demonic-fist': '같은 얼굴(주인공) · 붉은 천을 감은 팔에 검은 쇠 권갑, 주먹에 검붉은 기운',
   'demonic-assassin': '같은 얼굴(주인공) · 검붉은 복면을 목에 내리고 검은 단검 두 자루',
-  'unorthodox-sword': '같은 얼굴(주인공) · 낡은 흰 도포에 황토 깃, 외날 도 (임시: 얼굴 시트의 서 있는 그림)',
+  'unorthodox-sword': '같은 얼굴(주인공) · 낡은 흰 도포에 황토 깃, 외날 도',
   'unorthodox-fist': '같은 얼굴(주인공) · 소매를 뜯은 흰 옷, 붕대 감은 주먹, 새끼줄 띠',
   'unorthodox-assassin': '같은 얼굴(주인공) · 갈색 복면을 목에 내리고 가슴에 비도 띠, 곡단검 두 자루',
 };
@@ -35,12 +35,12 @@ const SPRITES = {
   'orthodox-sword': { image: 'assets/characters/orthodox-sword.webp', footX: 0.4073, attack: { image: 'assets/characters/orthodox-sword-attack.webp', footX: 0.4061, scale: 0.88 } },
   'orthodox-fist': { image: 'assets/characters/orthodox-fist.webp', footX: 0.4856, attack: { image: 'assets/characters/orthodox-fist-attack.webp', footX: 0.4909 } },
   'orthodox-assassin': { image: 'assets/characters/orthodox-assassin.webp', footX: 0.508, attack: { image: 'assets/characters/orthodox-assassin-attack.webp', footX: 0.4519 } },
-  'demonic-sword': { image: 'assets/characters/demonic-sword.webp', footX: 0.6196 },
-  'demonic-assassin': { image: 'assets/characters/demonic-assassin.webp', footX: 0.5228, face: { size: 0.29 } },
-  'unorthodox-sword': { image: 'assets/characters/unorthodox-sword.webp', footX: 0.6678 },
+  'demonic-sword': { image: 'assets/characters/demonic-sword.webp', footX: 0.6196, attack: { image: 'assets/characters/demonic-sword-attack.webp', footX: 0.4194 } },
+  'demonic-assassin': { image: 'assets/characters/demonic-assassin.webp', footX: 0.5228, face: { size: 0.29 }, attack: { image: 'assets/characters/demonic-assassin-attack.webp', footX: 0.4638 } },
+  'unorthodox-sword': { image: 'assets/characters/unorthodox-sword.webp', footX: 0.4124, attack: { image: 'assets/characters/unorthodox-sword-attack.webp', footX: 0.4327 } },
   'unorthodox-fist': { image: 'assets/characters/unorthodox-fist.webp', footX: 0.4995, attack: { image: 'assets/characters/unorthodox-fist-attack.webp', footX: 0.4536, scale: 0.85 } },
   'unorthodox-assassin': { image: 'assets/characters/unorthodox-assassin.webp', footX: 0.4988, face: { size: 0.29 }, attack: { image: 'assets/characters/unorthodox-assassin-attack.webp', footX: 0.6347 } },
-  'demonic-fist': { image: 'assets/characters/demonic-fist.webp', footX: 0.4562 },
+  'demonic-fist': { image: 'assets/characters/demonic-fist.webp', footX: 0.4562, attack: { image: 'assets/characters/demonic-fist-attack.webp', footX: 0.4554 } },
 };
 
 // 공격 이펙트 색 (검기/권경/암기)
@@ -218,7 +218,7 @@ for (const [key, f] of Object.entries(FOES)) {
   };
 }
 
-// 주인공 그림: 같은 얼굴로 새로 그린 것 (9칸 모두. 사파 검객은 얼굴 시트에서 자른 임시 그림)
+// 주인공 그림: 같은 얼굴로 새로 그린 것 (9칸 모두, 공격 자세 attack 그림도 9칸 — Canva 생성)
 export const HERO_READY = new Set(['orthodox-sword', 'orthodox-fist', 'orthodox-assassin', 'unorthodox-sword', 'unorthodox-fist', 'unorthodox-assassin', 'demonic-sword', 'demonic-fist', 'demonic-assassin']);
 export function heroArt(faction, cls) {
   const key = `${faction}-${cls}`;
