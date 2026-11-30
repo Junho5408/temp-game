@@ -112,11 +112,12 @@ export function startNewRun(meta) {
   meta.runs += 1;
 }
 
-export function recordRunEnd(meta, run) {
+// abandoned: 이어하지 않고 버린 판 — 전투 중 저장이어도 그 적에게 쓰러진 것이 아님 (BUG-074)
+export function recordRunEnd(meta, run, { abandoned = false } = {}) {
   meta.bestFloor = Math.max(meta.bestFloor, runFloor(run));
   if (run.phase === 'defeat') {
     meta.deaths += 1;
-    meta.lastDeath = run.encounter?.enemyId ?? null;
+    meta.lastDeath = abandoned ? null : run.encounter?.enemyId ?? null;
   }
   if (run.phase === 'victory') meta.lastDeath = null;
   meta.lastEnd = run.phase === 'victory' ? (run.trueWin ? 'true' : 'normal') : (meta.lastDeath ? 'death' : 'abandon');

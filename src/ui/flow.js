@@ -66,6 +66,8 @@ export function renderTitle(meta, {
 export function renderRecord(meta, onBack) {
   const el = overlay();
   el.classList.add('flow-panel');
+  // 저장에 있는 단서 중 아는 것만 (모르는 id·HTML 은 보여 주지 않음 — BUG-072)
+  const knownClues = meta.clues.filter((id) => Object.hasOwn(CLUES, id));
   el.innerHTML = `
     <div class="panel-box record">
       <h2>회귀의 기록</h2>
@@ -90,8 +92,8 @@ export function renderRecord(meta, onBack) {
       <p class="truth">${Object.entries(TRUE_CLUES).map(([f, id]) => `<span class="${meta.clues.includes(id) ? 'got' : ''}">${ROUTES[f].name}: ${meta.clues.includes(id) ? CLUES[id].title : '? ? ?'}</span>`).join('')}</p>
       ${meta.clears.trueEnd ? `<p class="truth-done">진엔딩 ${meta.clears.trueEnd}번 — ${CLUES.traitorName.title}</p>` : ''}
       <h3>알아낸 단서</h3>
-      ${meta.clues.length
-    ? `<ul class="clue-list">${meta.clues.map((id) => `<li><b>${CLUES[id]?.title ?? id}</b><span>${CLUES[id]?.text ?? ''}</span></li>`).join('')}</ul>`
+      ${knownClues.length
+    ? `<ul class="clue-list">${knownClues.map((id) => `<li><b>${CLUES[id].title}</b><span>${CLUES[id].text ?? ''}</span></li>`).join('')}</ul>`
     : '<p class="panel-sub">아직 없다. 그날 밤의 일은 여전히 안개 속이다.</p>'}
       <div class="panel-actions"></div>
     </div>`;

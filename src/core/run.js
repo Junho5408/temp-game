@@ -187,6 +187,17 @@ export function parseRun(text) {
         && ({ card: CARDS, item: CONSUMABLES, treasure: TREASURES }[it.kind] ?? {})[it.id] && finiteNum(it.price)),
     }[run.phase];
     if (need && !need()) return null;
+    // BUG-073: 보상 물품·카드 번호·제거 비용도 바로잡음
+    if (run.reward && run.reward.item != null && !Object.hasOwn(CONSUMABLES, run.reward.item)) run.reward.item = null;
+    const uids = new Set();
+    for (const c of run.deck) {
+      if (!Number.isInteger(c.uid) || uids.has(c.uid)) c.uid = null;
+      else uids.add(c.uid);
+    }
+    let next = Math.max(0, ...uids) + 1;
+    for (const c of run.deck) if (c.uid === null) c.uid = next++;
+    if (!Number.isInteger(run.nextUid) || run.nextUid < next) run.nextUid = next;
+    if (!finiteNum(run.removeCost)) run.removeCost = REMOVE_COST_START;
     attachRng(run);
     return run;
   } catch {
@@ -576,7 +587,7 @@ export function buyCard(run, index) {
 
 // 카드 제거는 객잔 한 번에 한 장, 쓸수록 비싸짐
 export function removeCard(run, uid) {
-  if (run.phase !== 'shop' || run.shop.removed || run.gold < run.removeCost) return false;
+  if (run.phase !== 'shop' || run.shop.removed || !Number.isFinite(run.removeCost) || !(run.gold >= run.removeCost)) return false;
   const idx = run.deck.findIndex((c) => c.uid === uid);
   if (idx < 0 || run.deck.length <= 5) return false;
   run.gold -= run.removeCost;
