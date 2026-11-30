@@ -21,8 +21,9 @@ import { DAY_LIMIT, daysLeft } from './core/calendar.js';
 import {
   PROLOGUE_INTRO, PROLOGUE_AFTER_THUG, PROLOGUE_DEATH, TUTORIAL_1_HINTS, TUTORIAL_2_HINTS,
   wakeLines, deathLines, CLUES, battleIntro, battleOutro, npcIntro,
-  trueBridgeLines, trueEndingLines, ENDING, SPEAKERS, endingFragments, finaleLines, withFragments,
+  trueBridgeLines, SPEAKERS, endingFragments, finaleLines, endingScene,
   worldStartLines, worldNightfallLines, villageLines, worldZoneName, gateLines,
+  actLines, ACT_LATE_LIMIT, RAIN_DAY, RAIN_LINES, placeLines,
 } from './story/script.js';
 import { PLACES } from './core/world.js';
 import { travel, trainMany, rest, openShop } from './core/travel.js';
@@ -149,8 +150,9 @@ async function replayEnding() {
   const pe = meta.pendingEnding;
   scene.setBackground('inn');
   setScreen('story');
-  const r = { allies: pe.allies ?? [] }; // 엔딩 다시 보기: 그 판에 함께한 이들 (12단계)
-  await playDialogue(pe.kind === 'true' ? withFragments(trueEndingLines(meta.clues), 'true', meta, r) : withFragments(ENDING, 'normal', meta, r));
+  // 엔딩 다시 보기: 그 판에 함께한 이들 (12단계), 편·능력치 (17-C 편 없는 생·이번 생의 이름)
+  const r = { allies: pe.allies ?? [], mode: pe.mode ?? undefined, faction: pe.faction ?? null, stats: pe.stats ?? undefined };
+  await playDialogue(endingScene(pe.kind, meta, r));
   setScreen('panel');
   renderEnd({
     phase: 'victory', trueWin: pe.kind === 'true', floor: pe.floor, battlesWon: pe.battlesWon, deck: { length: pe.deck }, gold: pe.gold,
@@ -282,6 +284,7 @@ async function beginLife() {
       // 회귀 지식 (11-C): 싸워 본 적·나를 죽인 적·본 적 있는 날짜 사건
       knownFoes: meta.foes, nemesis: ENEMIES[meta.lastDeath]?.art ?? null, knownDated: meta.dated,
       knownGates: meta.gates, knownRoads: meta.roads, // 16단계 회귀 지식: 넘어 본 관문·걸어 본 길
+      knownPlaces: meta.places, // 17-C: 지난 생에 와 본 곳 (장소 첫 대사 first/known — 도착하면 meta.places 가 바뀌므로 스냅숏)
     });
     applyZoneLook();
     startZone();
@@ -352,7 +355,19 @@ async function showStep() {
   if (run.phase !== 'place') hideWorld();
   if (run.phase !== 'battle') scene.clearEnemy();
   switch (run.phase) {
-    case 'place':
+    case 'place': {
+      // 17-C: 관문을 다 넘은 대사(done) → 그믐 → 비 → 장소 첫 대사. 본 것은 대사 전에 run 에 적고 저장 (새로고침해도 한 번)
+      const lines = [];
+      if (run.gateJustDone) {
+        lines.push(...gateLines(run.gateJustDone, meta, run, 'done'));
+        run.gateJustDone = null;
+      }
+      lines.push(...arrivalLines());
+      if (lines.length) {
+        saveRun();
+        setScreen('story');
+        await playDialogue(lines);
+      }
       setScreen('map');
       renderWorld(run, worldHandlers());
       if (run.gateNotes?.length) {
@@ -365,32 +380,10 @@ async function showStep() {
       }
       if (learnAll(meta, 'places', [run.place])) saveMeta(); // 가 본 곳 (회귀 지식)
       break;
+    }
     case 'learn':
       setScreen('panel');
       renderLearn(run, (i) => { chooseLearn(run, i); show(); }, cardFace);
-      break;
-    case 'place':
-      setScreen('map');
-      renderWorld(run, worldHandlers());
-      if (run.gateNotes?.length) {
-        // 관문 소식 (입상·맹세·쫓겨남) — 한 번 보여 주고 비움
-        const notes = run.gateNotes;
-        run.gateNotes = [];
-        saveRun();
-        notes.forEach((t, i) => setTimeout(() => showBanner(t, '#f2c14e', 2000), i * 1400));
-        if (learnAll(meta, 'gates', run.gatesDone)) saveMeta(); // 넘어 본 관문 (회귀 지식: 지름길)
-      }
-      if (learnAll(meta, 'places', [run.place])) saveMeta(); // 가 본 곳 (회귀 지식)
-      break;
-    case 'learn':
-      setScreen('panel');
-      renderLearn(run, (i) => { chooseLearn(run, i); show(); }, cardFace);
-      break;
-    case 'map':
-      setScreen('map');
-      renderMap(run, (id) => {
-        if (enterNode(run, id)) show();
-      });
       break;
     case 'battle': {
       if (run.encounter.bridge) {
@@ -415,13 +408,13 @@ async function showStep() {
       // 그날 밤 귀면 앞: 인연이 함께하는 조각 (12단계 finaleLines)
       const intro = enemyId === 'gwimyeon' && run.encounter.final
         ? finaleLines(meta, { allies: run.allies ?? [], giftKept: run.bokiGift !== false })
-        : battleIntro(enemyId, known);
+        : battleIntro(enemyId, known, meta, run);
       if (enemyId === 'gwimyeon' && (run.allies ?? []).includes('sooha') && !meta.met?.soohaNamed) {
         // 그날 밤 함께 싸우며 이름을 밝혔음 (12단계)
         meta.met.soohaNamed = 1;
         saveMeta();
       }
-      if (intro) {
+      if (intro?.length) {
         // "쾅―" 으로 시작하는 줄이 있으면 그 순간 적이 들이닥침
         const burst = intro.findIndex((l) => l.text.startsWith('쾅'));
         scene.clearEnemy();
@@ -479,8 +472,8 @@ async function showStep() {
       // 진엔딩 판: 귀면이 쓰러지면 일반 엔딩 대신 백리현 등장 장면 (다음 전투 시작에서 — encounter.bridge)
       const outro = result !== 'won' ? null
         : enemyId === 'gwimyeon' && run.trueEnding ? null
-          : enemyId === 'baekri' ? withFragments(trueEndingLines(meta.clues), 'true', meta, run) // 결말 조각 (12단계)
-            : enemyId === 'gwimyeon' ? withFragments(battleOutro(enemyId, known), 'normal', meta, run)
+          : enemyId === 'baekri' ? endingScene('true', meta, run) // 결말 조각 (12단계)·이번 생의 이름 (17-C)
+            : enemyId === 'gwimyeon' ? endingScene('normal', meta, run) // 편 없는 생 변주 (17-C)
               : battleOutro(enemyId, known);
       if (outro) {
         setScreen('story');
@@ -546,7 +539,7 @@ async function showStep() {
     case 'nightfall':
       // 100일: 남은 칸을 건너뛰고 이 구역 두목 → 이기면 그날 밤 (11단계, BUG-082). 중원 지도 판은 곧장 청운객잔
       setScreen('story');
-      await playDialogue(worldNightfallLines());
+      await playDialogue(worldNightfallLines(run));
       beginNight(run, meta);
       applyZoneLook();
       saveRun();
@@ -568,6 +561,33 @@ async function showStep() {
   }
 }
 
+// ── 17-C: 장소에 닿을 때 대사 — 그믐 → 비 → 장소 첫 대사 ─────────────────────────
+// 본 것은 run 에 바로 적음 (부르는 쪽이 대사 전에 saveRun)
+const MOON_DAYS = [12, 41, 71];
+function arrivalLines() {
+  const lines = [];
+  run.moons ??= [];
+  // 그믐: 아직 안 본 것 가운데 오늘까지 온 가장 늦은 하나만. 너무 늦게 닿았으면 건너뜀. 나머지는 본 것으로
+  const due = MOON_DAYS.filter((d) => d <= run.day && !run.moons.includes(d));
+  if (due.length) {
+    const d = Math.max(...due);
+    if (run.day - d <= ACT_LATE_LIMIT) lines.push(...actLines(d, run.faction, meta, run));
+    run.moons.push(...due);
+  }
+  // 비: 98일 시작, 99일에 처음 보면 「어제부터」. 100일은 nightfall 이 맡음
+  if (!run.rainSeen && (run.day === RAIN_DAY || run.day === RAIN_DAY + 1)) {
+    lines.push(...(run.day === RAIN_DAY ? RAIN_LINES.start : RAIN_LINES.late));
+    run.rainSeen = true;
+  }
+  // 장소: 이번 생 처음이면 (지난 생에 와 봤으면 known)
+  run.placesSeen ??= [];
+  if (!run.placesSeen.includes(run.place)) {
+    lines.push(...placeLines(run.place, run));
+    run.placesSeen.push(run.place);
+  }
+  return lines;
+}
+
 // ── 15단계 중원 지도 판: 장소에서 하는 일 ─────────────────────────
 function worldHandlers() {
   return {
@@ -578,6 +598,15 @@ function worldHandlers() {
       if (r.kind === 'ambush') showBanner(`길 위 습격! · ${r.days}일`, '#ff9a7a', 1400);
       else if (r.kind === 'event') showBanner(`길 위에서 · ${r.days}일`, '#f2c14e', 1200);
       else if (r.kind === 'arrive' || r.kind === 'story') showBanner(`${PLACES[to].name} · ${r.days}일`, '#f4ead8', 1100);
+      if (r.kind === 'story') {
+        // 닿자마자 이야기가 일어나도 그 앞에 그믐·비·장소 대사 (17-C)
+        const lines = arrivalLines();
+        if (lines.length) {
+          saveRun();
+          setScreen('story');
+          await playDialogue(lines);
+        }
+      }
       show();
     },
     onTrain: (id, times) => {

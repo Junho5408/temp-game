@@ -153,6 +153,63 @@ common += '## 단서 목록\n';
 for (const [id, c] of Object.entries(S.CLUES)) common += `- **${id}** · ${c.title} — ${c.text} _(얻는 곳: ${(clueSources[id] ?? ['없음']).join(', ')})_\n`;
 fs.writeFileSync(path.join(OUT, 'script-common.md'), common);
 
+// ── 중원 지도 판 (17-C): 첫날·장소·그믐·비·100일·마을·관문·편 없는 엔딩·이번 생의 이름 ─────────────────
+const WORLD_FACTIONS = [null, 'orthodox', 'unorthodox', 'demonic'];
+const FNAME = (f) => (f ? ROUTES[f].name : '무소속');
+const FRONTS = ['frontNorth', 'frontAlliance', 'frontCamp'];
+let world = '# 중원 지도 판 대본\n\n> 자동 추출 (tools/story/dump.mjs). 단서 없음 / 단서 모두 두 벌\n\n';
+world += `## 첫날 아침\n${lines('첫날 첫 생', S.worldStartLines({ worldRuns: 1 }))}\n${lines('첫날 다시', S.worldStartLines({ worldRuns: 4 }))}\n`;
+world += '## 장소 첫 대사 (처음 / 지난 생에 와 본 곳)\n';
+for (const [id, set] of Object.entries(S.PLACE_LINES)) {
+  world += `### ${id}\n${lines(`장소 ${id} 처음`, set.first)}${lines(`장소 ${id} 와 본 곳`, set.known)}\n`;
+}
+world += '## 그믐 (12·41·71일)\n';
+for (const day of [12, 41, 71]) {
+  for (const f of WORLD_FACTIONS) {
+    for (const [mname, m] of [['단서 없음', metaNone], ['단서 모두', metaAll]]) {
+      for (const front of day === 71 ? [false, true] : [false]) {
+        const run = createRun({ seed: 1, faction: f });
+        if (front) run.gatesDone.push(...FRONTS);
+        const where = `그믐 ${day}일 ${FNAME(f)} ${mname}${front ? ' 전선 넘음' : ''}`;
+        world += `### ${where}\n${lines(where, S.actLines(day, f, m, run))}\n`;
+      }
+    }
+  }
+}
+world += `## 비 (98·99일)\n${lines('비 98일', S.RAIN_LINES.start)}${lines('비 99일', S.RAIN_LINES.late)}\n`;
+world += '## 100일 · 넷째 그믐\n';
+for (const f of WORLD_FACTIONS) world += `### ${FNAME(f)}\n${lines(`100일 ${FNAME(f)}`, S.worldNightfallLines(createRun({ seed: 1, faction: f })))}\n`;
+{
+  const v = createRun({ seed: 1 });
+  v.day = 15;
+  world += `## 청운 마을 둘러보기 (15일)\n${lines('마을', S.villageLines(v))}\n`;
+}
+world += '## 관문 (처음 / 지난 생에 넘어 봄 / 다 넘음)\n';
+for (const id of Object.keys(S.GATE_LINES)) {
+  const fresh = createRun({ seed: 1 });
+  const known = createRun({ seed: 1, knownGates: [id] });
+  world += `### ${id}\n${lines(`관문 ${id} 시작`, S.gateLines(id, metaNone, fresh))}`;
+  world += `지난 생에 넘어 봄\n${lines(`관문 ${id} 시작(앎)`, S.gateLines(id, metaAll, known))}`;
+  world += `다 넘음 (단서 없음 / 모두)\n${lines(`관문 ${id} 끝`, S.gateLines(id, metaNone, fresh, 'done'))}${lines(`관문 ${id} 끝(단서)`, S.gateLines(id, metaAll, fresh, 'done'))}\n`;
+}
+world += '## 관문 전투 전 (관문 갈래)\n';
+for (const [enemyId, gate] of [['twinBlade', 'banditJoin'], ['nokrimRival', 'banditJoin'], ['gangLord', 'gangBoss'], ['rivalProdigy', 'cultTrial']]) {
+  const run = createRun({ seed: 1 });
+  run.encounter = { enemyId, gate };
+  world += `### ${enemyId} (${gate})\n${lines(`관문 전투 ${enemyId} 단서 없음`, S.battleIntro(enemyId, false, metaNone, run))}${lines(`관문 전투 ${enemyId} 단서`, S.battleIntro(enemyId, false, metaAll, run))}\n`;
+}
+{
+  const alone = createRun({ seed: 1 });
+  alone.allies = [];
+  world += `## 편 없는 생 · 일반 엔딩 (인연 조각 없음)\n${lines('편 없는 엔딩', S.endingScene('normal', metaNone, alone))}\n`;
+  const sworn = createRun({ seed: 1, faction: 'orthodox' });
+  sworn.allies = ['sooha'];
+  world += `## 정파 · 일반 엔딩 (진소하)\n${lines('정파 엔딩', S.endingScene('normal', metaNone, sworn))}\n`;
+}
+world += '## 이번 생의 이름\n';
+for (const [k, set] of Object.entries(S.LIFE_TITLES)) world += `- ${k}: ${Object.entries(set).map(([f, t]) => `${f} ${t}`).join(' · ')}\n`;
+fs.writeFileSync(path.join(OUT, 'script-world.md'), world);
+
 const errors = problems.filter((p) => p.level === 'error');
 fs.writeFileSync(path.join(OUT, 'checks.json'), JSON.stringify({ run: RUN, errors: errors.length, warnings: problems.length - errors.length, problems }, null, 2));
 console.log(`스토리 대본·검사 → ${path.relative(ROOT, OUT)}/`);

@@ -39,7 +39,21 @@ export const SPEAKERS = {
   baekri: { name: '백리현', art: 'boss-baekri', glyph: '鶴' },
   cultElder: { name: '혈공 장로', art: 'npc-cult-elder', glyph: '魔' },
   cultHerald: { name: '마교 집사', art: 'npc-cult-herald', glyph: '令' },
+  // ── 17단계 새 화자 (관문·문파 시험의 문지기) — 그림은 적 그림을 그대로 씀 (초안 GATE_SPEAKERS) ──
+  fallenMonk: { name: '혜광', art: 'foe-orthodox-fist', glyph: '僧' },
+  snakeWoman: { name: '여독사', art: 'foe-unorthodox-assassin', glyph: '蛇' },
+  hwasanElder: { name: '매향', art: 'foe-orthodox-sword', glyph: '梅' },
+  ironInstructor: { name: '석무', art: 'elite-iron-instructor', glyph: '卦' },
+  wudangElder: { name: '현진', art: 'foe-orthodox-sword', glyph: '太' },
+  namgungHeir: { name: '남궁호', art: 'foe-orthodox-sword', glyph: '帝' },
+  beggarElder: { name: '취개', art: 'npc-drunk-thug', glyph: '丐' },
+  haomunBoss: { name: '쥐꼬리', art: 'foe-unorthodox-assassin', glyph: '鼠' },
+  tangHeir: { name: '당소', art: 'foe-orthodox-assassin', glyph: '唐' },
+  diancangSword: { name: '사마령', art: 'foe-unorthodox-sword', glyph: '風' },
+  ronin: { name: '마철', art: 'foe-unorthodox-sword', glyph: '浪' },
 };
+// 17단계 새 화자 id (테스트·도구용)
+export const GATE_SPEAKER_IDS = ['fallenMonk', 'snakeWoman', 'hwasanElder', 'ironInstructor', 'wudangElder', 'namgungHeir', 'beggarElder', 'haomunBoss', 'tangHeir', 'diancangSword', 'ronin'];
 
 // ── 프롤로그 ─────────────────────────
 export const PROLOGUE_INTRO = [
@@ -549,8 +563,8 @@ export function zone1Start(meta, faction = 'orthodox') {
   return lines;
 }
 
-// 고수·두목 전투 전 (known = 그 적의 단서를 이미 알고 있음)
-export function battleIntro(enemyId, known) {
+// 고수·두목 전투 전 (known = 그 적의 단서를 이미 알고 있음). meta·run 은 관문 갈래·단서 갈래 (17-C)
+export function battleIntro(enemyId, known, meta = {}, run = null) {
   switch (enemyId) {
     case 'oneEye':
       return [
@@ -583,10 +597,13 @@ export function battleIntro(enemyId, known) {
           { who: 'spy', text: '마지막 비무요. 손속에 사정은 두지 않겠소.' },
         ];
     case 'twinBlade':
+      if (run?.encounter?.gate === 'banditJoin') {
+        return [{ who: 'twinBlade', text: '식구 자리를 넘보는 놈이 또 왔군. 칼 두 자루면 충분하다!' }];
+      }
       return [{ who: 'twinBlade', text: '맹의 개가 하나 더 왔군. 칼 두 자루면 충분하다!' }];
-    case 'poisonKing':
+    case 'poisonKing': // 독사방 길목·옛 산채 둘 다
       return [
-        { who: 'poisonKing', text: '숨 쉬는 것도 조심하게. 이 산채의 공기엔 내 독이 섞여 있으니까.' },
+        { who: 'poisonKing', text: '숨 쉬는 것도 조심하게. 여기 공기엔 내 독이 섞여 있으니까.' },
       ];
     case 'nokrimKing':
       return known
@@ -622,16 +639,32 @@ export function battleIntro(enemyId, known) {
       return [
         { who: 'narr', text: '도박장 이층. 금니를 번뜩이며 곰방대를 문 사내가 웃는다.' },
         { who: 'gangLord', text: '내 골목을 이렇게 시끄럽게 만든 놈이 너냐. 배짱 하나는 마음에 드는군.' },
-        { who: 'me', text: '청운객잔. 그 주인장이 누구한테 돈을 빌렸지?' },
-        { who: 'gangLord', text: '크크. 그걸 알고 싶으면 내 목부터 가져가 봐라!' },
+        // innkeeper 를 모르면 객잔 주인의 빚을 묻지 않는다 (흑도 맹주 관문은 8일부터, 누구나)
+        ...(knows(meta, 'innkeeper')
+          ? [
+            { who: 'me', text: '청운객잔. 그 주인장이 누구한테 돈을 빌렸지?' },
+            { who: 'gangLord', text: '크크. 그걸 알고 싶으면 내 목부터 가져가 봐라!' },
+          ]
+          : [
+            { who: 'me', text: '흑도 맹주의 눈도장. 그거 하나 받으러 왔다.' },
+            { who: 'gangLord', text: '크크. 내 눈도장은 주먹으로 찍는다. 와 봐라!' },
+          ]),
       ];
     case 'nokrimRival':
+      if (run?.encounter?.gate === 'banditJoin') {
+        return [
+          { who: 'nokrimKing', text: '말단 서열전을 다 쓸고 총채주 앞까지 왔어? 크하하, 배짱은 인정하마!' },
+          { who: 'me', text: '술 한 사발 받으러 왔다.' },
+        ];
+      }
       return [
         { who: 'nokrimKing', text: '흑도에서 굴러먹던 놈이 녹림 총채주 자리를 넘봐? 크하하, 배짱은 인정하마!' },
         { who: 'me', text: '자리는 관심 없다. 산채들이 그날 밤까지 내 말을 들으면 된다.' },
       ];
-    case 'patrolCaptain':
-      return [{ who: 'patrolCaptain', text: '사파 잡배가 맹의 문턱을 넘다니. 여기서 끝이다.' }];
+    case 'patrolCaptain': // 비영각 시험(무소속·정 편)에선 GATE_LINES.allianceTest 가 말함
+      return run?.mode === 'world' && run.faction !== 'unorthodox'
+        ? []
+        : [{ who: 'patrolCaptain', text: '사파 잡배가 맹의 문턱을 넘다니. 여기서 끝이다.' }];
     case 'allianceElder':
       return known
         ? [
@@ -648,8 +681,16 @@ export function battleIntro(enemyId, known) {
       return [
         { who: 'narr', text: '서열전 마지막 비무대. 붉은 끈으로 머리를 묶은 여인이 곡도를 늘어뜨리고 서 있다.' },
         { who: 'rival', text: '이름도 없는 떠돌이가 여기까지? 서열 1위 자리는 그렇게 싸지 않아.' },
-        { who: 'me', text: '자리는 필요 없다. 혈영대를 누가 움직이는지만 알면 된다.' },
-        { who: 'rival', text: '…혈영대? 흥, 그건 이기고 나서 물어봐.' },
+        // 서열전은 30일부터 무소속도 → mask 없이 「혈영대」를 말하지 않음
+        ...(knows(meta, 'mask')
+          ? [
+            { who: 'me', text: '자리는 필요 없다. 혈영대를 누가 움직이는지만 알면 된다.' },
+            { who: 'rival', text: '…혈영대? 흥, 그건 이기고 나서 물어봐.' },
+          ]
+          : [
+            { who: 'me', text: '자리는 필요 없다. 그날 밤 가면 쓴 놈들이 어디서 왔는지만 알면 된다.' },
+            { who: 'rival', text: '…가면? 흥, 그건 이기고 나서 물어봐.' },
+          ]),
       ];
     case 'gangLordD':
       return [
@@ -775,6 +816,7 @@ export function battleOutro(enemyId, known) {
 const knows = (meta, id) => (meta.clues ?? []).includes(id);
 const soohaWho = (meta) => ((meta.met?.soohaNamed ?? 0) > 0 ? 'soohaNamed' : 'sooha');
 const think = (text) => ({ who: 'me', text, thought: true });
+const narr = (text) => ({ who: 'narr', text });
 
 const DATED_INTRO = {
   // 정파 1구역 · 귀빈석의 흰 학
@@ -793,7 +835,7 @@ const DATED_INTRO = {
   soohaOrder: (n, meta) => {
     const who = soohaWho(meta);
     return [
-      { who: 'narr', text: '토벌대가 산채 셋을 치고 쉬는 밤. 젖은 장작 연기 사이로 말발굽 소리가 났다.' },
+      { who: 'narr', text: '맹 사람들이 쉬는 밤. 젖은 장작 연기 사이로 말발굽 소리가 났다.' },
       who === 'soohaNamed'
         ? think('(진소하에게 온 전령이다. 비 오는 그 밤까지 두 달이 채 안 남았다… 무슨 명일까.)')
         : think('(흰 옷의 순찰사에게 온 전령이다. 나처럼 흰 옷이군.)'),
@@ -810,18 +852,18 @@ const DATED_INTRO = {
   ],
   // 사파 1구역 · 쇠빗장 심부름
   bokiErrand: (n, meta) => [
-    { who: 'narr', text: '흑도 골목 끝 대장간. 망치 소리 사이로 귀에 익은 수다가 들린다.' },
-    { who: 'boki', text: '아저씨, 좀 깎아 주세요! 저 청운객잔 점소이예요. 산길 끝 그 객잔이요! 국수 맛있는 데!' },
+    { who: 'narr', text: '골목 끝 대장간. 망치 소리 사이로 귀에 익은 수다가 들린다.' },
+    { who: 'boki', text: '아저씨, 좀 깎아 주세요! 저 청운객잔 점소이예요. 국수 맛있는 데요!' },
     n <= 1
       ? think('(복이다. 그날 밤 내게 국수를 권하던. …지금은 나를 모른다.)')
       : think('(복이. 이번 생에도 이맘때 빗장을 사러 왔군.)'),
-    { who: 'boki', text: '어, 손님 흰 옷이네요? 흑도 골목에서 흰 옷은 엄청 눈에 띄어요. 아, 칭찬이에요!' },
+    { who: 'boki', text: '어, 손님 흰 옷이네요? 이런 데서 흰 옷은 엄청 눈에 띄어요. 아, 칭찬이에요!' },
     ...(knows(meta, 'innkeeper') ? [think('(쇠빗장. 객잔 앞문을 잠글 물건이다.)')] : []),
     ...(knows(meta, 'advance') ? [think('(주인은 벌써 선금을 기다리고 있겠지. 서른 날쯤 뒤면 그 수레가 온다.)')] : []),
   ],
   // 사파 2구역 · 선금 수레
   advanceCart: (n, meta) => [
-    { who: 'narr', text: '녹림 깃발을 꽂은 산채 망루. 졸개가 침을 뱉으며 아래 길을 가리켰다.' },
+    { who: 'narr', text: '산채로 이어지는 길목. 흑도 졸개가 침을 뱉으며 아래 길을 가리켰다.' },
     { who: 'gangBro', text: '저 수레 말입죠. 돈놀이하는 전장(錢莊) 거라 손대면 뒤탈 난다고, 산채마다 그냥 보낸답니다.' },
     knows(meta, 'advance') ? think('(그 선금 수레다. 이번 생에도 이날, 이 길로 지난다.)')
       : knows(meta, 'innkeeper') ? think('(청운객잔 주인 앞… 그 밤은 아직 쉰 날 안팎 남았는데, 문 잠그는 값이 벌써 길 위에 있다.)')
@@ -852,19 +894,19 @@ const DATED_INTRO = {
     const who = soohaWho(meta);
     const seen = (run?.seenEvents ?? []).includes('soohaCaptive');
     return [
-      { who: 'narr', text: '결전이 한창인 날. 혈영대 전령이 진영마다 같은 말을 외치고 다닌다.' },
+      { who: 'narr', text: '싸움이 한창인 날. 혈영대 전령이 진영마다 같은 말을 외치고 다닌다.' },
       { who: 'assassin', text: '흰 옷에 검을 찬 자를 보면 알려라! 베지는 말고, 어디로 가는지만!' },
       { who: 'assassin', text: '…흰 옷? 아, 서열 1위 나리시군. 실례했습니다.' },
       { who: 'me', text: '…됐다.' },
       who === 'soohaNamed'
         ? think('(베지 말라고? …저 흰 옷은 진소하다. 놈들은 그를 그날 밤 객잔까지 몰고 갈 셈이다.)')
         : think('(베지 말라고? 놈들은 저 흰 옷을 그날 밤 객잔까지 몰고 갈 셈이다.)'),
-      ...(seen ? [think('(강변 우리에서 빠져나간 그 사내다. 그 몸으로 용케 전선까지 왔군.)')] : []),
+      ...(seen ? [think('(포로 우리에서 빠져나간 그 사내다. 그 몸으로 용케 여기까지 왔군.)')] : []),
       think('(남은 날은 스무 날 남짓.)'),
       ...(knows(meta, 'tryst') ? [think('(그믐 밤의 접선. 저 사내는 위에서 부른 길을 그대로 걷고 있다.)')] : []),
       ...(seen
-        ? [{ who: 'narr', text: '전선 너머, 흰 옷의 사내가 이쪽을 알아보고 잠깐 걸음을 멈춘다.' }]
-        : n >= 4 ? [{ who: 'narr', text: '전선 너머, 흰 옷의 사내가 걸음을 멈추고 이쪽을 오래 바라본다.' }] : []),
+        ? [{ who: 'narr', text: '진영 너머, 흰 옷의 사내가 이쪽을 알아보고 잠깐 걸음을 멈춘다.' }]
+        : n >= 4 ? [{ who: 'narr', text: '진영 너머, 흰 옷의 사내가 걸음을 멈추고 이쪽을 오래 바라본다.' }] : []),
     ];
   },
 };
@@ -898,7 +940,7 @@ const rivalWho = (n, meta) => (foughtRival(meta) || n >= 2 ? 'rival' : 'redCord'
 const BOND_INTRO = {
   // 정파 2구역 · 산길의 국수 지게
   bokiRoad: (n, meta) => [
-    { who: 'narr', text: '산채로 오르는 길목. 엎어진 지게 옆에서 낯익은 점소이가 산적 둘에게 붙잡혀 있다.' },
+    { who: 'narr', text: '좁은 길목. 엎어진 지게 옆에서 낯익은 점소이가 왈패 둘에게 붙잡혀 있다.' },
     { who: 'boki', text: '그, 그건 청운객잔 국수 면이에요! 드셔도 배만 불러요! 돈 될 건 하나도 없다니까요!' },
     n <= 1
       ? think('(복이. 그 밤에 국수를 권하던 점소이가, 여기까지 면을 지고 왔나.)')
@@ -953,7 +995,7 @@ const BOND_INTRO = {
   },
   // 마교 2구역 · 행렬 끝의 붉은 끈 (이번 생 서열전에서 꺾은 뒤 — 나를 아는 연화)
   rivalRiver: (n) => [
-    { who: 'narr', text: '중원으로 나선 첫 야영지. 행렬 끝 모닥불 곁에서 붉은 머리끈의 연화가 곡도를 닦고 있다.' },
+    { who: 'narr', text: '총단을 나선 첫 야영지. 모닥불 곁에서 붉은 머리끈의 연화가 곡도를 닦고 있다.' },
     { who: 'rival', text: '뭘 봐. 서열 1위가 됐으면 앞에 서 있어. 난 네가 어디까지 가나 보려고 따라온 거야.' },
     think('(서열을 잃고도 기가 하나도 안 죽었군.)'),
     ...(n >= 3 ? [{ who: 'rival', text: '…이상하지. 너한테 진 게 처음이 아닌 것 같아. 기분 나쁘게.' }] : []),
@@ -962,7 +1004,7 @@ const BOND_INTRO = {
   soohaCaptive: (n, meta) => {
     const who = soohaWho(meta);
     return [
-      { who: 'narr', text: '강변 진영 뒤 포로 우리. 횃불 아래, 흰 옷에 피가 번진 사내가 기둥에 묶여 있다.' },
+      { who: 'narr', text: '진영 뒤 포로 우리. 횃불 아래, 흰 옷에 피가 번진 사내가 기둥에 묶여 있다.' },
       { who: 'cultHerald', text: '맹의 순찰사입니다. 품을 다 뒤졌는데 패 하나 말고는 아무것도 없더군요.' },
       { who: 'cultHerald', text: '날이 밝으면 혈공 장로님께 넘깁니다. 피가 맑아 보인다고 좋아하시겠지요.' },
       who === 'soohaNamed'
@@ -981,7 +1023,7 @@ export function npcIntro(npc, n, meta, run = null) {
     // 1: 의심 → 2: 술 얘기를 슬쩍 → 3+: 고백 (백일취 단서를 얻기 전엔 자기 과거까지만)
     if (n === 1) {
       return [
-        { who: 'narr', text: '비무대 뒤편 술독 옆에, 낯익은 노인이 드러누워 있다.' },
+        { who: 'narr', text: '술독 옆에, 낯익은 노인이 드러누워 있다.' },
         { who: 'me', text: '(…객잔의 그 노인이다. 백 일 전인데 왜 여기에?)', thought: true },
         { who: 'juno', text: '(딸꾹) 응? 자네… 어디서 본 것 같은데… 꿈에서였나?' },
         { who: 'me', text: '…흰 옷은 비 오는 날 입지 말라고 하셨죠.' },
@@ -1044,12 +1086,12 @@ export function npcIntro(npc, n, meta, run = null) {
   if (npc === 'cultElder') {
     return [
       { who: 'narr', text: '총단 지하, 비린내가 진동하는 수련실. 늙은 장로가 핏빛 단지를 젓고 있다.' },
-      { who: 'cultElder', text: '서열전에 든 떠돌이로군. 혈공을 알고 싶나? 대가는 피다.' },
+      { who: 'cultElder', text: '서열전을 기웃거리는 떠돌이로군. 혈공을 알고 싶나? 대가는 피다.' },
     ];
   }
   if (npc === 'bloodCamp') {
     return [
-      { who: 'narr', text: '결전의 함성이 멀어진 틈, 혈영대 막사에 불이 꺼져 있다.' },
+      { who: 'narr', text: '싸움의 함성이 멀어진 틈, 혈영대 막사에 불이 꺼져 있다.' },
       { who: 'me', text: '(대주의 탁자. 그날 밤의 명령이 여기 있을 것이다.)', thought: true },
     ];
   }
@@ -1097,7 +1139,7 @@ export function npcIntro(npc, n, meta, run = null) {
     if (n === 1) {
       return [
         { who: 'narr', text: '도박장 뒷방. 술값 내기 판 한가운데, 낯익은 노인이 호리병을 끌어안고 있다.' },
-        { who: 'me', text: '(청운객잔의 그 노인… 흑도 도박장에서 뭘 하는 거지?)', thought: true },
+        { who: 'me', text: '(청운객잔의 그 노인… 이런 노름판에서 뭘 하는 거지?)', thought: true },
         { who: 'juno', text: '(딸꾹) 거기 흰 옷. 낄 거면 앉고, 안 낄 거면 문 닫게. 바람 들어와.' },
         { who: 'juno', text: '…응? 자네, 낯이 익은데. 판돈 떼먹고 달아난 놈이었나?' },
         { who: 'me', text: '…처음 뵙습니다.' },
@@ -1142,8 +1184,8 @@ export function npcIntro(npc, n, meta, run = null) {
     // 마교 2구역 중원 길목 주막. n = 주노를 만난 횟수 (정파 juno·junoGate 와 함께 셈)
     if (n === 1) {
       return [
-        { who: 'narr', text: '강을 건너는 길목의 허름한 주막. 마교 깃발을 보자 손님들이 하나둘 자리를 뜬다.\n구석에서 호리병을 베고 자는 노인 하나만 빼고.' },
-        { who: 'me', text: '(객잔의 그 노인… 마교 행렬 앞에서 태평하게 낮잠이라니.)', thought: true },
+        { who: 'narr', text: '길목의 허름한 주막. 마교 복색을 보자 손님들이 하나둘 자리를 뜬다.\n구석에서 호리병을 베고 자는 노인 하나만 빼고.' },
+        { who: 'me', text: '(객잔의 그 노인… 마교 사람 앞에서 태평하게 낮잠이라니.)', thought: true },
         { who: 'juno', text: '(딸꾹) …시끄럽구먼. 마교든 정파든, 주막에선 술값만 내면 다 손님이야.' },
         { who: 'juno', text: '응? 자네 얼굴… 어느 술독에 비친 걸 본 것 같은데.' },
         { who: 'me', text: '…잘못 보셨습니다.' },
@@ -1159,8 +1201,8 @@ export function npcIntro(npc, n, meta, run = null) {
     }
     if (!meta.clues.includes('wine')) {
       return [
-        { who: 'narr', text: '노인이 주막 문밖, 강을 건너는 마교 행렬을 오래 바라본다.' },
-        { who: 'juno', text: '칼 든 행렬을 보면 생각나는 게 있지. 나도 같은 백 일을 몇 번이고 걸었네.' },
+        { who: 'narr', text: '노인이 주막 문밖, 길을 지나는 마교 무리를 오래 바라본다.' },
+        { who: 'juno', text: '칼 든 무리를 보면 생각나는 게 있지. 나도 같은 백 일을 몇 번이고 걸었네.' },
         { who: 'me', text: '…노인장도 돌아왔다는 겁니까.' },
         { who: 'juno', text: '아주 오래전에. 같은 길, 같은 원한, 같은 아침. 몇 번째인지는 세다가 말았지.' },
         { who: 'juno', text: '그날 밤 칼이 어디서 왔는지 알게 되면, 그때 물어보게. (딸꾹)' },
@@ -1248,6 +1290,22 @@ export function finaleLines(meta = {}, { allies = finaleAllies(meta), giftKept =
   return lines;
 }
 
+// ── 편 없는 생 (맹세하지 않고 그날 밤까지, 17-C) ──
+// 일반 엔딩 변주: ENDING 의 주노 「(딸꾹) 한 길만 걸어서는…」 줄을 이 줄로 바꿔 끼운다 (딸꾹 한 번, 힌트 유지)
+export const ALONE_LINE = {
+  who: 'juno',
+  text: '(딸꾹) 깃발 하나 없이 여기까지 왔어? 홀로 선 칼은 무겁지. 그래도 한 길만 걸어선 안 보이는 대답이 있어.',
+};
+// 결말 조각 — 편 없는 생이고 인연 조각이 하나도 없을 때만 (「손도 없었다」와 인연 조각이 부딪치지 않게)
+export const ALONE_FRAGMENT = {
+  id: 'aloneDawn', title: '깃발 없는 새벽',
+  lines: () => [
+    narr('흐려지는 눈에 칼날만 보였다. 칼을 바칠 깃발도, 등을 받쳐 줄 손도 없었다.'),
+    think('(어느 편에도 서지 않았다. 그래서 아무도 나를 묶지 못했다.)'),
+    think('(…묶는 것이 없으니, 붙잡아 주는 것도 없었다.)'),
+  ],
+};
+
 // ── 결말 조각 (12단계): 엔딩에 붙는 짧은 장면. 기록 화면 "모은 결말" ──
 // 일반 엔딩은 "눈꺼풀이 무거워진다" 지문 뒤·"(누가 놈들을 보냈는지…)" 앞, 진엔딩은 "― 진엔딩 ―" 바로 앞 (withFragments)
 const ENDING_FRAGMENTS = {
@@ -1280,6 +1338,7 @@ const ENDING_FRAGMENTS = {
         think('(…또 못 먹는군.)'),
       ],
     },
+    alone: ALONE_FRAGMENT, // 편 없는 생 (17-C) — FRAGMENT_ORDER 밖, endingFragments 가 따로 붙임
   },
   // 진엔딩: 처음 맞는 백 일 뒤의 아침
   true: {
@@ -1320,8 +1379,13 @@ const FRAGMENT_ORDER = ['sooha', 'yeonhwa', 'boki'];
 export function endingFragments(kind, meta = {}, run = null) {
   const allies = run?.allies ?? finaleAllies(meta);
   const set = ENDING_FRAGMENTS[kind === 'true' ? 'true' : 'normal'];
-  return FRAGMENT_ORDER.filter((id) => allies.includes(id))
+  const frags = FRAGMENT_ORDER.filter((id) => allies.includes(id))
     .map((id) => ({ id: set[id].id, title: set[id].title, lines: set[id].lines(meta) }));
+  // 편 없는 생 (중원 지도 판, 맹세 없이 그날 밤): 인연 조각이 하나도 없을 때만 「깃발 없는 새벽」
+  if (kind !== 'true' && run?.mode === 'world' && !run.faction && !frags.length) {
+    return [{ id: ALONE_FRAGMENT.id, title: ALONE_FRAGMENT.title, lines: ALONE_FRAGMENT.lines(meta) }];
+  }
+  return frags;
 }
 
 // 모은 결말 (기록 화면): 결말·결말 조각 id → 제목
@@ -1347,42 +1411,649 @@ export function withFragments(base, kind, meta = {}, run = null) {
   return lines;
 }
 
-// ── 15단계 중원 지도 판 ─────────────────────────
-// 운봉 여인숙에서 첫날 아침 (회귀 직후 wakeLines 다음)
+// ── 15·17단계 중원 지도 판 (17-C 대사: docs/story/drafts/draft-world-lines.md) ─────────────────────────
+// ── 그믐 장면 (그믐날, 한 번씩) ──
+// 그믐 = 그날의 밤: 12일 밤 첫째 · 41일 밤 둘째(2막) · 71일 밤 셋째(3막) · 100일 밤 넷째 = 그날 밤
+// 편 열쇠: none(맹세 전) · orthodox · unorthodox · demonic. 12일에는 맹세할 수 없으므로 none 만
+// 71일: 전선(61~90일)은 이미 열려 있다 → 그 편의 전선을 넘었는지(run.gatesDone)로 두 갈래
+const FRONT_OF = { orthodox: 'frontNorth', unorthodox: 'frontAlliance', demonic: 'frontCamp' };
+const frontDone = (run, f) => (run?.gatesDone ?? []).includes(FRONT_OF[f]);
+
+export const ACT_LINES = {
+  12: {
+    none: (meta) => [
+      narr('― 첫째 그믐 ―'),
+      narr('오늘 밤은 달이 뜨지 않는다. 백 일 가운데 열이틀째.'),
+      knows(meta, 'tryst')
+        ? think('(그믐은 세 번 더 온다. 세 번째 그믐이 그날 밤이다.)')
+        : think('(오늘이 첫 그믐. 백 일은 생각보다 빨리 간다.)'),
+      think('(아직 어느 깃발 아래도 서지 않았다. 몸이 가벼운 지금, 배울 수 있는 건 다 배운다.)'),
+    ],
+  },
+  41: {
+    none: () => [
+      narr('― 둘째 그믐 ―'),
+      narr('산채 쪽에선 토벌의 북소리가, 서쪽 바위산에선 서열전의 징 소리가 들린다.'),
+      think('(혼자 걷는 길은 가볍다. 열리는 문이 적을 뿐.)'),
+      think('(맹이든 녹림이든 교든. 고를 거라면 지금이다.)'),
+    ],
+    orthodox: (meta, run) => [
+      narr('― 둘째 그믐 ―'),
+      narr('맹의 명부에 「무명」 두 글자가 한 줄 올랐다. 화산과 무당으로 가는 산길이 열려 있다.'),
+      think('(명부의 한 줄. 맹 안에서 보면, 밖에서 안 보이던 것이 보이겠지.)'),
+      // 밀명 장면(datedSoohaOrder)을 이번 생에 이미 봤으면 앞일처럼 말하지 않는다
+      ...(knows(meta, 'tryst') && !(run?.seenEvents ?? []).includes('datedSoohaOrder')
+        ? [think('(이 그믐이 지나면 흰 옷의 밀사에게 밀명이 닿는다. 다음다음 그믐, 청운객잔.)')]
+        : []),
+    ],
+    unorthodox: (meta) => [
+      narr('― 둘째 그믐 ―'),
+      narr('산채 술자리가 사흘째 이어진다. 녹림의 새 식구에게 따라 주는 술은 독하고 싸다.'),
+      think('(맹의 깃발 아래로는 이제 못 간다. 그늘이 다 내 길이 됐을 뿐이다.)'),
+      ...(knows(meta, 'advance') ? [think('(며칠 뒤면 선금 수레가 산길을 지난다. 이번 생에도.)')] : []),
+    ],
+    demonic: (meta) => [
+      narr('― 둘째 그믐 ―'),
+      narr('총단의 등불이 하룻밤 사이 하나 늘었다. 새 서열 1위의 이름 칸은 비어 있다.'),
+      { who: 'cultHerald', text: '서열 1위 칸이 언제까지 비어 있을 것 같으냐. 이름을 새기든, 피로 지우든 해라.' },
+      knows(meta, 'mask')
+        ? think('(정파의 문도, 녹림의 문도 닫혔다. 그날 밤의 가면이 나온 곳에서 끝을 본다.)')
+        : think('(정파의 문도, 녹림의 문도 닫혔다. 이 피 냄새 속에서 길을 찾는다.)'),
+    ],
+  },
+  71: {
+    none: () => [
+      narr('― 셋째 그믐 ―'),
+      narr('북쪽 봉화가 열흘째 꺼지지 않는다. 맹 지부 담장 밑엔 낯선 무리가 모여든다.'),
+      think('(깃발을 들지 않으면 들어갈 전선도 없다. 깃발 없는 칼은 어느 진영에서 봐도 남의 칼이다.)'),
+      think('(남은 서른 날. 고르든 안 고르든, 갈 수 있는 데까지 간다.)'),
+    ],
+    orthodox: (meta, run) => frontDone(run, 'orthodox')
+      ? [
+        narr('― 셋째 그믐 ―'),
+        narr('북쪽 관문의 봉화가 잦아들었다. 돌아온 맹의 칼들이 공을 다툰다.'),
+        think('(공은 남들 몫이다. 남은 서른 날, 나는 그날 밤만 본다.)'),
+      ]
+      : [
+        narr('― 셋째 그믐 ―'),
+        narr('북쪽 관문의 봉화가 열흘째 꺼지지 않는다. 맹의 칼들이 하나둘 북으로 떠난다.'),
+        think('(맹의 칼이 모두 북쪽을 볼 때, 누가 남쪽을 보는지 본다.)'),
+        ...(knows(meta, 'leak') ? [think('(토벌대의 진로가 샜던 것처럼, 관문도 안에서 샐지 모른다.)')] : []),
+      ],
+    unorthodox: (meta, run) => frontDone(run, 'unorthodox')
+      ? [
+        narr('― 셋째 그믐 ―'),
+        narr('산채마다 지부에서 끌어온 상자를 푸느라 시끄럽다.'),
+        { who: 'gangBro', text: '형님! 형님 몫은 왜 안 챙기셨습니까?' },
+        { who: 'me', text: '…챙길 건 챙겼다.' },
+      ]
+      : [
+        narr('― 셋째 그믐 ―'),
+        narr('산채마다 칼을 간다. 연합의 깃발이 무림맹 지부 쪽으로 기운 지 열흘째다.'),
+        { who: 'gangBro', text: '형님, 맹 지부를 친답니다! 날만 잡으면 된대요!' },
+        knows(meta, 'innkeeper')
+          ? think('(졸개들은 지부의 돈을 본다. 나는 객잔 주인에게 간 돈이 어디서 나왔는지를 본다.)')
+          : think('(졸개들은 지부의 돈을 본다. 나는 맹의 안쪽을 본다.)'),
+      ],
+    demonic: (meta, run) => frontDone(run, 'demonic')
+      ? [
+        narr('― 셋째 그믐 ―'),
+        narr('총단 뒤편, 불탄 막사 자리에 재만 날린다. 그 일을 입에 올리는 자는 없다.'),
+        think('(교는 조용하다. 너무 조용하다. 남은 서른 날, 등 뒤를 조심한다.)'),
+      ]
+      : [
+        narr('― 셋째 그믐 ―'),
+        narr('총단 뒤편 막사엔 오늘 밤도 불이 켜져 있다. 교주의 명을 받았다는 자는 아무도 없다.'),
+        think('(교 안에 있으면서 교주의 명은 듣지 않는 칼. …저 막사부터 본다.)'),
+        ...(knows(meta, 'sender') ? [think('(혈영대를 움직이는 건 교주가 아니다. 그 손이 저 안에 닿아 있다.)')] : []),
+      ],
+  },
+};
+export const ACT_LATE_LIMIT = 3; // 그믐날보다 3일 넘게 늦게 닿으면 장면을 건너뛴다
+export function actLines(day, faction, meta = {}, run = null) {
+  const set = ACT_LINES[day];
+  if (!set) return [];
+  return (set[faction ?? 'none'] ?? set.none)(meta, run);
+}
+
+// 비: 98일에 시작 → 100일 밤이 「사흘째」 (FINAL_INTRO·STORY.md 와 같음)
+export const RAIN_DAY = 98;
+export const RAIN_LINES = {
+  start: [ // 98일
+    narr('하늘이 낮게 내려앉더니, 굵은 빗방울이 떨어지기 시작했다.'),
+    think('(…이 비다. 그날 밤까지 그치지 않는다.)'),
+  ],
+  late: [ // 99일에 처음 보는 경우 (100일은 worldNightfallLines 가 맡음)
+    narr('어제부터 내린 비가 그치지 않는다. 길마다 진창이다.'),
+    think('(…이 비다. 그날 밤까지 그치지 않는다.)'),
+  ],
+};
+
+// 100일: 넷째 그믐 = 그날 밤. 어디에 있든 청운 마을로 (편 넷)
+const NIGHTFALL_MIND = {
+  none: '(깃발도 없이 백 일을 걸었다. 들고 가는 건 이 몸과 칼뿐이다.)',
+  orthodox: '(맹의 칼로 백 일을 살았다. 오늘 밤만은 누구의 칼도 아니다.)',
+  unorthodox: '(그늘에서 백 일. 이번엔 객잔 문이 잠기기 전에 간다.)',
+  demonic: '(피 냄새 속에서 백 일을 버텼다. 오늘 밤은 빚을 받으러 간다.)',
+};
+export function worldNightfallLines(run = null) {
+  return [
+    narr('― 第 百 日 · 넷째 그믐 ―'),
+    narr('비가 사흘째 그치지 않는다. 달 없는 하늘 아래, 모든 길이 청운으로 기운다.'),
+    think(NIGHTFALL_MIND[run?.faction ?? 'none'] ?? NIGHTFALL_MIND.none),
+    think('(준비가 됐든 안 됐든, 비는 그치지 않고 밤은 온다.)'),
+  ];
+}
+
+// ── 장소에 처음 닿을 때 (이번 생 처음) — first: 처음 보는 곳 / known: 지난 생에 와 본 곳 ──
+// 여인숙은 worldStartLines 가 씀 (첫날 아침). 이번 생에 다시 들르면 대사 없음
+export const PLACE_LINES = {
+  inn: {
+    first: [
+      narr('운봉 여인숙의 다락방. 창밖으로 산안개가 걷히고 있다.'),
+      narr('뒤뜰에는 낡은 목인장 하나. 산길 아래로 성도와 흑도 거리로 갈리는 길이 보인다.'),
+    ],
+    known: [
+      narr('…또 이 다락방. 삐걱거리는 계단 소리까지 그대로다.'),
+      think('(목인장 왼팔은 이번에도 금이 가 있겠지. 세게 치면 부러진다.)'),
+    ],
+  },
+  city: {
+    first: [
+      narr('성도. 장터 소리 너머로 비무대의 징이 울린다. 젊은 무인들이 날마다 겨루는 곳이다.'),
+      think('(사람이 많으면 소문도 많다. 그날 밤에 닿는 실마리도 어딘가 섞여 있겠지.)'),
+    ],
+    known: [
+      narr('성도 장터. 같은 자리에서 같은 장꾼이 같은 값을 부른다.'),
+      think('(비무대회 접수는 열나흘째부터다. 그 전에 몸을 만들어 둔다.)'),
+    ],
+  },
+  heukdo: {
+    first: [
+      narr('흑도 거리. 도박장 간판 아래로 주먹패들이 어깨를 부딪치며 지나간다.'),
+      { who: 'gangBro', text: '어이, 흰 옷. 여긴 조광 맹주님 땅이다. 구경만 할 거면 통행세는 반값이다.' },
+      think('(…구경에도 값을 매기는군.)'),
+    ],
+    known: [
+      { who: 'gangBro', text: '어이, 흰 옷. 여긴 조광 맹주님 땅이다. 통행세―' },
+      { who: 'me', text: '…알고 있다. 구경만 하면 반값이지.' },
+      { who: 'gangBro', text: '…어, 어떻게 알았어?' },
+    ],
+  },
+  village: {
+    first: [
+      narr('청운 마을. 객잔 처마 밑에선 장꾼들이 소금 짐을 푼다.'),
+      think('(산길 끝, 불 켜진 객잔 하나. 그날 밤엔 빗발에 간판도 보이지 않았다.)'),
+      think('(지금은 그냥 조용한 마을이다.)'),
+    ],
+    known: [
+      narr('청운 마을. 객잔 간판은 이번에도 한쪽으로 기울어 있다.'),
+      think('(몇 번을 와도 낯설다. 살아서, 해가 떠 있을 때 보는 이 거리는.)'),
+    ],
+  },
+  bandit: {
+    first: [
+      narr('녹림 산채로 오르는 길. 산 아래엔 토벌대가 진을 쳤고, 목책 위엔 산적들이 침을 뱉는다.'),
+      think('(토벌대에 끼면 맹의 칼, 목책을 넘으면 녹림의 칼. 어느 쪽이든 돌아설 수는 없다.)'),
+    ],
+    known: [
+      narr('토벌대의 깃발과 산채의 목책. 이번 생에도 같은 거리를 두고 마주 서 있다.'),
+      think('(지난 생엔 어느 문을 두드렸더라. 이번엔 어느 쪽인가.)'),
+    ],
+  },
+  huashan: {
+    first: [
+      narr('화산. 바위틈마다 매화가 피고, 벼랑에 박은 잔도가 구름 속으로 사라진다.'),
+      think('(발 디딜 곳이 손바닥만 하다. …떨어져 죽으면 그것도 회귀인가.)'),
+      think('(시험해 볼 생각은 없다.)'),
+    ],
+    known: [
+      narr('매화 향과 잔도의 바람. 몸이 먼저 기억해서, 발끝이 벼랑 쪽 판자를 피한다.'),
+      think('(셋째 판자는 썩었다. 이번에도.)'),
+    ],
+  },
+  cult: {
+    first: [
+      narr('서쪽 끝 붉은 바위산. 바람에 쇠 냄새가 섞이고, 바위마다 핏빛 등불이 걸렸다.'),
+      { who: 'cultHerald', text: '길 잃은 떠돌이냐, 서열전에 목숨 걸러 온 자냐. 어느 쪽이든 문 안은 같다.' },
+      think('(…돌아갈 문은 없다는 소리군.)'),
+    ],
+    known: [
+      narr('붉은 바위산의 총단. 등불 아래 늘어선 얼굴들이 지난 생과 하나도 다르지 않다.'),
+      think('(이 피 냄새는 몇 번을 맡아도 익숙해지지 않는다.)'),
+    ],
+  },
+  alliance: {
+    first: [
+      narr('무림맹 동쪽 지부. 토벌대와 순찰대가 쉴 새 없이 드나든다.'),
+      think('(정파의 한복판이다. 여기선 칼 찬 떠돌이가 오히려 눈에 띈다.)'),
+    ],
+    known: [
+      narr('맹 지부의 대문. 문지기는 이번에도 명부부터 들이민다.'),
+      think('(이름 칸은 이번에도 비워 둔다. 적을 이름이 없으니.)'),
+    ],
+  },
+  northPass: {
+    first: [
+      narr('북쪽 관문. 불탄 성벽 위로 붉은 깃발이 오르내리고, 화살이 비처럼 오간다.'),
+      think('(여기서 죽으면, 이번 생의 그날 밤도 없다.)'),
+    ],
+    known: [
+      narr('불탄 성벽. 몇 번을 와도 같은 자리에 같은 깃대가 꺾여 있다.'),
+      think('(…바뀌는 건 나뿐이다.)'),
+    ],
+  },
+  wineshop: {
+    first: [
+      narr('산길 어귀의 허름한 주막. 낭인들이 칼집으로 탁자를 두드리며 술값을 다툰다.'),
+      think('(술값 대신 칼이라. 돈 없는 떠돌이한텐 괜찮은 셈법이다.)'),
+    ],
+    known: [
+      narr('산길 주막. 문을 열자 시큼한 탁주 냄새가 먼저 맞는다.'),
+      think('(구석 술독 곁에 노인이 있는지부터 본다. …버릇이 됐다.)'),
+    ],
+  },
+  westStation: {
+    first: [
+      narr('버려진 서쪽 역참. 지붕은 내려앉았는데, 마당의 발자국은 이상하게 새것이다.'),
+      think('(사람 안 사는 역참에 발자국이 이렇게 많을 리가.)'),
+    ],
+    known: [
+      narr('서쪽 역참. 무너진 마구간 너머로 붉은 바위산이 보인다.'),
+      think('(여기서부턴 길이 하나뿐이다. 총단까지 이틀.)'),
+    ],
+  },
+  shaolin: {
+    first: [
+      narr('숭산 소림. 천 년 된 산문 돌계단에, 승복을 반쯤 풀어헤친 중이 드러누워 있다.'),
+      think('(산문을 지키는 게 아니라 막고 있는 것 같은데.)'),
+    ],
+    known: [
+      narr('소림 산문. 파계승은 이번에도 같은 계단에서 같은 자세로 졸고 있다.'),
+      think('(돌아누울 때 왼발이 빈다. 기억해 둔 대로다.)'),
+    ],
+  },
+  wudang: {
+    first: [
+      narr('무당산. 구름이 발밑으로 흐르고, 도관 마당에서 도사들이 느릿느릿 검을 돌린다.'),
+      think('(저렇게 느린데 빈틈이 안 보인다. …이상한 동네다.)'),
+    ],
+    known: [
+      narr('구름 위 도관. 종소리가 한 번 울리는 동안, 검 끝이 한 바퀴 돈다.'),
+      think('(느린 검이 빠른 검을 이긴다. 지난 생엔 그 말을 몸으로 들었다.)'),
+    ],
+  },
+  namgungHouse: {
+    first: [
+      narr('남궁세가. 높은 담 너머로 쇠 부딪는 소리가 끊이지 않는다.'),
+      narr('문지기가 초청장을 두 번 읽고, 내 흰 옷을 세 번 훑었다.'),
+      think('(…옷값은 초청장에 안 적혀 있을 텐데.)'),
+    ],
+    known: [
+      narr('남궁세가 대문. 문지기의 눈길이 이번에도 초청장보다 옷자락에 오래 머문다.'),
+      think('(이 집에선 칼보다 옷이 먼저 검사를 받는다.)'),
+    ],
+  },
+  beggars: {
+    first: [
+      narr('성도 뒷골목 끝. 거지들이 볕 드는 담벼락을 따라 줄지어 누워 있다.'),
+      narr('하나가 눈도 뜨지 않고 손바닥을 내민다. "나그네 양반, 엽전 한 닢에 소문 하나요."'),
+      think('(눈을 감고도 나그네인 줄 안다. 개방은 개방이군.)'),
+    ],
+    known: [
+      narr('개방 분타 담벼락. 거지들의 줄은 이번에도 볕을 따라 조금씩 옮겨 간다.'),
+      think('(이 골목 소문은 성도 장터보다 하루 빠르다.)'),
+    ],
+  },
+  haomunInn: {
+    first: [
+      narr('하오문 객잔. 손님은 술을 시키지 않고, 점원은 술 대신 쪽지를 나른다.'),
+      think('(여기선 말 한마디에도 값이 붙는다. 입은 닫고 귀만 열자.)'),
+    ],
+    known: [
+      narr('점원이 빈 탁자에 쪽지 한 장을 놓고 간다. 『처음 오신 손님, 첫 소문은 반값.』'),
+      think('(…처음 아닌데. 그걸 알면 값을 더 받겠지.)'),
+    ],
+  },
+  snakePass: {
+    first: [
+      narr('남쪽 길목. 풀숲이 사람 키만큼 자랐고, 바위마다 뱀 허물이 걸려 있다.'),
+      think('(숨 쉴 때마다 혀끝이 저리다. 독사방 길목답군.)'),
+    ],
+    known: [
+      narr('독사방 길목. 달큰한 풀 냄새가 먼저 코를 찌른다.'),
+      think('(이 냄새부터가 독이다. 해독산은 챙겼던가.)'),
+    ],
+  },
+  tang: {
+    first: [
+      narr('사천당가. 담장 위 기와마다 바늘구멍 같은 틈이 나 있다.'),
+      think('(저 틈마다 뭐가 날아올지 생각하면, 걸음이 저절로 느려진다.)'),
+    ],
+    known: [
+      narr('당가의 담장. 기와 틈을 세다 말고 그만둔다.'),
+      think('(지난번엔 세다가 손등에 하나 맞았다. 세지 말자.)'),
+    ],
+  },
+  valley: {
+    first: [
+      narr('독곡. 골짜기 바닥에 푸른 안개가 고여, 무릎 아래가 보이지 않는다.'),
+      think('(발밑에 뭐가 있는지 모르는 땅에서 손을 단련한다니. 제정신들이 아니군.)'),
+    ],
+    known: [
+      narr('독곡의 안개. 이번에도 정강이까지 차올라 있다.'),
+      think('(안개가 무릎을 넘는 날엔 수련을 쉰다. 지난 생에 배운 것이다.)'),
+    ],
+  },
+  diancang: {
+    first: [
+      narr('먼 남쪽, 점창산. 바람이 거세서 나뭇잎이 땅에 닿기 전에 흩어진다.'),
+      think('(이 바람보다 빠른 검이라니. 말이 되는 소린가.)'),
+    ],
+    known: [
+      narr('점창의 바람. 몇 생을 걸어 닿아도, 이 바람은 늘 나보다 먼저 와 있다.'),
+      think('(이번엔 저 바람에 칼끝이라도 닿게 해 보자.)'),
+    ],
+  },
+};
+// 이번 생에 처음 닿았을 때만 (run.placesSeen 에 없을 때). 지난 생에 와 봤으면 known
+export function placeLines(id, run) {
+  const set = PLACE_LINES[id];
+  if (!set) return [];
+  return (run?.knownPlaces ?? []).includes(id) ? set.known : set.first;
+}
+
+// 첫날 아침 (회귀 직후 wakeLines 다음)
 export function worldStartLines(meta) {
-  if ((meta.worldRuns ?? 0) <= 1) {
-    return [
-      { who: 'narr', text: '― 第 一 日 ―' },
-      { who: 'narr', text: '운봉 여인숙의 다락방. 창밖으로 산안개가 걷히고 있다.' },
-      { who: 'me', text: '(백 일. 그날 밤 청운객잔까지 남은 날이다.)', thought: true },
-      { who: 'me', text: '(이번엔 닥치는 대로 싸우며 버티지 않는다. 몸을 만들고, 배울 곳에서 배운다.)', thought: true },
-      { who: 'narr', text: '뒤뜰에는 낡은 목인장 하나. 산길 아래로 성도와 흑도 거리로 갈리는 길이 보인다.' },
-    ];
-  }
+  const first = (meta.worldRuns ?? 0) <= 1;
   return [
-    { who: 'narr', text: '― 第 一 日 ―' },
-    { who: 'me', text: '(…또 이 다락방. 백 일이 다시 시작됐다.)', thought: true },
-    { who: 'me', text: '(어디서 무엇을 익힐지, 이번 백 일은 그것부터 정한다.)', thought: true },
+    narr('― 第 一 日 ―'),
+    ...(first ? PLACE_LINES.inn.first : PLACE_LINES.inn.known),
+    first
+      ? think('(백 일. 그날 밤까지 남은 날이다. 닥치는 대로 버티지 말고, 배울 곳에서 배운다.)')
+      : think('(어디서 무엇을 익힐지, 이번 백 일은 그것부터 정한다.)'),
   ];
 }
 
-// 100일: 어디에 있든 청운 마을로
-export function worldNightfallLines() {
-  return [
-    { who: 'narr', text: '― 第 百 日 ―' },
-    { who: 'narr', text: '저녁부터 비가 내리기 시작했다.' },
-    { who: 'me', text: '(…시간이 다 됐다. 하던 일을 놓고 청운 마을로 간다.)', thought: true },
-    { who: 'me', text: '(준비가 됐든 안 됐든, 그날 밤은 기다려 주지 않는다.)', thought: true },
-  ];
-}
-
-// 청운 마을 둘러보기 (10~22일만) — 이야기 인물은 17단계에 장소로 옮김
+// 청운 마을 둘러보기 (10~22일, 대화만). 같은 방문의 PLACE_LINES.village 뒤에 나와도 겹치지 않게
 export function villageLines(run) {
   return [
-    { who: 'narr', text: '청운 마을. 객잔 처마 밑에서 점소이가 비질을 하고, 장꾼들이 소금 짐을 푼다.' },
-    { who: 'me', text: `(${100 - run.day}일 뒤, 이 거리가 피로 젖는다. 지금은 아무도 모른다.)`, thought: true },
-    { who: 'me', text: '(객잔의 앞문과 쪽문, 부엌으로 난 뒷길. 눈에 새겨 둔다.)', thought: true },
+    narr('객잔 마당. 점소이가 물동이를 이고 뛰어다니며 혼자 떠든다.'),
+    { who: 'boki', text: '어서 오세요, 손님! 국수는 저녁부터예요. 지금은 면 미는 중이라서요!' },
+    think(`(${100 - run.day}일 뒤, 이 마당이 피로 젖는다. 지금은 아무도 모른다.)`),
+    think('(앞문과 쪽문, 부엌으로 난 뒷길. 눈에 새겨 둔다.)'),
   ];
+}
+
+// ── 관문 대사: start(처음 들어설 때) · known(지난 생에 넘어 본 관문 — 지름길 한 줄) · done(다 넘었을 때) ──
+// start·done 은 배열이거나 (meta, run) => 배열
+export const GATE_LINES = {
+  tourney: {
+    start: [
+      narr('성도 비무대. 이름을 알리려는 후기지수들이 접수대 앞에 줄을 섰다.'),
+      { who: 'clerk', text: '다음! 이름과 소속은?' },
+      { who: 'me', text: '…없다. 그냥 떠돌이다.' },
+      { who: 'clerk', text: '(한숨) "무명 소속 무명씨"라고 적겠소. 다음!' },
+    ],
+    known: think('(예선 상대들의 버릇은 다 안다. 본선부터가 진짜다.)'),
+    done: [
+      narr('결승 비무대에 징이 세 번 울렸다. 이름 없는 우승자에게 박수가 머뭇거리다 쏟아진다.'),
+      { who: 'clerk', text: '우승자 무명씨… 남궁세가에서 초청장이 왔소. 이름 칸이 비었는데 괜찮겠소?' },
+      { who: 'me', text: '…괜찮다.' },
+    ],
+  },
+  banditRaid: {
+    start: [
+      narr('산 아래 무림맹 토벌대의 진. 깃발마다 「討」 자가 펄럭인다.'),
+      { who: 'officer', text: '이름 없는 칼이라도 좋다. 산채 목책을 넘는 자는 맹이 거둔다.' },
+      think('(산채를 치고 나면 맹의 사람이다. 한번 고른 깃발은 이번 생에 다시 못 바꾼다.)'),
+    ],
+    known: think('(행동대장의 칼 두 자루는 길목에서 따돌린다. 곧장 꼭대기로 간다.)'),
+    done: [
+      narr('녹림의 깃발이 내려가고 맹의 깃발이 올라갔다. 토벌대장이 명부를 펼친다.'),
+      { who: 'officer', text: '오늘부터 맹의 칼이다. 이름은?' },
+      { who: 'me', text: '…무명.' },
+      { who: 'officer', text: '맹엔 무명이 많지. 이름은 공으로 채워라.' },
+      think('(이 깃발 아래에서 그날 밤을 본다. 산채 쪽으로 돌아설 길은 이제 없다.)'),
+    ],
+  },
+  banditJoin: {
+    start: [
+      narr('산채 목책 앞. 칼자국투성이 문지기가 침을 뱉는다.'),
+      { who: 'gangBro', text: '식구가 되고 싶으면 서열전이다. 지면 산 밑에 묻히고, 이기면 술이다.' },
+      think('(녹림의 식구가 되면 사파의 사람이다. 맹의 문은 그날로 닫힌다.)'),
+    ],
+    known: think('(말단 서열전은 지난 생에 다 겪었다. 행동대장부터 상대한다.)'),
+    done: (meta) => [
+      narr('곽패가 도끼를 땅에 꽂고 술 사발을 내밀었다. 산채가 떠나갈 듯 함성이 터진다.'),
+      { who: 'nokrimKing', text: '크하하! 피 섞은 술이다. 마시면 칠십이채가 네 등 뒤고, 맹이 네 원수다!' },
+      { who: 'me', text: '…마시지.' },
+      knows(meta, 'wine')
+        ? think('(…술 한 잔 잘못 받았다가 백 일을 몇 번째 도는 몸인데.)')
+        : think('(술맛이 쓰다. 그 밤의 한 잔만큼은 아니다.)'),
+      think('(이제 맹의 깃발을 보면 칼부터 쥐어야 한다.)'),
+    ],
+  },
+  cultTrial: {
+    start: [
+      narr('붉은 바위산 총단의 입구. 피 냄새가 바람에 섞여 온다.'),
+      { who: 'cultHerald', text: '이름 없는 떠돌이가 서열전에 들겠다고? 죽어도 원망 말거라.' },
+      think('(서열전을 넘으면 교의 사람이다. 정파로도 녹림으로도 돌아갈 길은 없다.)'),
+    ],
+    known: think('(말석의 칼들은 이미 겪어 봤다. 위쪽 서열부터 친다.)'),
+    done: [
+      narr('서열 1위의 비무대 위에 내가 섰다. 아래에서 젊은 고수들이 하나둘 무릎을 꿇는다.'),
+      { who: 'cultHerald', text: '오늘부터 네 피는 교의 피다. 교를 등지면, 그 피를 돌려받는다.' },
+      think('(…이 피 냄새가 내 냄새가 된다.)'),
+    ],
+  },
+  frontNorth: {
+    start: [
+      narr('불탄 성벽. 붉은 깃발이 관문 너머에서 흔들린다.'),
+      { who: 'officer', text: '맹의 칼들은 앞으로! 관문을 내주면 뒤에 성은 없다!' },
+      think('(이 전선 뒤 어딘가에, 그날 밤으로 이어지는 실이 있다.)'),
+    ],
+    done: [
+      narr('관문의 불길이 잦아들었다. 붉은 깃발이 하나씩 쓰러진다.'),
+      think('(전선은 막았다. 이제 남은 건 청운으로 가는 길뿐이다.)'),
+    ],
+  },
+  frontAlliance: {
+    start: (meta) => [
+      narr('밤. 연합의 무리가 지부 담장 아래 숨을 죽인다.'),
+      { who: 'gangBro', text: '형님, 신호 떨어지면 저흰 금고부터입죠. 형님은요?' },
+      { who: 'me', text: '…맹의 안쪽.' },
+      knows(meta, 'innkeeper')
+        ? think('(객잔 주인에게 간 돈의 끝이 맹 안에 있다면, 오늘 밤 그걸 본다.)')
+        : think('(맹 안을 들여다볼 기회는 오늘 밤뿐이다.)'),
+    ],
+    done: [
+      narr('지부 대청이 무너졌다. 불길 속에서 연합 졸개들이 상자를 끌어낸다.'),
+      think('(다들 상자를 끌어낼 때, 나는 다른 것을 찾았다.)'),
+    ],
+  },
+  frontCamp: {
+    start: [
+      narr('총단 뒤편, 교주의 명 없이 세운 막사. 경계가 지나치게 삼엄하다.'),
+      think('(교주의 명도 없이 칼을 든 자들. 누가 저들을 부리는지 본다.)'),
+    ],
+    done: [
+      narr('막사의 불이 꺼졌다. 빈 탁자 위로 재만 날린다.'),
+      think('(이걸로 됐다. 남은 날은 그날 밤을 위해 쓴다.)'),
+    ],
+  },
+  gangBoss: {
+    start: [
+      narr('도박장 이층으로 오르는 계단. 졸개들이 길을 막고 어깨를 편다.'),
+      { who: 'gangBro', text: '맹주님 눈도장? 그거 받으려다 굴러떨어진 놈이 이 계단에만 백은 된다.' },
+      think('(…백 하나 더 채우러 온 건 아니다.)'),
+    ],
+    done: [
+      narr('조광이 피 섞인 침을 뱉고 곰방대를 다시 물었다. 금니가 웃는다.'),
+      { who: 'gangLord', text: '크크, 마음에 든다. 하오문에 가서 내 이름을 대라. 문이 열릴 거다.' },
+      think('(흑도의 눈도장. 뒷골목의 문이 하나 더 열렸다.)'),
+    ],
+  },
+  shaolinPath: {
+    start: [
+      narr('소림 산문 돌계단. 파계승 혜광이 드러누운 채 한쪽 눈만 뜬다.'),
+      { who: 'fallenMonk', text: '빈승은 계율을 버렸으니 시주를 막을 까닭도 없소. 다만 심심해서 막소.' },
+      think('(…가장 귀찮은 까닭이다.)'),
+    ],
+    done: [
+      { who: 'fallenMonk', text: '허허, 지나가시오. 빈승은 다시 낮잠이나 자야겠소.' },
+      narr('산문 안쪽에서 목탁 소리가 한 번 울렸다. 문이 열렸다는 뜻이다.'),
+      think('(천 년 된 문이 떠돌이 하나에 열렸다. 오래 살고 볼 일이다. …오래 산 적은 없지만.)'),
+    ],
+  },
+  snakeGate: {
+    start: [
+      narr('독사방 길목. 풀숲 사이로 뱀 문신을 한 여인이 나른하게 웃는다.'),
+      { who: 'snakeWoman', text: '곱게 생겼네. 독이 번지면 얼마나 곱게 물드는지 보고 싶었어.' },
+      think('(…얼굴 걱정을 할 때가 아니다.)'),
+    ],
+    done: [
+      narr('만독수 당철이 쓰러지자 여독사는 웃음을 거두고 풀숲으로 사라졌다.'),
+      narr('독안개가 한 꺼풀 걷힌다.'),
+      think('(남쪽 길이 열렸다. 당가든 독곡이든, 이제 문을 두드릴 수 있다.)'),
+    ],
+  },
+  hwasanTest: {
+    start: [
+      narr('잔도 끝 연무장. 화산 이대제자 매향이 매화 가지를 검처럼 쥐고 기다린다.'),
+      { who: 'hwasanElder', text: '화산에선 매화 한 송이 피는 동안 세 번 찌르지 못하면 검객이 아니오.' },
+    ],
+    done: [
+      { who: 'hwasanElder', text: '…세 번이 아니라 네 번이었소. 인정하겠소. 매화림 연무장에 드시오.' },
+      think('(꽃이 늦게 핀 건지, 내가 빨랐던 건지.)'),
+    ],
+  },
+  wudangTest: {
+    start: [
+      narr('도관 마당. 철권문을 떠나 무당에 의탁한 교두 석무가 먼저 나선다.'),
+      narr('장문제자 현진은 처마 밑에서 차를 따른다.'),
+      { who: 'ironInstructor', text: '무당에 들려면 내 팔괘부터 지나라. 말은 그다음이다.' },
+      { who: 'wudangElder', text: '천천히 하시오. 차가 식기 전에만 끝나면 되오.' },
+    ],
+    done: [
+      { who: 'wudangElder', text: '차가 아직 따뜻하구려. 느린 검을 배울 자격이 있소.' },
+      think('(서두르지 않았는데 이겼다. …이 동네는 정말 이상하다.)'),
+    ],
+  },
+  allianceTest: {
+    start: [
+      narr('지부 뒤뜰 비영각. 순찰대장 한소가 소매를 걷으며 나온다.'),
+      { who: 'patrolCaptain', text: '비영각 무공은 순찰대의 발이다. 내 발을 못 따라오면 배울 것도 없다.' },
+    ],
+    done: [
+      { who: 'patrolCaptain', text: '…발이 빠르군. 순찰대에 들 생각은 없나? 순찰대 패 하나 내주지.' },
+      think('(패는 사양한다. 새벽 점호가 따라올 테니.)'),
+    ],
+  },
+  namgungTest: {
+    start: [
+      narr('남궁세가 연무장. 소가주 남궁호가 초청장을 손가락 끝으로 집어 든다.'),
+      { who: 'namgungHeir', text: '비무대회 우승자라더니 옷부터 시골티가 나는군. 검도 그런지 보세.' },
+    ],
+    done: [
+      { who: 'namgungHeir', text: '…옷은 그래도 검은 쓸 만하군그래. 세가의 연무장을 내주겠네.' },
+      think('(옷 얘기는 끝까지 하는군.)'),
+    ],
+  },
+  beggarTest: {
+    start: [
+      narr('분타 담벼락 밑. 개방 장로 취개가 타구봉으로 술병을 굴리며 앉아 있다.'),
+      { who: 'beggarElder', text: '얼씨구, 깨끗한 놈이 왔네. 이 봉에 열 대 맞고 서 있으면 식구 해 주지.' },
+    ],
+    done: [
+      { who: 'beggarElder', text: '끄윽, 열 대 맞고도 서 있네? 좋아, 거지 무공도 무공이다. 배워 가.' },
+      think('(맞는 게 수련이라니. …몸은 확실히 단단해졌다.)'),
+    ],
+  },
+  haomunTest: {
+    start: [
+      narr('하오문 객잔 이층. 정보상 쥐꼬리가 주판알을 튕기며 고개도 들지 않는다.'),
+      { who: 'haomunBoss', text: '시험값은 공짜요, 날 잡기만 하면. 못 잡으면 댁의 소문을 팔아 받겠소.' },
+    ],
+    done: [
+      { who: 'haomunBoss', text: '아이고, 잡혔소. …단골 명부에 올리겠소. 소문값도 단골 값으로 쳐 드리리다.' },
+      think('(내 소문이 얼마에 팔리는지는 묻지 말자.)'),
+    ],
+  },
+  tangTest: {
+    start: [
+      narr('당가 연무장. 당소가 손가락 사이에 바늘 셋을 끼운 채 서 있다.'),
+      { who: 'tangHeir', text: '움직이지 마시오. 바늘이 어디로 갈지 나도 모르니.' },
+    ],
+    done: [
+      { who: 'tangHeir', text: '…셋 다 피했소. 당가의 손끝을 보여 주겠소. 독은 빼고.' },
+      think('(독은 빼고, 라는 말이 이렇게 반가울 줄이야.)'),
+    ],
+  },
+  diancangTest: {
+    start: [
+      narr('점창산 바람 언덕. 쾌검수 사마령이 칼집에 손을 얹은 채 말이 없다.'),
+      { who: 'diancangSword', text: '…말은 느리다. 검으로.' },
+    ],
+    done: [
+      narr('바람 소리 사이로, 칼이 칼집에 들어가는 소리가 한 번 났다.'),
+      { who: 'diancangSword', text: '…보였다. 네 검이.' },
+      think('(한 마디도 안 했는데, 다 배운 기분이다.)'),
+    ],
+  },
+  wineDuel: {
+    start: [
+      narr('주막 마당. 술값이 밀린 낭인 마철이 칼집으로 탁자를 두드린다.'),
+      { who: 'ronin', text: '이긴 쪽이 술값을 낸다. …아니, 진 쪽이. 아무튼 칼부터 뽑아.' },
+    ],
+    done: [
+      { who: 'ronin', text: '졌다, 졌어. 술값은… 다음 생에 갚지.' },
+      think('(그 말, 나한테는 농담이 아니다.)'),
+    ],
+  },
+};
+// when: 'start' | 'done'. 지난 생에 넘어 본 관문이면 start 뒤에 known 한 줄
+export function gateLines(id, meta = {}, run = null, when = 'start') {
+  const g = GATE_LINES[id];
+  if (!g) return [];
+  const pick = (x) => (typeof x === 'function' ? x(meta, run) : x ?? []);
+  if (when === 'done') return pick(g.done);
+  const lines = [...pick(g.start)];
+  if (g.known && (run?.knownGates ?? []).includes(id)) lines.push(g.known);
+  return lines;
+}
+
+// ── 이번 생의 이름: 가장 높은 능력치 × 편 (같으면 STAT_KEYS 순서 앞쪽). 계열과 상관없게 무기 이름은 피함 ──
+export const LIFE_TITLES = {
+  body: { none: '맨몸의 바위', orthodox: '무너지지 않는 벽', unorthodox: '맞고도 웃는 자', demonic: '피를 삼키는 몸' },
+  qi: { none: '고요한 우물', orthodox: '흐트러지지 않는 숨', unorthodox: '숨은 물길', demonic: '끓는 단전' },
+  power: { none: '무거운 손의 떠돌이', orthodox: '산을 미는 힘', unorthodox: '골목의 쇠뭉치', demonic: '피로 벼린 팔' },
+  agility: { none: '바람 같은 나그네', orthodox: '구름을 밟는 발', unorthodox: '지붕 위의 그림자', demonic: '핏빛 잔상' },
+  insight: { none: '길에서 배운 자', orthodox: '한 수를 꿰뚫는 눈', unorthodox: '판을 읽는 눈', demonic: '마도를 들여다본 눈' },
+};
+export function lifeTitle(stats = {}, faction = null) {
+  const keys = ['body', 'qi', 'power', 'agility', 'insight']; // stats.js STAT_KEYS 와 같은 순서
+  const top = keys.reduce((a, k) => ((stats[k] ?? 10) > (stats[a] ?? 10) ? k : a), keys[0]);
+  return LIFE_TITLES[top][faction ?? 'none'];
+}
+export function lifeTitleLine(stats, faction) {
+  return narr(`― 이번 생의 이름 · ${lifeTitle(stats, faction)} ―`);
+}
+
+// 일반 엔딩 대사: 편 없는 생(중원 지도 판, 맹세 없음)은 주노 둘째 줄을 ALONE_LINE 으로 바꿔 끼움 (더하지 않음 — 딸꾹 두 번 방지)
+export function endingLines(run = null) {
+  if (run?.mode !== 'world' || run.faction) return ENDING;
+  return ENDING.map((l) => (l.who === 'juno' && l.text.startsWith('(딸꾹) 한 길만') ? ALONE_LINE : l));
+}
+// 중원 지도 판 엔딩(일반·진): 마지막 제목 줄 바로 앞에 「― 이번 생의 이름 · ○○ ―」
+export function withLifeTitle(lines, run = null) {
+  if (run?.mode !== 'world' || !run.stats || !lines.length) return lines;
+  return [...lines.slice(0, -1), lifeTitleLine(run.stats, run.faction), lines[lines.length - 1]];
+}
+// 엔딩 한 벌: 기본 대사 → 결말 조각 → 이번 생의 이름 (main.js 가 부름)
+export function endingScene(kind, meta = {}, run = null) {
+  const base = kind === 'true' ? trueEndingLines(meta.clues ?? []) : endingLines(run);
+  return withLifeTitle(withFragments(base, kind === 'true' ? 'true' : 'normal', meta, run), run);
 }
 
 // 지도 위 이름 (위쪽 막대)
@@ -1391,38 +2062,3 @@ export function worldZoneName(placeName, day) {
   return `${act} · ${placeName}`;
 }
 
-// 16단계 관문에 처음 들어설 때 (짧게 — 17-C 에서 /story write 로 늘림)
-const GATE_LINES = {
-  tourney: [
-    { who: 'narr', text: '성도 비무대. 이름을 알리려는 후기지수들이 줄을 섰다.' },
-    { who: 'clerk', text: '다음! 이름과 소속은?' },
-    { who: 'me', text: '…없다. 그냥 떠돌이다.' },
-  ],
-  banditRaid: [
-    { who: 'narr', text: '산 아래 무림맹 토벌대의 진. 깃발마다 「討」 자가 펄럭인다.' },
-    { who: 'me', text: '(토벌대에 끼어 산채를 친다. 넘고 나면 정파의 사람이 된다.)', thought: true },
-  ],
-  banditJoin: [
-    { who: 'narr', text: '산채 목책 앞. 칼자국투성이 문지기가 침을 뱉는다.' },
-    { who: 'me', text: '(서열전에서 이기면 녹림의 식구다. 그 길로 가면 사파의 사람이 된다.)', thought: true },
-  ],
-  cultTrial: [
-    { who: 'narr', text: '붉은 바위산의 총단 입구. 피 냄새가 바람에 섞여 온다.' },
-    { who: 'me', text: '(서열전을 넘으면 교의 사람이다. 돌아갈 길은 없다.)', thought: true },
-  ],
-  frontNorth: [
-    { who: 'narr', text: '불탄 성벽. 혈영대의 붉은 깃발이 관문 너머에서 흔들린다.' },
-    { who: 'me', text: '(이 전선 뒤 어딘가에, 그날 밤을 꾸민 자의 흔적이 있다.)', thought: true },
-  ],
-  frontAlliance: [
-    { who: 'narr', text: '밤. 연합의 무리가 지부 담장 아래 숨을 죽인다.' },
-    { who: 'me', text: '(지부의 장부. 누가 돈을 댔는지 거기 적혀 있다.)', thought: true },
-  ],
-  frontCamp: [
-    { who: 'narr', text: '총단 뒤편, 교주의 명 없이 세운 막사. 경계가 지나치게 삼엄하다.' },
-    { who: 'me', text: '(혈영대를 움직인 서찰이 저 안에 있다.)', thought: true },
-  ],
-};
-export function gateLines(id) {
-  return GATE_LINES[id] ?? [];
-}

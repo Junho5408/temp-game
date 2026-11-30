@@ -236,6 +236,7 @@ export function advanceGate(run, id, step = null) {
       notes.push(`${FACTION_NAMES[g.oath]}에 맹세했다`);
     }
     notes.push(`${g.name}을 넘었다`);
+    run.gateJustDone = id; // 화면이 done 대사(script.js gateLines(id, meta, run, 'done'))를 보여 주고 비움
   }
   (run.gateNotes ??= []).push(...notes);
   return notes;

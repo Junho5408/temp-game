@@ -51,15 +51,15 @@ export const SNOW_LOTUS_HEAL = 6;
 // 17-D: 판은 중원 지도 판 하나 (옛 3구역 지도 판은 지움). faction 을 주면 이미 그 편에 맹세한 것으로 (테스트·회귀 편의)
 export function createRun({
   seed = 1, extraCards = [], faction = null, cls = 'sword', knownClues = [], knownFoes = [], nemesis = null, knownDated = [],
-  knownGates = [], knownRoads = [],
+  knownGates = [], knownRoads = [], knownPlaces = [],
 } = {}) {
-  const run = createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis, knownDated, knownGates, knownRoads });
+  const run = createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis, knownDated, knownGates, knownRoads, knownPlaces });
   if (FACTION_IDS.includes(faction)) run.faction = faction;
   return run;
 }
 
 // 15단계 중원 지도 판: 무소속 떠돌이로 운봉 여인숙에서 1일. 시작 덱은 무소속 기본 무공(옛 정파 기본)
-function createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis, knownDated, knownGates = [], knownRoads = [] }) {
+function createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis, knownDated, knownGates = [], knownRoads = [], knownPlaces = [] }) {
   const classes = ROUTES.orthodox.classes ?? {};
   const run = {
     mode: 'world',
@@ -94,6 +94,11 @@ function createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis,
     knownGates: [...knownGates], // 지난 생에 넘어 본 관문 (지름길)
     knownRoads: [...knownRoads], // 지난 생에 걸어 본 길 (위험 한 단계 아래)
     roadsWalked: [], // 이번 생에 걸은 길
+    knownPlaces: [...knownPlaces].filter((id) => typeof id === 'string'), // 지난 생에 와 본 장소 (meta.places 스냅숏 — 장소 첫 대사 first/known, 17-C)
+    placesSeen: [START_PLACE], // 이번 생에 첫 대사를 본 장소 (여인숙은 첫날 아침 대사가 맡음)
+    moons: [], // 본 그믐 장면 (12·41·71일)
+    rainSeen: false, // 98~99일 비 대사를 봤는지
+    gateJustDone: null, // 방금 다 넘은 관문 (화면이 done 대사를 보여 주고 비움)
     learned: [], // 배운 류파 (16단계)
     learn: null, // 배우기 후보 { school, cards, fee }
     phase: 'place',
@@ -204,11 +209,17 @@ function parseWorldRun(data) {
   if (!FACTION_IDS.includes(run.faction)) run.faction = null;
   const classes = ROUTES.orthodox.classes ?? {};
   if (typeof run.cls !== 'string' || !Object.hasOwn(classes, run.cls)) run.cls = 'sword';
-  for (const key of ['bag', 'treasures', 'cluesFound', 'seenEvents', 'knownClues', 'knownFoes', 'knownDated', 'gates', 'learned', 'gatesDone', 'gateNotes', 'invites', 'knownGates', 'knownRoads', 'roadsWalked']) {
+  for (const key of ['bag', 'treasures', 'cluesFound', 'seenEvents', 'knownClues', 'knownFoes', 'knownDated', 'gates', 'learned', 'gatesDone', 'gateNotes', 'invites', 'knownGates', 'knownRoads', 'roadsWalked', 'knownPlaces', 'placesSeen']) {
     run[key] = Array.isArray(run[key]) ? run[key].filter((x) => typeof x === 'string') : [];
   }
   run.gates = run.gates.filter((id) => Object.hasOwn(PLACES, id));
   run.gatesDone = run.gatesDone.filter((id) => Object.hasOwn(GATES, id));
+  run.knownPlaces = run.knownPlaces.filter((id) => Object.hasOwn(PLACES, id));
+  run.placesSeen = run.placesSeen.filter((id) => Object.hasOwn(PLACES, id));
+  if (!run.placesSeen.includes(START_PLACE)) run.placesSeen.unshift(START_PLACE);
+  run.moons = Array.isArray(run.moons) ? [...new Set(run.moons.filter((d) => [12, 41, 71].includes(d)))] : [];
+  run.rainSeen = run.rainSeen === true;
+  if (typeof run.gateJustDone !== 'string' || !Object.hasOwn(GATES, run.gateJustDone)) run.gateJustDone = null;
   const gp = {};
   for (const [id, n] of Object.entries(run.gateProgress && typeof run.gateProgress === 'object' ? run.gateProgress : {})) {
     if (!Object.hasOwn(GATES, id) || !Number.isInteger(n) || n < 0) continue;

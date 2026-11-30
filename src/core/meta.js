@@ -74,6 +74,12 @@ export function parseMeta(text) {
       ? {
         kind: pe.kind, floor: count(pe.floor), battlesWon: count(pe.battlesWon), deck: count(pe.deck), gold: count(pe.gold),
         allies: strList(pe.allies).filter((id) => ['sooha', 'yeonhwa', 'boki'].includes(id)),
+        // 17-C: 다시 보기에도 편 없는 생 변주·이번 생의 이름이 같게
+        mode: pe.mode === 'world' ? 'world' : null,
+        faction: ['orthodox', 'unorthodox', 'demonic'].includes(pe.faction) ? pe.faction : null,
+        stats: pe.stats && typeof pe.stats === 'object'
+          ? Object.fromEntries(Object.entries(pe.stats).filter(([, v]) => typeof v === 'number' && Number.isFinite(v)))
+          : null,
       }
       : null;
     for (const [f, st] of Object.entries(data.routeStats && typeof data.routeStats === 'object' ? data.routeStats : {})) {
@@ -155,6 +161,7 @@ export function recordRunEnd(meta, run, { abandoned = false } = {}) {
     meta.pendingEnding = {
       kind: run.trueWin ? 'true' : 'normal', floor: runFloor(run), battlesWon: run.battlesWon ?? 0, deck: run.deck?.length ?? 0, gold: run.gold ?? 0,
       allies: [...(run.allies ?? [])], // 결말 조각 다시 보기 (12단계)
+      mode: run.mode === 'world' ? 'world' : null, faction: run.faction ?? null, stats: run.stats ? { ...run.stats } : null, // 17-C
     };
   }
 }

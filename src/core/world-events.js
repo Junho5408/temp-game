@@ -7,16 +7,16 @@ export const WORLD_EVENTS = {
   // 주노: 여인숙·산길 주막 — 생마다 처음 만나는 곳, 두 번째는 흑도 뒷방, 마교 편은 주막에서
   juno: { place: ['inn', 'wineshop'], from: 3 },
   junoDen: { place: ['heukdo', 'haomunInn'], from: 20, side: [null, 'unorthodox'] },
-  junoInn: { place: ['wineshop', 'westStation'], from: 41, side: ['demonic'] },
+  junoInn: { place: ['wineshop'], from: 41, side: ['demonic'] },
   junoGate: { place: ['northPass'], from: 61, side: ['orthodox'] },
   // 진소하: 비무대 → 녹림 토벌대 → 전선
   sooha: { place: ['city'], from: 8, until: 35 },
   soohaCamp: { place: ['bandit'], from: 15, side: [null, 'orthodox'] },
-  soohaAmbush: { place: ['bandit', 'city'], from: 41, until: 70, side: ['unorthodox'] },
+  soohaAmbush: { place: ['bandit'], from: 41, until: 70, side: ['unorthodox'] },
   soohaCaptive: { place: ['cult'], from: 45, side: ['demonic'] },
   soohaHall: { place: ['alliance'], from: 64, side: ['unorthodox'] },
   // 흑도·마교 쪽 인물
-  innkeeperDebt: { place: ['heukdo'], from: 5, side: [null, 'unorthodox'] }, // 원래 사파 이야기 — 정파·마교에 맹세한 뒤엔 없음 (사용자 결정)
+  innkeeperDebt: { place: ['heukdo'], from: 5, until: 25, side: [null, 'unorthodox'] }, // 원래 사파 이야기 — 정파·마교에 맹세한 뒤엔 없음 (사용자 결정)
   cultElder: { place: ['cult'], from: 30, side: [null, 'demonic'] },
   // 복이: 청운 마을·길
   bokiRoad: { place: ['village', 'beggars'], from: 25 },
@@ -29,7 +29,7 @@ export const WORLD_EVENTS = {
   datedBokiErrand: { place: ['village'] },
   datedSoohaOrder: { place: ['alliance', 'bandit'], side: [null, 'orthodox'] }, // 밀명: 41~70 안 (「다음다음 그믐」이 100일)
   datedAdvanceCart: { place: ['heukdo', 'bandit'], side: [null, 'unorthodox'] },
-  datedBloodDrill: { place: ['westStation', 'cult'], side: [null, 'demonic'] },
+  datedBloodDrill: { place: ['westStation'], side: [null, 'demonic'] },
   datedScoutMap: { place: ['northPass'], side: ['orthodox'] },
   datedCraneLeaves: { place: ['alliance'], side: ['unorthodox'] },
   datedSoohaFront: { place: ['cult'], side: ['demonic'] },

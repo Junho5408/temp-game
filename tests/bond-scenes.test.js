@@ -56,12 +56,12 @@ test('같은 판에서 포로 우리를 봤으면 전선의 진소하가 알아�
   run.seenEvents.push('soohaCaptive');
   run.phase = 'event';
   run.event = { id: 'datedSoohaFront', result: null };
-  assert.ok(chooseEventOption(run, 0).includes('강변 우리'));
+  assert.ok(chooseEventOption(run, 0).includes('포로 우리'));
   const plain = createRun({ seed: 3, faction: 'demonic' });
   plain.phase = 'event';
   plain.event = { id: 'datedSoohaFront', result: null };
-  assert.ok(!chooseEventOption(plain, 0).includes('강변 우리'));
-  assert.ok(npcIntro('soohaFront', 1, { clues: [], met: {} }, run).some((l) => l.text.includes('강변 우리')));
+  assert.ok(!chooseEventOption(plain, 0).includes('포로 우리'));
+  assert.ok(npcIntro('soohaFront', 1, { clues: [], met: {} }, run).some((l) => l.text.includes('포로 우리')));
 });
 
 test('그날 밤: 인연이 없으면 그대로, 있으면 조각이 붙음', () => {

@@ -63,6 +63,7 @@ async function enterForced(page, type) {
     window.__game.show();
   }, type);
   await page.waitForTimeout(800);
+  await skipDialogue(page); // 장소에 처음 닿는 대사·그믐 (17-C)
   if (type === 'shop') {
     await page.click('.place-act:has-text("객잔")', { timeout: 4000 });
     await page.waitForTimeout(500);
@@ -305,6 +306,7 @@ async function startLife(page) {
   await check('F10', '관문 두목 → 보물 → 무공 → 맹세 (녹림 토벌, 지름길로 총채주)', page, errors, dir, async () => {
     await page.evaluate(() => { const r = window.__game.run; r.place = 'bandit'; r.day = 16; r.hp = r.maxHp; r.gateProgress = { banditRaid: 1 }; r.phase = 'place'; window.__game.show(); });
     await page.waitForTimeout(800);
+    await skipDialogue(page); // 장소 첫 대사 (17-C)
     await page.click('.place-act.gate:has-text("녹림 토벌")');
     await page.waitForTimeout(800);
     await skipDialogue(page);
@@ -491,6 +493,7 @@ async function startLife(page) {
       await page.waitForTimeout(900);
       await page.click('#flow .title-actions .btn');
       await page.waitForTimeout(1200);
+      await skipDialogue(page); // 장소 첫 대사·그믐 (17-C)
     };
     await edit({ place: 'heukdo', gold: 200, day: 12 });
     const learn = await page.$('.place-act:has-text("배우기")');
