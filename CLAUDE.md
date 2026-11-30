@@ -5,12 +5,13 @@
 - 상세 기획: docs/SPEC.md / 스토리: docs/STORY.md / 계획: docs/PLAN.md / 일지: docs/PROGRESS.md
 
 ## 현재 상태
-- 진행 중: **대개편** (docs/DESIGN-14.md 정본) — 15단계 움직이는 백 일·16단계 배우기·관문·맹세·전선 완료, 다음 17단계 넓히기(16곳·문파 시험·이야기 이식·옛 모드 지우기). 13-C·D 는 18단계로 보류. 새 생은 중원 지도 판(run.mode 'world', 저장 v2), 옛 판(v1)은 옛 지도로 계속, 옛 판 점검은 ?mode=zones (17-D 에서 옛 모드 지움) (11단계 백 일 달력·날짜 사건·회귀 지식 완료, BUG-078~089 처리) (8단계 류파 개편 완료) — 세력 3 × 계열 3(검객·권사·살수) = 9개 길, 길마다 기본 + 류파 3개
+- 진행 중: **대개편** (docs/DESIGN-14.md 정본) — 15·16단계 완료, 17단계 넓히기 중(17-A 장소 20곳·관문·문파 시험, 17-B 이야기를 장소로, 17-D 옛 모드 지움 완료 / 17-C 대사는 초안 승인 대기), 다음 18단계 회귀 다듬기·밸런스. 13-C·D 는 18단계로 보류. 판은 중원 지도 판 하나(run.mode 'world', 저장 v2, 옛 v1 저장은 알림 뒤 지움) (11단계 백 일 달력·날짜 사건·회귀 지식 완료, BUG-078~089 처리) (8단계 류파 개편 완료) — 세력 3 × 계열 3(검객·권사·살수) = 9개 길, 길마다 기본 + 류파 3개
 - 류파: src/core/schools.js (SCHOOLS[세력-계열]), 카드 데이터 src/core/rework-<세력>[-<계열>].js (cards.js 의 REWORK_LIST 순서로 적용, REWORKS[세력].decks/basic → routes.js classes). 판은 run.cls, 보상은 cardPool(세력·계열) + pickFromPool(류파 쏠림 SCHOOL_WEIGHT 3)
 - 새 규칙: 반격 riposte · 호신 guard (적 차례 동안, 내 턴 시작에 0, 다 막은 타는 안 맞은 것) · 발도 opener (턴 첫 초식)
 - 주인공 그림: heroArt(세력, 계열) + HERO_READY (src/ui/characters.js), 적 전용 예전 그림은 foe-<세력>-<계열>. 선택 화면 초상은 tools/art/hero_portrait.py. 주인공 9칸 모두 같은 얼굴, 공격 자세 그림(<키>-attack.webp, SPRITES[키].attack) 주인공 9장 + 두목·고수 19명 모두 (Canva 생성: docs/art/prompts-*-attack.md, 흰 배경은 tools/art/white_to_green.py)
 - QA 티켓: BUG-001~066 처리 (BUG-064 보류), BUG-067~089 처리 (qa-20261130-0100·1400) — docs/qa/tickets/INDEX.md. 기준: 기본 봇 1구역 35~45%, 나머지 30~60% / smart 봇(--smart=1) 각 구역 80% 이하. 밸런스 조정 모음 src/core/balance-8e.js
 - 중원 지도 판(15단계): src/core/stats.js(능력치·경지·수련 오름 trainGain·statBonusFx → createBattle bonusFx) · world.js(PLACES·ROADS·placeOpen·actOf) · travel.js(travel·길 위 사건·scaleForDay·train/trainMany·rest·openShop), run.js createRun({mode:'world'})·toMap(→ place/nightfall)·parseWorldRun, 화면 src/ui/world.js renderWorld, 대사 script.js worldStartLines·worldNightfallLines·villageLines
+- 넓히기(17단계): 장소 20곳(world.js PLACES·ROADS·PLACE_RULES), 관문·시험 gates.js(TEACH 27류파, placeTestDone 희귀), 이야기 배치 src/core/world-events.js(WORLD_EVENTS·bondLifeCap) → run.js toMap·worldStoryAt, 옛 map.js 없음
 - 관문·맹세(16단계): src/core/gates.js (GATES 비무대회·녹림 토벌/가입·마교 서열전·전선 셋, gateOpen·startGate·advanceGate·expelFromGate, TEACH·startLearn·chooseLearn), world.js PLACE_RULES(적대·61일 전선), run.faction 은 맹세할 때 정해짐(그 전 null), 회귀 지식 meta.gates·roads·places → createRun knownGates·knownRoads, 봇 tools/qa/world-bot.mjs (전투 판단 공용 bot-battle.mjs), smoke F17
 - 전투 깊이(13단계): battle.js 응수 react·끊기 foil·고유 게이지 rule(enemies.js RULES)·철포삼 꺼짐 ironOff·포박 bind, 화면 rulePreview·reactLines, 상태 응수(체력·마기·호신)는 턴 끝 판정, 응수 위력 상한 REACT_CAP 6, 스모크·테스트는 muteEnemyRules
 - 인연: src/core/bonds.js (meta.bonds, BOND_THRESHOLD, FINALE_EFFECT, finaleAllies) ← events.js api.addBond → run.pendingBonds. 그날 밤 run.allies, 대사 script.js finaleLines·withFragments·ENDING_TITLES, 기록 meta.endings. 다른 길 인물 장면 bokiRoad·rivalGate·rivalHall·soohaHall·rivalRiver·soohaCaptive
@@ -37,10 +38,10 @@
 - 캐릭터 도감: http://localhost:8000/characters.html (데이터 src/ui/characters.js, 그림 assets/portraits/)
 - 그림은 사용자가 이미지 생성 도구로 만들어 제공, 원본은 docs/reference/
 - 테스트: `npm test` (src/core 규칙 테스트, Node 기본 테스트 러너)
-- 구역: 적 목록 enemies.js 의 ZONE_POOLS, 구역 이름·배경·구역 대사 script.js 의 ZONE_NAMES/ZONE_BACKGROUNDS/zoneIntro, 판 저장 localStorage temp-game.run.v1
+- 장소: src/core/world.js (길 위 적은 travel.js ERA_FOES 시기별), 막 이름 script.js worldZoneName, 판 저장 localStorage temp-game.run.v1 (안의 v 는 2)
 - 대사·단서 정의는 src/story/script.js (이야기 기연은 events.js 의 story/npc, 적 단서는 enemies.js 의 clue), 회귀 기록은 src/core/meta.js (localStorage 키 temp-game.meta.v1)
 - 게임 규칙은 src/core 에만 두고 화면 코드(src/ui, src/main.js)와 섞지 않기
-- 규칙 파일: battle.js(전투) run.js(한 판) map.js(지도) events.js(기연) cards.js enemies.js(적·특성 TRAITS) items.js(행낭 물품·보물)
+- 규칙 파일: battle.js(전투) run.js(한 판) world.js(장소·길) travel.js(하루의 일) gates.js(관문·배우기) stats.js(능력치) events.js(기연) cards.js enemies.js(적·특성 TRAITS) items.js(행낭 물품·보물)
 - 용어: 카드 = 무공, 일시적 아이템 = 행낭 물품, 영구 아이템 = 보물(영약·비급·보구)
 - 테스트에서 확률을 끄려면 createBattle({ luck: false }), 규칙 확인용 적은 dummy / dummyMulti
 - QA: `/qa` (QA Manager) → 에이전트 .claude/agents/qa-*.md → 보고서 docs/qa/reports, 티켓 docs/qa/tickets → `/fix-bugs` 로 수정. 형식은 docs/qa/README.md, 도구 tools/qa/ (npm run qa:smoke / qa:monkey / qa:balance), 원자료 qa-output/(git 제외)
