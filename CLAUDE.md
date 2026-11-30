@@ -9,8 +9,8 @@
 - 류파: src/core/schools.js (SCHOOLS[세력-계열]), 카드 데이터 src/core/rework-<세력>[-<계열>].js (cards.js 의 REWORK_LIST 순서로 적용, REWORKS[세력].decks/basic → routes.js classes). 판은 run.cls, 보상은 cardPool(세력·계열) + pickFromPool(류파 쏠림 SCHOOL_WEIGHT 3)
 - 새 규칙: 반격 riposte · 호신 guard (적 차례 동안, 내 턴 시작에 0, 다 막은 타는 안 맞은 것) · 발도 opener (턴 첫 초식)
 - 주인공 그림: heroArt(세력, 계열) + HERO_READY (src/ui/characters.js), 적 전용 예전 그림은 foe-<세력>-<계열>. 선택 화면 초상은 tools/art/hero_portrait.py. 주인공 9칸 모두 같은 얼굴, 공격 자세 그림(<키>-attack.webp, SPRITES[키].attack) 주인공 9장 + 두목·고수 19명 모두 (Canva 생성: docs/art/prompts-*-attack.md, 흰 배경은 tools/art/white_to_green.py)
-- QA 티켓: BUG-001~066 처리 (BUG-064 보류), qa-20261130-0100 의 BUG-067~077 열림 (068 패배 쪽·076 은 사용자 결정 필요) — docs/qa/tickets/INDEX.md. 기준: 기본 봇 1구역 35~45%, 나머지 30~60% / smart 봇(--smart=1) 각 구역 80% 이하. 밸런스 조정 모음 src/core/balance-8e.js
-- 다음 할 일: BUG-067~077 수치·결정 받고 /fix-bugs (마교 진엔딩 최종 = BUG-075, 밸런스 봇 기준 = BUG-076). GitHub Pages 는 이미 켜져 있음(https://junho5408.github.io/temp-game/)
+- QA 티켓: BUG-001~066 처리 (BUG-064 보류), BUG-067~077 처리 (qa-20261130-0100) — docs/qa/tickets/INDEX.md. 기준: 기본 봇 1구역 35~45%, 나머지 30~60% / smart 봇(--smart=1) 각 구역 80% 이하. 밸런스 조정 모음 src/core/balance-8e.js
+- 다음 할 일: /qa quick 재확인 (마교 권사 진엔딩 21.9% — 귀면·백리현전 상성, 정파 검객·살수 최종 63% 경계, 고혈참·BUG-064 재측정). GitHub Pages 는 이미 켜져 있음(https://junho5408.github.io/temp-game/)
 - 회귀: 백일취(STORY.md 회귀의 비밀). 回 선택지 = events 의 needClue (run.knownClues), 회귀 직후 대사 wakeLines(n, meta) 는 meta.lastDeath·lastEnd·clues 로 갈림
 - 진엔딩: routes.js TRUE_CLUES(세 길 핵심 단서) → advanceZone(run, meta) 가 run.trueEnding → 귀면 뒤 백리현(enemies.js TRUE_BOSS) → script.js TRUE_BRIDGE/TRUE_ENDING, 기록 clears.trueEnd
 - 세력 루트: src/core/routes.js (ROUTES[세력].pools/finalBoss/unlock/passive/deck/basic/ready), 대사 script.js ROUTE_TEXT
