@@ -157,6 +157,8 @@ export function clearPendingEnding(meta) {
 
 // 지금까지 오른 층 (구역마다 13층: 12층 + 두목)
 export function runFloor(run) {
+  // 중원 지도 판 (15단계): 층 대신 지낸 날로 (100일 = 39층에 맞춤)
+  if (run.mode === 'world') return Math.min(39, Math.floor((run.day ?? 1) * 0.39));
   // 100일에 그날 밤으로 끌려간 판은 끌려가기 전까지 오른 층 (BUG-081)
   if (run.nightFrom && Number.isInteger(run.nightFrom.zone)) return run.nightFrom.zone * 13 + (run.nightFrom.row ?? 0) + 1;
   const inZone = run.position ? Number(run.position.split('-')[0]) + 1 : 0;

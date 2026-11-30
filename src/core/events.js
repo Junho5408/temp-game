@@ -42,7 +42,7 @@ function damage(run, n) {
 
 // 날짜 사건에서 주는 무공: 반드시 이번 판의 세력·계열 풀에서 (없으면 그 풀의 일반)
 function classCard(run, rng, rarity = 'uncommon') {
-  const mine = (x) => CARDS[x].faction === run.faction && CARDS[x].cls === (run.cls ?? 'sword');
+  const mine = (x) => CARDS[x].faction === (run.faction ?? 'orthodox') && CARDS[x].cls === (run.cls ?? 'sword');
   const pool = cardsByRarity(rarity).filter(mine);
   const list = pool.length ? pool : cardsByRarity('common').filter(mine);
   return list.length ? list[Math.floor(rng() * list.length)] : null;
@@ -72,7 +72,7 @@ export const EVENTS = {
         label: '집어 든다',
         hint: '고급 무공 1장 얻음 · 체력 -6',
         effect(run, rng, api) {
-          const pool = cardsByRarity('uncommon').filter((x) => CARDS[x].faction === run.faction && CARDS[x].cls === (run.cls ?? 'sword'));
+          const pool = cardsByRarity('uncommon').filter((x) => CARDS[x].faction === (run.faction ?? 'orthodox') && CARDS[x].cls === (run.cls ?? 'sword'));
           const id = pool[Math.floor(rng() * pool.length)];
           api.addCard(id);
           damage(run, 6);
