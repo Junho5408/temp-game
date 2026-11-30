@@ -176,7 +176,7 @@ function showTitle() {
       if (saved) {
         // 이어하지 않고 새로 시작하면 그 생은 포기한 것으로 (쓰러짐으로 기록, 기억은 없음)
         saved.phase = 'defeat';
-        recordRunEnd(meta, saved);
+        recordRunEnd(meta, saved, { abandoned: true });
         saveMeta();
         clearRun();
       }
@@ -947,6 +947,17 @@ async function impact(target, amount, crit) {
   await wait(stop);
 }
 
+// 컷신: 캔버스 연출 + 그 위 화면 요소(배너·정보창·손패)를 잠깐 가림 (BUG-069)
+let cutinTimer = 0;
+function cutin(who, name) {
+  const ms = scene.cutin(who, name);
+  const stage = $('stage');
+  stage.classList.add('cutin');
+  clearTimeout(cutinTimer);
+  cutinTimer = setTimeout(() => stage.classList.remove('cutin'), ms);
+  return ms;
+}
+
 async function playEvents(events) {
   // 승패가 정해졌으면 연출 전에 먼저 저장 (BUG-068)
   if (battle && (battle.phase === 'won' || battle.phase === 'lost')) battleCtx?.commit?.();
@@ -968,14 +979,14 @@ async function playEventList(events) {
         if (ev.attack && (c.cost >= 2 || c.rarity === 'rare')) {
           // 컷신: 큰 그림이 띠 안으로 들어오고 기술 이름 (10단계)
           sfx('gong');
-          await wait(scene.cutin('player', c.name) - 120);
+          await wait(cutin('player', c.name) - 120);
         }
         break;
       }
       case 'enemyAct':
         if (ev.charge) {
           sfx('gong');
-          await wait(scene.cutin('enemy', ev.name) - 120);
+          await wait(cutin('enemy', ev.name) - 120);
           break;
         }
         showBanner(ev.name, ev.stunned ? '#9cd7ff' : '#ffb0a0', ev.stunned ? 1100 : 800);

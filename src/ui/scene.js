@@ -354,14 +354,14 @@ export async function createScene(canvas, { player }) {
     // 큰 그림: 공격 자세(있으면) 상반신을 크게, 옆에서 미끄러져 들어와 천천히 밀림
     const fr = u.attack ?? u;
     const img = u.attack ? u.attack.image : u.image;
-    const scale = 2.0;
+    const scale = fr.cutScale ?? 2.0;
     const iw = fr.w * scale;
     const ih = fr.h * scale;
     const slide = ease.out(clamp01(t / 260));
     const drift = t * 0.03;
     const baseX = left ? W * 0.33 : W * 0.67; // 발 기준점 (몸 가운데)
     const ix = left ? baseX - (1 - slide) * W * 0.6 + drift : baseX + (1 - slide) * W * 0.6 - drift;
-    const iy = cy - ih * 0.17 + (left ? 20 : -20); // 머리~가슴이 띠 안에 (띠가 기울어 있어 좌우 보정)
+    const iy = cy - ih * (fr.cutY ?? 0.17) + (left ? 20 : -20); // 기본은 머리~가슴, 무기가 낮은 그림은 cutY 로 (띠가 기울어 있어 좌우 보정)
     g.save();
     g.translate(ix, iy);
     g.scale(u.dir, 1);
@@ -934,6 +934,7 @@ async function makeUnit(artKey, dir, fallbackImg) {
       const aw = (ah * ai.width) / ai.height;
       attack = {
         image: ai, w: aw, h: ah, footX: d.sprite.attack.footX ?? 0.5,
+        cutY: d.sprite.attack.cutY, cutScale: d.sprite.attack.cutScale, // 컷신 띠 가운데에 올 높이·크기 (BUG-070)
         flashWhite: tinted(ai, aw, ah, '#ffffff', 0.85), flashRed: tinted(ai, aw, ah, '#ff2a2a', 0.45),
       };
     }

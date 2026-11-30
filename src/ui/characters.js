@@ -32,14 +32,14 @@ const NOTES = {
 
 // 전신 그림 등록 (prepare_sprite.py 가 출력한 footX 값)
 const SPRITES = {
-  'orthodox-sword': { image: 'assets/characters/orthodox-sword.webp', footX: 0.4073, attack: { image: 'assets/characters/orthodox-sword-attack.webp', footX: 0.4061, scale: 0.88 } },
+  'orthodox-sword': { image: 'assets/characters/orthodox-sword.webp', footX: 0.4073, attack: { image: 'assets/characters/orthodox-sword-attack.webp', footX: 0.4061, scale: 0.88, cutY: 0.3, cutScale: 1.6 } },
   'orthodox-fist': { image: 'assets/characters/orthodox-fist.webp', footX: 0.4856, attack: { image: 'assets/characters/orthodox-fist-attack.webp', footX: 0.4909 } },
-  'orthodox-assassin': { image: 'assets/characters/orthodox-assassin.webp', footX: 0.508, attack: { image: 'assets/characters/orthodox-assassin-attack.webp', footX: 0.4519 } },
-  'demonic-sword': { image: 'assets/characters/demonic-sword.webp', footX: 0.6196, attack: { image: 'assets/characters/demonic-sword-attack.webp', footX: 0.4194 } },
+  'orthodox-assassin': { image: 'assets/characters/orthodox-assassin.webp', footX: 0.508, attack: { image: 'assets/characters/orthodox-assassin-attack.webp', footX: 0.4519, cutY: 0.24, cutScale: 1.8 } },
+  'demonic-sword': { image: 'assets/characters/demonic-sword.webp', footX: 0.6196, attack: { image: 'assets/characters/demonic-sword-attack.webp', footX: 0.4194, cutY: 0.28, cutScale: 1.65 } },
   'demonic-assassin': { image: 'assets/characters/demonic-assassin.webp', footX: 0.5228, face: { size: 0.29 }, attack: { image: 'assets/characters/demonic-assassin-attack.webp', footX: 0.4638 } },
-  'unorthodox-sword': { image: 'assets/characters/unorthodox-sword.webp', footX: 0.4124, attack: { image: 'assets/characters/unorthodox-sword-attack.webp', footX: 0.4327 } },
+  'unorthodox-sword': { image: 'assets/characters/unorthodox-sword.webp', footX: 0.4124, attack: { image: 'assets/characters/unorthodox-sword-attack.webp', footX: 0.4327, cutY: 0.32, cutScale: 1.55 } },
   'unorthodox-fist': { image: 'assets/characters/unorthodox-fist.webp', footX: 0.4995, attack: { image: 'assets/characters/unorthodox-fist-attack.webp', footX: 0.4536, scale: 0.85 } },
-  'unorthodox-assassin': { image: 'assets/characters/unorthodox-assassin.webp', footX: 0.4988, face: { size: 0.29 }, attack: { image: 'assets/characters/unorthodox-assassin-attack.webp', footX: 0.6347 } },
+  'unorthodox-assassin': { image: 'assets/characters/unorthodox-assassin.webp', footX: 0.4988, face: { size: 0.29 }, attack: { image: 'assets/characters/unorthodox-assassin-attack.webp', footX: 0.6347, cutY: 0.22, cutScale: 1.85 } },
   'demonic-fist': { image: 'assets/characters/demonic-fist.webp', footX: 0.4562, attack: { image: 'assets/characters/demonic-fist-attack.webp', footX: 0.4554 } },
 };
 

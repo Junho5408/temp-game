@@ -1220,3 +1220,14 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
 /* 7-C 함정·심법 유지 */
 .st.trap { background: #7a5a2a; }
 .st.power { background: #2a5a7a; }
+
+/* 컷신 동안: 배너·이름표는 숨기고 정보창·손패·버튼은 흐리게 (BUG-069) */
+#stage.cutin #banner,
+#stage.cutin #namecard { visibility: hidden; }
+#stage.cutin #player-info,
+#stage.cutin #enemy-info,
+#stage.cutin .intent,
+#stage.cutin #hand,
+#stage.cutin #end-turn,
+#stage.cutin #energy,
+#stage.cutin #bag { opacity: .18; transition: opacity .12s; }
