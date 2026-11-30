@@ -16,7 +16,7 @@ import { cardStats, CARDS } from '../../src/core/cards.js';
 import { ENEMIES } from '../../src/core/enemies.js';
 import { EVENTS } from '../../src/core/events.js';
 import { CONSUMABLES, TREASURES } from '../../src/core/items.js';
-import { TRUE_CLUES } from '../../src/core/routes.js';
+import { TRUE_CLUES, ROUTES } from '../../src/core/routes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arg = (name, def) => {
@@ -76,6 +76,8 @@ const stats = {
   treasures: {}, // id → { runs, cleared }
   items: {}, // id → used
   zoneEnter: [0, 0, 0, 0],
+  zoneHold: { cards: {}, treasures: {} }, // BUG-077: 구역에 들어갈 때 가진 것 → 그 구역 돌파 (생존 편향 줄이기)
+  zoneBattles: [[], [], [], []], // BUG-077: 돌파한 구역의 전투 수
   zoneClear: [0, 0, 0, 0],
   earlyDeaths: 0,
   battles: 0,
@@ -121,11 +123,16 @@ for (let seed = 1; seed <= N; seed++) {
   const picked = [];
   let steps = 0;
   stats.zoneEnter[0]++;
+  const held = []; // 구역마다 들어갈 때 가진 무공·보물
+  const snap = () => { held[run.zone] = { cards: new Set(run.deck.map((c) => c.id)), treasures: new Set(run.treasures) }; };
+  const zb = [0, 0, 0, 0];
+  snap();
   while (!['victory', 'defeat'].includes(run.phase) && steps++ < 400) {
     if (run.phase === 'zoneClear') {
       stats.zoneClear[run.zone]++;
       advanceZone(run, TRUE_RUN ? { clues: Object.values(TRUE_CLUES) } : null);
       stats.zoneEnter[run.zone]++;
+      snap();
       continue;
     }
     if (run.phase === 'map') {
@@ -140,9 +147,12 @@ for (let seed = 1; seed <= N; seed++) {
       autoBattle(b);
       finishBattle(run, b);
       stats.battles++;
+      zb[run.zone] = (zb[run.zone] ?? 0) + 1;
       bump(stats.enemies, id, 'fights');
       bump(stats.enemies, id, 'hpLost', before - run.hp);
       bump(stats.enemies, id, 'hpIn', before);
+      // 받은 피해 합 (흡혈·회복을 빼지 않은 값 — 약한 적 경고용, BUG-077)
+      bump(stats.enemies, id, 'dmgTaken', (b.events ?? []).reduce((a, ev) => a + (ev.type === 'damage' && ev.target === 'player' && !ev.blood ? ev.amount : 0), 0));
       bump(stats.enemies, id, 'turns', b.turn);
       if (run.phase === 'defeat') bump(stats.enemies, id, 'deaths');
       if (run.phase === 'victory') stats.zoneClear[3]++;
@@ -177,6 +187,20 @@ for (let seed = 1; seed <= N; seed++) {
     if (won) bump(stats.cards, id, 'inClearDeck');
   }
   for (const id of picked) bump(stats.cards, id, 'picked');
+  held.forEach((h, z) => {
+    if (!h) return;
+    const cleared = z === 3 ? run.phase === 'victory' : run.zonesCleared > z;
+    if (cleared) stats.zoneBattles[z].push(zb[z]);
+    if (z === 0) return; // 1구역은 거의 시작 덱이라 뺌
+    for (const [kind, set] of [['cards', h.cards], ['treasures', h.treasures]]) {
+      for (const id of set) {
+        bump(stats.zoneHold[kind], id, 'entered');
+        if (cleared) bump(stats.zoneHold[kind], id, 'cleared');
+      }
+    }
+    bump(stats.zoneHold, '_all', 'entered');
+    if (cleared) bump(stats.zoneHold, '_all', 'cleared');
+  });
   for (const id of run.treasures) {
     bump(stats.treasures, id, 'runs');
     if (run.zonesCleared >= 2) bump(stats.treasures, id, 'clearedZone2');
@@ -191,6 +215,7 @@ const zones = [0, 1, 2, 3].map((z) => ({
 const enemies = Object.entries(stats.enemies).map(([id, e]) => ({
   id, name: ENEMIES[id].name, tier: ENEMIES[id].tier, fights: e.fights, avgHpLost: Math.round((e.hpLost / e.fights) * 10) / 10,
   deathRate: pct(e.deaths ?? 0, e.fights), avgTurns: Math.round((e.turns / e.fights) * 10) / 10, avgHpIn: Math.round(((e.hpIn ?? 0) / e.fights) * 10) / 10,
+  avgDmgTaken: Math.round(((e.dmgTaken ?? 0) / e.fights) * 10) / 10,
 })).sort((a, b) => b.deathRate - a.deathRate);
 const baseClear = pct(stats.zoneClear[0], N);
 const cards = Object.entries(stats.cards).filter(([id]) => CARDS[id].rarity !== 'starter').map(([id, c]) => ({
@@ -200,26 +225,45 @@ const treasures = Object.entries(stats.treasures).map(([id, t]) => ({
   id, name: TREASURES[id].name, runs: t.runs, zone2ClearRate: pct(t.clearedZone2 ?? 0, t.runs),
 })).sort((a, b) => b.zone2ClearRate - a.zone2ClearRate);
 
+// 2구역 이후: 그 구역에 들어갈 때 가졌던 판의 돌파율 vs 안 가졌던 판 (얻은 뒤의 효과 — BUG-077)
+const allZ = stats.zoneHold._all ?? { entered: 0, cleared: 0 };
+const lift = (h) => {
+  const inE = h.entered ?? 0;
+  const inC = h.cleared ?? 0;
+  const outE = allZ.entered - inE;
+  const outC = (allZ.cleared ?? 0) - inC;
+  return { held: inE, without: outE, rateWith: pct(inC, inE), rateWithout: pct(outC, outE), lift: Math.round((pct(inC, inE) - pct(outC, outE)) * 10) / 10 };
+};
+const cardLift = Object.entries(stats.zoneHold.cards).filter(([id]) => CARDS[id].rarity !== 'starter')
+  .map(([id, h]) => ({ id, name: CARDS[id].name, rarity: CARDS[id].rarity, ...lift(h) })).sort((a, b) => b.lift - a.lift);
+const treasureLift = Object.entries(stats.zoneHold.treasures)
+  .map(([id, h]) => ({ id, name: TREASURES[id].name, ...lift(h) })).sort((a, b) => b.lift - a.lift);
+const avg = (a) => (a.length ? Math.round((a.reduce((x, y) => x + y, 0) / a.length) * 10) / 10 : 0);
+const battlesPerZone = stats.zoneBattles.slice(0, 3).map((a, z) => ({ zone: `${z + 1}구역`, clearedRuns: a.length, avgBattles: avg(a) }));
+// 쉬운 상대(구역 초반 easy 목록)는 약한 게 정상이라 "너무 약함" 경고에서 뺌 (BUG-077)
+const EASY = new Set((ROUTES[FACTION]?.pools ?? []).flatMap((p) => p.easy ?? []));
+
 const flags = [];
 if (baseClear < 12 || baseClear > 60) flags.push(`1구역 돌파율 ${baseClear}% (기준 12~60%)`);
 if (stats.earlyDeaths > N * 0.05) flags.push(`3층 이하 사망 ${stats.earlyDeaths}판 (기준 ${N * 0.05} 이하)`);
 for (const z of zones.slice(1)) if (z.entered >= 20 && (z.rate < 20 || z.rate > 80)) flags.push(`${z.zone} 돌파율 ${z.rate}% (들어간 판 기준, 기준 20~80%)`);
 for (const e of enemies) {
   if (e.tier === 'normal' && e.fights >= 30 && e.deathRate > 15) flags.push(`일반 적 ${e.name}(${e.id}) 사망률 ${e.deathRate}% — 너무 셈`);
-  if (e.tier === 'normal' && e.fights >= 30 && e.avgHpLost < 3) flags.push(`일반 적 ${e.name}(${e.id}) 평균 피해 ${e.avgHpLost} — 너무 약함`);
+  if (e.tier === 'normal' && !EASY.has(e.id) && e.fights >= 30 && e.avgDmgTaken < 3) flags.push(`일반 적 ${e.name}(${e.id}) 평균 주는 피해 ${e.avgDmgTaken} — 너무 약함`);
   if (e.tier === 'elite' && e.fights >= 30 && e.deathRate > 35) flags.push(`고수 ${e.name}(${e.id}) 사망률 ${e.deathRate}% — 너무 셈`);
 }
-for (const c of cards) if (c.inDeck >= 40 && c.clearRateWith > baseClear * 2.2) flags.push(`무공 ${c.name}(${c.id}) 가진 판 돌파율 ${c.clearRateWith}% (전체 ${baseClear}%) — 너무 강할 수 있음`);
+for (const c of cardLift) if (c.held >= 40 && c.without >= 40 && c.lift > 15) flags.push(`무공 ${c.name}(${c.id}) 가지고 들어간 구역 돌파율 ${c.rateWith}% (없을 때 ${c.rateWithout}%) — 너무 강할 수 있음`);
+for (const t of treasureLift) if (t.held >= 40 && t.without >= 40 && t.lift > 15) flags.push(`보물 ${t.name}(${t.id}) 가지고 들어간 구역 돌파율 ${t.rateWith}% (없을 때 ${t.rateWithout}%) — 너무 강할 수 있음`);
 
 const result = {
   n: N, bot: '단순 봇 (점수순 카드 사용, 위급 시 물품)', zones, earlyDeaths: stats.earlyDeaths, avgBattles: Math.round((stats.battles / N) * 10) / 10,
-  enemies, cards, treasures, items: stats.items, flags,
+  battlesPerZone, enemies, cards, treasures, cardLift, treasureLift, items: stats.items, flags,
 };
 fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(result, null, 2));
 
 console.log(`봇 ${N}판 · ${FACTION}-${CLS}${TRUE_RUN ? ' · 진엔딩 판' : ''}`);
 for (const z of zones) console.log(`  ${z.zone}: 들어간 ${z.entered} → 돌파 ${z.cleared} (${z.rate}%)`);
-console.log(`  3층 이하 사망 ${stats.earlyDeaths}판, 판당 전투 ${result.avgBattles}회`);
+console.log(`  3층 이하 사망 ${stats.earlyDeaths}판, 판당 전투 ${result.avgBattles}회, 돌파한 구역의 전투 ${battlesPerZone.map((b) => `${b.zone} ${b.avgBattles}`).join(' · ')}`);
 console.log('사망률 높은 적:', enemies.slice(0, 6).map((e) => `${e.name} ${e.deathRate}%`).join(', '));
 console.log(flags.length ? `이상 신호 ${flags.length}건:\n  - ${flags.join('\n  - ')}` : '이상 신호 없음');
 console.log(`결과: ${path.relative(process.cwd(), OUT)}/result.json`);
