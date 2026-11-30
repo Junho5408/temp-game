@@ -64,6 +64,8 @@ export function applyBalance8E(CARDS) {
   set('dRecoilFist', { riposte: 5 }, { riposte: 6 });
   set('dMagiRecoil', { riposte: 6 }, { riposte: 8 });
   set('uAlleyBoss', { power: { riposte: 3 } }, { power: { riposte: 4 } });
+  // BUG-064 (qa-20261130-1400 재측정): 고혈참 혼자 시작 덱 넣기 1구역 +24.9%p — 피해 5→4, 연마 7→6 (천독흡혈 수준)
+  set('dWitherCut', { damage: 4 }, { damage: 6 });
 }
 
 // QA qa-20261130-0100 · BUG-075·076 (사용자 승인 "추천안대로")
@@ -81,4 +83,8 @@ export function applyEnemyBalance9(ENEMIES) {
   p2['귀면멸살'].damage = 46; // 40 → 46
   p2['혈인'].damage = 17; // 14 → 17
   counter(ENEMIES.baekri, 6); // BUG-075: 진엔딩 연전의 백리현도 반격 6
+  // QA qa-20261130-1400 (사용자 "추천안대로")
+  g.phase2.strength = 5; // BUG-087: 3 → 5 (최종 난이도를 실제로 정하는 건 2단계 연타 × 기세 — 귀면멸살 피해는 봇이 끊어서 효과 없었음)
+  ENEMIES.twinBlade.pattern.find((a) => a.name === '살기 개방').strength = 2; // BUG-089: 3 → 2 (사망률 35 경계)
+  ENEMIES.fallenMonk.maxHp = 48; // BUG-089: 54 → 48 (마교 2구역 일반 적 사망률 15 경계)
 }

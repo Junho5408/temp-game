@@ -20,23 +20,36 @@ test('판은 1일에 시작, 칸에 들어가면 그 칸의 날만큼 지남', (
   assert.equal(run.day, 1 + NODE_DAYS[n.type]);
 });
 
-test('100일이 되면 지도 대신 그날 밤 → beginNight 로 최종 결전', () => {
+test('100일이 되면 남은 칸을 건너뛰고 이 구역 두목 → 이기면 숨 한 번 고르고 그날 밤 (BUG-082 A안·BUG-081)', async () => {
+  const { finishBattle, startEncounter, runFloor } = await import('../src/core/run.js').then(async (m) => ({ ...m, runFloor: (await import('../src/core/meta.js')).runFloor }));
   const run = createRun({ seed: 2 });
   run.phase = 'rest';
   run.day = DAY_LIMIT;
   leaveRest(run);
   assert.equal(run.phase, 'nightfall');
   assert.deepEqual(availableNodes(run), []);
-  run.hp = 20;
   assert.ok(beginNight(run, null));
   assert.equal(run.phase, 'battle');
-  assert.equal(run.zone, 3);
-  assert.ok(run.encounter.final);
-  assert.ok(run.hp > 20, '구역을 넘어갈 때처럼 숨을 고름');
+  assert.equal(run.zone, 0, '아직 그 구역');
+  assert.equal(run.encounter.tier, 'boss');
   assert.equal(beginNight(run, null), false, '한 번만');
+  const b = startEncounter(run);
+  b.phase = 'won';
+  finishBattle(run, b);
+  while (run.phase === 'treasure' || run.phase === 'reward') {
+    if (run.phase === 'treasure') run.phase = 'reward', run.reward = { cards: [] };
+    chooseReward(run, null);
+  }
+  assert.equal(run.phase, 'zoneClear');
+  run.hp = 20;
+  advanceZone(run);
+  assert.equal(run.phase, 'battle');
+  assert.ok(run.encounter.final, '바로 그날 밤');
+  assert.equal(run.hp, 20 + Math.ceil((run.maxHp - 20) * 0.5), '숨 고르기는 한 번');
+  assert.equal(runFloor(run), 13, '오른 층은 1구역 두목까지');
 });
 
-test('99일이면 아직 지도, 두목을 이긴 구역 돌파는 날과 상관없이 먼저', () => {
+test('99일이면 아직 지도, 두목 직후 100일이면 다음 구역 대신 그날 밤 (회복 한 번)', () => {
   const run = createRun({ seed: 3 });
   run.phase = 'shop';
   run.shop = { items: [] };
@@ -49,22 +62,32 @@ test('99일이면 아직 지도, 두목을 이긴 구역 돌파는 날과 상관
   run.day = DAY_LIMIT + 2;
   chooseReward(run, null);
   assert.equal(run.phase, 'zoneClear');
+  run.hp = 20;
   advanceZone(run);
-  assert.equal(run.phase, 'nightfall', '다음 구역 지도 대신 그날 밤');
+  assert.equal(run.phase, 'battle');
+  assert.ok(run.encounter.final);
+  assert.equal(run.hp, 45);
 });
 
-test('오래 머문다: 회복 + 연마, 날이 더 감', () => {
+test('오래 머문다: 절반 회복 + 연마, 날이 더 감, 구역마다 한 번 (BUG-082)', async () => {
+  const { restHealAmount, longRestHeal } = await import('../src/core/run.js');
   const run = createRun({ seed: 4 });
   run.phase = 'rest';
   run.hp = 30;
   const day = run.day;
   assert.ok(canRestLong(run));
+  assert.equal(longRestHeal(run), Math.ceil(restHealAmount(run) / 2));
   const card = run.deck[0];
   assert.ok(restLong(run, card.uid));
-  assert.ok(run.hp > 30);
+  assert.equal(run.hp, 30 + longRestHeal(run));
   assert.ok(card.upgraded);
   assert.equal(run.day, day + LONG_REST_DAYS);
-  // 체력이 가득하면 못 함
+  run.phase = 'rest';
+  assert.equal(canRestLong(run), false, '같은 구역 두 번째는 안 됨');
+  const back = parseRun(serializeRun(run));
+  assert.equal(canRestLong(back), false, '저장 뒤에도');
+  run.zone = 1;
+  assert.ok(canRestLong(run), '다음 구역에서는 다시');
   const full = createRun({ seed: 4 });
   full.phase = 'rest';
   assert.equal(canRestLong(full), false);
@@ -165,4 +188,33 @@ test('11-C 허초: foresight 2 면 다음 의도가 숨지 않음', async () => 
     if (s.enemy.intentHidden) hidden++;
   }
   assert.equal(hidden, 0);
+});
+
+test('BUG-078·079: 날짜 사건은 운기조식을 차지하지 않고, 지도에 한 칸만 (무작위 길 300판)', async () => {
+  const { EVENTS } = await import('../src/core/events.js');
+  const { leaveEvent, chooseEventOption } = await import('../src/core/run.js');
+  for (const faction of ['orthodox', 'unorthodox']) {
+    for (let seed = 1; seed <= 150; seed++) {
+      const run = createRun({ seed, faction });
+      let k = seed;
+      for (let step = 0; step < 40 && run.zone < 3; step++) {
+        if (run.phase !== 'map') break;
+        const avail = availableNodes(run);
+        if (!avail.length) break;
+        const row = avail[0].row;
+        if (row === 5 || row === 11) assert.ok(avail.some((n) => n.type === 'rest'), `${faction} ${seed} ${row}층 휴식`);
+        const marks = run.map.rows.flat().filter((n) => n.dated && !run.visited.includes(n.id));
+        assert.ok(marks.every((n) => avail.includes(n)), `${faction} ${seed} 지나친 금색 칸`);
+        assert.equal(new Set(marks.map((n) => n.dated)).size, marks.length, '같은 사건 두 칸');
+        for (const n of marks) assert.notEqual(n.origType, 'rest');
+        const pick = avail[(k = (k * 7 + 3) % 97) % avail.length];
+        enterNode(run, pick.id);
+        // 칸 내용은 바로 끝냄
+        if (run.phase === 'battle' || run.phase === 'rest') { run.phase = 'rest'; leaveRest(run); }
+        else if (run.phase === 'shop') leaveShop(run);
+        else if (run.phase === 'event') { chooseEventOption(run, EVENTS[run.event.id].options.findIndex((o) => !o.disabled?.(run) && !o.needClue)); leaveEvent(run); }
+        if (run.phase === 'nightfall') break;
+      }
+    }
+  }
 });

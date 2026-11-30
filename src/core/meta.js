@@ -148,6 +148,8 @@ export function clearPendingEnding(meta) {
 
 // 지금까지 오른 층 (구역마다 13층: 12층 + 두목)
 export function runFloor(run) {
+  // 100일에 그날 밤으로 끌려간 판은 끌려가기 전까지 오른 층 (BUG-081)
+  if (run.nightFrom && Number.isInteger(run.nightFrom.zone)) return run.nightFrom.zone * 13 + (run.nightFrom.row ?? 0) + 1;
   const inZone = run.position ? Number(run.position.split('-')[0]) + 1 : 0;
   return (run.zone ?? 0) * 13 + inZone;
 }

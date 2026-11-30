@@ -175,16 +175,17 @@
    - 1의 그믐 순번, 3의 문 설정, 5의 복선 방침을 함께 적는다.
 
 ### 일정표
+> 2026-11-30 BUG-078: 날짜 창을 각 구역 5층 뒤로 옮김 (1구역 14~22, 2구역 44~52, 3구역 74~82일) — 5층 운기조식과 겹치지 않게, 운기조식 칸은 날짜 사건 자리로 쓰지 않음
 | 날짜 | 세력 · 구역 | id | 제목 | 누구 | 回 열쇠 | 주는 곁 단서 |
 |---|---|---|---|---|---|---|
-| 12~20 | 정파 1 비무대회 | datedCraneGuest | 귀빈석의 흰 학 | 흰 학의 귀빈 | payer | crane |
-| 41~49 | 정파 2 녹림 토벌 | datedSoohaOrder | 밤에 온 전령 | 진소하 | request | tryst |
-| 70~78 | 정파 3 관문 | datedScoutMap | 남쪽 산길의 척후 | 혈영대 척후 | drill | — |
-| 10~18 | 사파 1 흑도 | datedBokiErrand | 쇠빗장 심부름 | 복이 | note | — |
-| 43~51 | 사파 2 녹림 통합 | datedAdvanceCart | 선금 수레 | 전장 수레 | innkeeper | advance |
-| 72~80 | 사파 3 지부 습격 | datedCraneLeaves | 먼저 떠나는 가마 | 흰 학의 귀빈 | traitor | craneLeft |
-| 42~50 | 마교 2 중원 진출 | datedBloodDrill | 혈영대의 연습판 | 귀면 | sender | drill |
-| 72~80 | 마교 3 정마 결전 | datedSoohaFront | 전선을 넘는 흰 옷 | 진소하 | request | tryst |
+| 14~22 | 정파 1 비무대회 | datedCraneGuest | 귀빈석의 흰 학 | 흰 학의 귀빈 | payer | crane |
+| 44~52 | 정파 2 녹림 토벌 | datedSoohaOrder | 밤에 온 전령 | 진소하 | request | tryst |
+| 74~82 | 정파 3 관문 | datedScoutMap | 남쪽 산길의 척후 | 혈영대 척후 | drill | — |
+| 14~22 | 사파 1 흑도 | datedBokiErrand | 쇠빗장 심부름 | 복이 | note | — |
+| 44~52 | 사파 2 녹림 통합 | datedAdvanceCart | 선금 수레 | 전장 수레 | innkeeper | advance |
+| 74~82 | 사파 3 지부 습격 | datedCraneLeaves | 먼저 떠나는 가마 | 흰 학의 귀빈 | traitor | craneLeft |
+| 44~52 | 마교 2 중원 진출 | datedBloodDrill | 혈영대의 연습판 | 귀면 | sender | drill |
+| 74~82 | 마교 3 정마 결전 | datedSoohaFront | 전선을 넘는 흰 옷 | 진소하 | request | tryst |
 
 - 곁 단서 `crane` `tryst` `drill` `advance` `craneLeft` 는 진엔딩 조건(TRUE_CLUES)에도, 회귀 직후 "조각이 맞물린다"에도 세지 않는다 (script.js SIDE_CLUES)
 - 대본·코드: events.js `dated*`, script.js `DATED_INTRO`·`trueBridgeLines` (초안 docs/story/drafts/draft-dated-events.md)

@@ -1,3 +1,4 @@
+export const INPUT_GRACE_MS = 300; // 화면이 바뀐 직후 입력 유예 (BUG-083)
 // 대화 시스템: 대사 목록을 한 줄씩 보여줌
 // 클릭·터치·Enter·Space 로 다음 줄 (글자가 나오는 중이면 한 번에 다 보여줌)
 // "건너뛰기" 로 장면 전체를 넘김
@@ -84,7 +85,11 @@ export function playDialogue(lines) {
       else show(i);
     }
 
+    // 대사창이 열린 직후의 연타는 앞 화면에서 넘어온 것 — 잠깐 무시 (BUG-083)
+    const openedAt = performance.now();
+    const settling = () => performance.now() - openedAt < INPUT_GRACE_MS;
     function onKey(e) {
+      if ((e.key === 'Enter' || e.key === ' ') && settling()) { e.preventDefault(); return; }
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         next();
@@ -94,6 +99,7 @@ export function playDialogue(lines) {
     }
     function onClick(e) {
       if (e.target.closest('.dlg-skip')) return;
+      if (settling()) return;
       next();
     }
     function cleanup() {

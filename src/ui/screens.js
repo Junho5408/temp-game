@@ -4,7 +4,7 @@ import { cardStats, canUpgrade, RARITY_LABEL, TYPE_LABEL, CARDS, cardKeywords } 
 import { schoolName } from '../core/schools.js';
 import { EVENTS, optionHint } from '../core/events.js';
 import { NODE_TYPES, ROWS } from '../core/map.js';
-import { availableNodes, canBuy, canRestHeal, restHealAmount, optionKnown, canRestLong } from '../core/run.js';
+import { availableNodes, canBuy, canRestHeal, restHealAmount, optionKnown, canRestLong, longRestHeal } from '../core/run.js';
 import { nodeDays, daysLeft, LONG_REST_DAYS } from '../core/calendar.js';
 import { josa } from '../core/josa.js';
 import { runFloor } from '../core/meta.js';
@@ -159,10 +159,13 @@ export function renderMap(run, onPick) {
     <div class="map-floor">${run.position ? `${Math.min(ROWS, byId[run.position].row + 1)}층` : '출발'} · 第 ${run.day} 日 <small>(그날 밤까지 ${daysLeft(run)}일)</small></div>`;
 
   const cal = el.querySelector('.cal-box');
-  el.querySelector('.cal-btn').addEventListener('click', () => {
+  const toggleCal = () => {
     cal.hidden = !cal.hidden;
+    el.classList.toggle('cal-open', !cal.hidden); // 열린 동안 지도 칸은 눌리지 않게 (BUG-084)
     if (!cal.hidden) cal.innerHTML = calendarHtml(run);
-  });
+  };
+  el.querySelector('.cal-btn').addEventListener('click', toggleCal);
+  cal.addEventListener('click', toggleCal);
 
   const wrap = el.querySelector('.map-nodes');
   for (const n of nodes) {
@@ -272,11 +275,11 @@ export function renderRest(run, { onHeal, onUpgrade, onLeave, onLong }) {
   }, 'choice');
   b.disabled = upgradable.length === 0;
   // 오래 머문다 (11단계): 둘 다 하고 날이 더 감
-  const c = button(`<b>月</b><span>오래 머문다</span><small>휴식 + 연마 · ${LONG_REST_DAYS}일 더</small>`, () => {
+  const c = button(`<b>月</b><span>오래 머문다</span><small>체력 +${Math.min(run.maxHp - run.hp, longRestHeal(run))} + 연마 · ${LONG_REST_DAYS}일 더 · 구역마다 한 번</small>`, () => {
     pickCard(run, '오래 머물며 연마할 초식을 고르시오', upgradable, { preview: true }, onLong, again);
   }, 'choice');
   c.disabled = !onLong || !canRestLong(run);
-  if (c.disabled && canRestLong(run) === false && full) c.title = '기혈이 충만해 오래 머물 까닭이 없다';
+  if (c.disabled) c.title = run.longRestZone === run.zone ? '이 구역에서는 이미 오래 머물렀다' : full ? '기혈이 충만해 오래 머물 까닭이 없다' : '';
   if (daysLeft(run) <= LONG_REST_DAYS) c.classList.add('risky');
   body.append(a, b, c);
   // 휴식도 연마도 못 하면 그냥 지나가기 (막다른 화면 방지)
@@ -341,7 +344,11 @@ export function renderEvent(run, { onChoose, onLeave }) {
   p.textContent = run.event.result ?? ev.text;
   body.appendChild(p);
   if (run.event.result) {
-    actions.appendChild(button('계속', onLeave));
+    // 선택지를 두 번 누르면 두 번째가 같은 자리의 「계속」을 누르지 않게 잠깐 잠금 (BUG-083)
+    const cont = button('계속', onLeave);
+    cont.disabled = true;
+    setTimeout(() => { cont.disabled = false; }, 350);
+    actions.appendChild(cont);
     return;
   }
   body.classList.add('event');

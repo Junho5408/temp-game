@@ -190,11 +190,11 @@ export const TREASURES = {
   },
   violetQi: {
     name: '자하신공', glyph: '紫', kind: 'art', rarity: 'rare',
-    desc: '매 턴 시작 시 기세 +1', fx: { turnStatus: { strength: 1 } },
+    desc: '전투 시작 시 기세 +2', fx: { startStatus: { strength: 2 } }, // BUG-088: 매 턴 +1 → 시작 +2 (희귀 안에서도 혼자 셈)
   },
   fireCarp: {
     name: '천년 화리', glyph: '鯉', kind: 'elixir', rarity: 'rare',
-    desc: '최대 체력 +16, 이길 때마다 체력 4 회복', fx: { maxHp: 16, winHeal: 4 },
+    desc: '최대 체력 +12, 이길 때마다 체력 3 회복', fx: { maxHp: 12, winHeal: 3 }, // BUG-088: 16/4 → 12/3
   },
   cursedBlade: {
     name: '흉도', glyph: '凶', kind: 'gear', rarity: 'rare',

@@ -491,7 +491,7 @@ async function showStep() {
       show();
       break;
     case 'nightfall':
-      // 100일: 3구역을 다 끝내지 못했어도 그날 밤이 온다 (11단계)
+      // 100일: 남은 칸을 건너뛰고 이 구역 두목 → 이기면 그날 밤 (11단계, BUG-082)
       setScreen('story');
       await playDialogue(nightfallLines(run.zone, run.faction));
       beginNight(run, meta);
@@ -773,7 +773,7 @@ function foresightLine() {
   if (f.strength) bits.push(`勢 +${f.strength}`);
   if (f.counter) bits.push(`反 ${f.counter}`);
   if (f.heal) bits.push(`회복 ${f.heal}`);
-  return `<span class="fore" title="지난 생에 겪어 본 수 (회귀 지식)">回 그다음 · ${f.charge ? '필살 ' : ''}${f.name}${bits.length ? ` ${bits.join(' ')}` : ''}</span>`;
+  return `<span class="fore" title="지난 생에 겪어 본 수 (회귀 지식)${f.maybe ? ' · 기세가 꺾이면 수가 바뀔 수 있다' : ''}">回 그다음 · ${f.charge ? '필살 ' : ''}${f.name}${bits.length ? ` ${bits.join(' ')}` : ''}${f.maybe ? ' ?' : ''}</span>`;
 }
 
 // 행낭: 전투 중 한 번 쓰는 물품 (내공 안 씀)

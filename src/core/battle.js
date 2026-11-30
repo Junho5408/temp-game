@@ -933,9 +933,13 @@ export function foresightPreview(s) {
   const e = s.enemy;
   if (e.patternMode === 'random' && e.pattern.length > 1) return { unknown: true };
   const it = e.pattern[(e.patternIndex + 1) % e.pattern.length];
+  // 이번 수가 기세를 올리면 그다음 수는 오른 기세로 (BUG-085)
+  const gain = e.intent?.strength && !e.intentHidden ? e.intent.strength : 0;
+  const next = gain ? { ...e, status: { ...e.status, strength: e.status.strength + gain } } : e;
   return {
     ...it,
-    damage: it.damage ? computeDamage(e, s.player, it.damage) : 0,
+    damage: it.damage ? computeDamage(next, s.player, it.damage) : 0,
+    maybe: !!(ENEMIES[e.id]?.phase2 && !e.phase2Done), // 두목 2단계가 남았으면 바뀔 수 있음
     hits: it.hits ?? 1,
     counter: it.counter ? counterDamage(s, it.counter) : 0,
   };

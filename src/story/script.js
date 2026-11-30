@@ -463,7 +463,8 @@ export function nightfallLines(zone, faction = 'orthodox') {
   return [
     { who: 'narr', text: '― 第 百 日 ―' },
     { who: 'me', text: `…벌써 백 일째인가. ${where}이 아직 ${['한참', '절반', '조금'][Math.min(zone, 2)]} 남았는데.` },
-    { who: 'narr', text: '저녁부터 비가 내리기 시작했다. 발길이 저절로 청운객잔으로 향한다.' },
+    { who: 'narr', text: '저녁부터 비가 내리기 시작했다. 남은 길을 돌아갈 틈은 없다.' },
+    { who: 'me', text: '(이 판의 끝을 보는 놈 하나만 넘고, 곧장 청운객잔으로 간다.)', thought: true },
     { who: 'me', text: '(준비가 됐든 안 됐든, 그날 밤은 기다려 주지 않는다.)', thought: true },
   ];
 }

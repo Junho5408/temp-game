@@ -5,7 +5,7 @@ import { CARDS, STARTER_DECK, canUpgrade, cardsByRarity } from './cards.js';
 import { ENEMIES, TRUE_BOSS } from './enemies.js';
 import { FACTION_IDS, ROUTES, routeOf, classOf, hasTrueClues } from './routes.js';
 import { EVENTS, EVENT_IDS } from './events.js';
-import { findNode, generateMap } from './map.js';
+import { findNode, generateMap, ROWS, NODE_TYPES } from './map.js';
 import {
   BAG_SIZE, CONSUMABLES, TREASURES, consumablesByRarity, treasuresByRarity,
 } from './items.js';
@@ -196,13 +196,30 @@ export function parseRun(text) {
     const need = {
       battle: () => ENEMIES[run.encounter?.enemyId]
         && finiteNum(run.encounter.scale?.hp) && finiteNum(run.encounter.scale?.strength, -Infinity),
-      event: () => EVENTS[run.event?.id],
+      event: () => typeof run.event?.id === 'string' && Object.hasOwn(EVENTS, run.event.id), // BUG-080: constructor 등
       reward: () => Array.isArray(run.reward?.cards) && run.reward.cards.every((id) => CARDS[id]),
       treasure: () => Array.isArray(run.treasureChoice) && run.treasureChoice.every((id) => TREASURES[id]),
       shop: () => Array.isArray(run.shop?.items) && run.shop.items.every((it) => it
         && ({ card: CARDS, item: CONSUMABLES, treasure: TREASURES }[it.kind] ?? {})[it.id] && finiteNum(it.price)),
     }[run.phase];
     if (need && !need()) return null;
+    // BUG-080: 지도 칸 종류·날짜 사건 표시를 확인 (모르는 종류면 버림, 엉뚱한 날짜 사건은 원래 칸으로)
+    for (const n of run.map.rows.flat()) {
+      if (!n || typeof n.type !== 'string' || !Object.hasOwn(NODE_TYPES, n.type)) return null;
+      if (n.origType !== undefined && (typeof n.origType !== 'string' || !Object.hasOwn(NODE_TYPES, n.origType))) delete n.origType;
+      if (n.dated !== undefined) {
+        const ev = typeof n.dated === 'string' && Object.hasOwn(EVENTS, n.dated) ? EVENTS[n.dated] : null;
+        if (!ev?.dated || (ev.route ?? 'orthodox') !== run.faction) {
+          n.type = n.origType ?? 'event';
+          delete n.dated;
+          delete n.origType;
+        }
+      }
+    }
+    run.day = Math.min(run.day, DAY_LIMIT + 10);
+    run.nightBound = run.nightBound === true;
+    if (!Number.isInteger(run.longRestZone)) delete run.longRestZone;
+    if (run.nightFrom && !(Number.isInteger(run.nightFrom.zone) && Number.isInteger(run.nightFrom.row))) delete run.nightFrom;
     // BUG-073: 보상 물품·카드 번호·제거 비용도 바로잡음
     if (run.reward && run.reward.item != null && !Object.hasOwn(CONSUMABLES, run.reward.item)) run.reward.item = null;
     const uids = new Set();
@@ -215,6 +232,8 @@ export function parseRun(text) {
     if (!Number.isInteger(run.nextUid) || run.nextUid < next) run.nextUid = next;
     if (!finiteNum(run.removeCost)) run.removeCost = REMOVE_COST_START;
     attachRng(run);
+    // 지도 단계면 날짜 사건 칸을 지금 날짜에 맞게 정리하고, 100일이 지났으면 그날 밤 (BUG-080)
+    if (run.phase === 'map') toMap(run);
     return run;
   } catch {
     return null;
@@ -272,8 +291,9 @@ export function availableNodes(run) {
 }
 
 // 한 칸을 마치고 지도로: 100일이 되었으면 남은 칸을 건너뛰고 그날 밤으로 (nightfall → beginNight)
+// BUG-082: 100일이 와도 그 구역 두목은 거침 — nightfall → beginNight 가 그 구역 두목 칸으로 보내고, 두목을 이기면 그날 밤
 function toMap(run) {
-  run.phase = nightHasCome(run) && run.zone < ZONE_COUNT ? 'nightfall' : 'map';
+  run.phase = nightHasCome(run) && run.zone < ZONE_COUNT && !run.nightBound ? 'nightfall' : 'map';
   if (run.phase === 'map') markDated(run);
 }
 
@@ -288,11 +308,14 @@ export function datedEventsOpen(run) {
 }
 
 // 열린 날짜 사건을 다음에 갈 수 있는 칸 하나에 올려 둠 (금색 緣). 창이 닫히면 원래 칸으로
-const DATED_HOST = ['event', 'battle', 'shop', 'rest'];
-function markDated(run) {
+// 운기조식은 자리로 쓰지 않음 (BUG-078: 5층·11층 휴식이 사라짐). 자리가 없으면 다음 칸으로 미룸
+const DATED_HOST = ['event', 'battle', 'shop'];
+export function markDated(run) {
   const open = datedEventsOpen(run);
+  const availIds = new Set(availableNodes(run).map((n) => n.id));
   for (const n of run.map.rows.flat()) {
-    if (n.dated && !open.includes(n.dated) && !run.visited.includes(n.id)) {
+    // 창이 닫혔거나, 지나쳐서 이제 갈 수 없는 금색 칸은 원래 칸으로 (BUG-079: 같은 사건이 두 칸으로 보임)
+    if (n.dated && !run.visited.includes(n.id) && (!open.includes(n.dated) || !availIds.has(n.id))) {
       n.type = n.origType ?? n.type;
       delete n.dated;
       delete n.origType;
@@ -553,6 +576,13 @@ export function advanceZone(run, meta = null) {
   if (run.phase !== 'zoneClear') return false;
   run.pendingAdvance = false;
   run.hp = Math.min(run.maxHp, run.hp + Math.ceil((run.maxHp - run.hp) * ZONE_HEAL_RATIO));
+  // 100일이 지났으면 남은 구역을 건너뛰고 바로 그날 밤 (숨 고르기는 한 번만 — BUG-081). 오른 층은 이 구역 두목까지 (BUG-081)
+  if (nightHasCome(run) && run.zone + 1 < ZONE_COUNT) {
+    run.nightFrom = { zone: run.zone, row: ROWS };
+    run.lastEnemy = null;
+    startNight(run, meta);
+    return true;
+  }
   run.zone += 1;
   run.position = null;
   run.visited = [];
@@ -577,12 +607,19 @@ function startNight(run, meta) {
   run.phase = 'battle';
 }
 
-// 100일: 3구역을 다 끝내지 못했어도 그날 밤이 온다 (남은 칸은 건너뜀, 구역을 넘어갈 때처럼 숨은 고름)
+// 100일: 3구역을 다 끝내지 못했어도 그날 밤이 온다. 남은 일반 칸은 건너뛰고 이 구역 두목부터 (BUG-082 A안 —
+// 두목을 건너뛰면 오히려 이득이었음). 두목을 이기면 advanceZone 이 숨을 한 번 고르고 그날 밤으로
 export function beginNight(run, meta = null) {
   if (run.phase !== 'nightfall') return false;
-  run.hp = Math.min(run.maxHp, run.hp + Math.ceil((run.maxHp - run.hp) * ZONE_HEAL_RATIO));
-  run.lastEnemy = null;
-  startNight(run, meta);
+  run.nightBound = true;
+  const boss = run.map.rows[run.map.rows.length - 1][0];
+  run.position = boss.id;
+  run.visited.push(boss.id);
+  const pool = zonePools(run).boss;
+  const enemyId = pool[Math.floor(run.rng() * pool.length)];
+  run.lastEnemy = enemyId;
+  run.encounter = { enemyId, tier: ENEMIES[enemyId].tier, scale: scaleForRow(boss.row, ENEMIES[enemyId].tier, run.zone) };
+  run.phase = 'battle';
   return true;
 }
 
@@ -633,17 +670,23 @@ export function restUpgrade(run, uid) {
 }
 
 // 오래 머문다 (11단계): 회복과 연마를 둘 다, 대신 LONG_REST_DAYS 만큼 날이 더 감
+// BUG-082: 회복은 보통 휴식의 절반, 구역마다 한 번
+export function longRestHeal(run) {
+  return Math.ceil(restHealAmount(run) / 2);
+}
+
 export function canRestLong(run) {
-  return run.phase === 'rest' && canRestHeal(run) && run.deck.some(canUpgrade);
+  return run.phase === 'rest' && run.longRestZone !== run.zone && canRestHeal(run) && run.deck.some(canUpgrade);
 }
 
 export function restLong(run, uid) {
   if (!canRestLong(run)) return false;
   const card = run.deck.find((c) => c.uid === uid);
   if (!card || !canUpgrade(card)) return false;
-  run.hp = Math.min(run.maxHp, run.hp + restHealAmount(run));
+  run.hp = Math.min(run.maxHp, run.hp + longRestHeal(run));
   card.upgraded = true;
   run.day += LONG_REST_DAYS;
+  run.longRestZone = run.zone;
   toMap(run);
   return true;
 }

@@ -567,14 +567,14 @@ export const EVENTS = {
     ],
   },
   // ══ 11단계 날짜 사건: dated 창에 그 구역에 있을 때만 금색 緣 칸 (run.js datedEventsOpen) ══
-  // ── 정파 1구역 · 12~20일: 비무대회 귀빈석의 흰 학 (정체는 진엔딩 전까지 비밀) ──
+  // ── 정파 1구역 · 14~22일: 비무대회 귀빈석의 흰 학 (정체는 진엔딩 전까지 비밀) ──
   datedCraneGuest: {
     story: true,
     npc: 'crane',
     intro: 'craneArena',
     route: 'orthodox',
     zone: 0,
-    dated: [12, 20],
+    dated: [14, 22],
     title: '귀빈석의 흰 학',
     text: '예선을 마친 비무대 아래, 맹에서 온 귀빈이 승자들에게 상을 내린다.\n흰 도포 소매에 학이 수놓여 있다.',
     options: [
@@ -613,14 +613,14 @@ export const EVENTS = {
       },
     ],
   },
-  // ── 정파 2구역 · 41~49일: 진소하에게 온 밀명 (다음다음 그믐 = 그날 밤, 청운객잔 접선) ──
+  // ── 정파 2구역 · 44~52일: 진소하에게 온 밀명 (다음다음 그믐 = 그날 밤, 청운객잔 접선) ──
   datedSoohaOrder: {
     story: true,
     npc: 'sooha',
     intro: 'soohaOrder',
     route: 'orthodox',
     zone: 1,
-    dated: [41, 49],
+    dated: [44, 52],
     title: '밤에 온 전령',
     text: '토벌대 야영지에 말 한 필이 들이닥친다. 전령은 봉한 서찰을 흰 옷의 순찰사에게만 건넨다.\n순찰사는 촛불 아래 서찰을 읽고, 그 자리에서 태운다.',
     options: [
@@ -662,14 +662,14 @@ export const EVENTS = {
       },
     ],
   },
-  // ── 정파 3구역 · 70~78일: 전장 반대쪽, 객잔 길을 그리는 혈영대 척후 ──
+  // ── 정파 3구역 · 74~82일: 전장 반대쪽, 객잔 길을 그리는 혈영대 척후 ──
   datedScoutMap: {
     story: true,
     npc: 'scout',
     intro: 'scoutMap',
     route: 'orthodox',
     zone: 2,
-    dated: [70, 78],
+    dated: [74, 82],
     title: '남쪽 산길의 척후',
     text: '관문 남쪽 산길, 검은 옷 둘이 바위 뒤에서 지도를 그리고 있다.\n전장과는 반대쪽, 청운객잔으로 가는 길이다.',
     options: [
@@ -710,14 +710,14 @@ export const EVENTS = {
       },
     ],
   },
-  // ── 사파 1구역 · 10~18일: 쇠빗장을 사러 온 복이 ──
+  // ── 사파 1구역 · 14~22일: 쇠빗장을 사러 온 복이 ──
   datedBokiErrand: {
     story: true,
     npc: 'boki',
     intro: 'bokiErrand',
     route: 'unorthodox',
     zone: 0,
-    dated: [10, 18],
+    dated: [14, 22],
     title: '쇠빗장 심부름',
     text: '대장간 앞에서 낯익은 점소이가 쇠빗장을 끌어안고 쩔쩔맨다.\n"이, 이게 왜 이렇게 비싸요? 주인 어른이 꼭 쇠로 된 걸 사 오랬는데…"',
     options: [
@@ -757,14 +757,14 @@ export const EVENTS = {
       },
     ],
   },
-  // ── 사파 2구역 · 43~51일: 객잔 주인에게 가는 선금 수레 ──
+  // ── 사파 2구역 · 44~52일: 객잔 주인에게 가는 선금 수레 ──
   datedAdvanceCart: {
     story: true,
     npc: 'advanceCart',
     intro: 'advanceCart',
     route: 'unorthodox',
     zone: 1,
-    dated: [43, 51],
+    dated: [44, 52],
     title: '선금 수레',
     text: '녹림 산길로 전장(錢莊)의 수레가 지난다. 호위는 넷, 짐은 작은 궤짝 하나.\n궤짝에 붙은 꼬리표: 『청운객잔 주인 앞. 선금.』',
     options: [
@@ -806,14 +806,14 @@ export const EVENTS = {
       },
     ],
   },
-  // ── 사파 3구역 · 72~80일: 습격 중 지부를 먼저 빠져나가는 흰 학 가마 ──
+  // ── 사파 3구역 · 74~82일: 습격 중 지부를 먼저 빠져나가는 흰 학 가마 ──
   datedCraneLeaves: {
     story: true,
     npc: 'crane',
     intro: 'craneHall',
     route: 'unorthodox',
     zone: 2,
-    dated: [72, 80],
+    dated: [74, 82],
     title: '먼저 떠나는 가마',
     text: '연합이 지부 외곽을 치는 사이, 뒷문으로 흰 가마 한 채가 조용히 빠져나간다.\n휘장에 흰 학이 날개를 펴고 있다.',
     options: [
@@ -853,14 +853,14 @@ export const EVENTS = {
       },
     ],
   },
-  // ── 마교 2구역 · 42~50일: 폐역참의 가짜 객잔, 혈영대가 그날 밤을 연습한다 ──
+  // ── 마교 2구역 · 44~52일: 폐역참의 가짜 객잔, 혈영대가 그날 밤을 연습한다 ──
   datedBloodDrill: {
     story: true,
     npc: 'bloodDrill',
     intro: 'bloodDrill',
     route: 'demonic',
     zone: 1,
-    dated: [42, 50],
+    dated: [44, 52],
     title: '혈영대의 연습판',
     text: '버려진 역참 마당에 판자로 지은 가짜 객잔이 서 있다.\n귀면 가면들이 문을 부수고 들어가기를 몇 번이고 되풀이한다.',
     options: [
@@ -904,14 +904,14 @@ export const EVENTS = {
       },
     ],
   },
-  // ── 마교 3구역 · 72~80일: 혈영대가 베지 말고 쫓으라는 흰 옷 — 진소하 ──
+  // ── 마교 3구역 · 74~82일: 혈영대가 베지 말고 쫓으라는 흰 옷 — 진소하 ──
   datedSoohaFront: {
     story: true,
     npc: 'sooha',
     intro: 'soohaFront',
     route: 'demonic',
     zone: 2,
-    dated: [72, 80],
+    dated: [74, 82],
     title: '전선을 넘는 흰 옷',
     text: '정마 결전의 전선 틈으로, 흰 옷에 검을 찬 사내가 남쪽으로 빠져나간다.\n혈영대 전령이 그 뒤를 밟으라 외친다.',
     options: [

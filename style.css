@@ -1253,3 +1253,14 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
 .cal-box li.seen em { color: #9fe0a0; }
 .cal-box li.night b, .cal-box li.night span { color: #ff8a7a; }
 .cal-box p { margin: 8px 0 0; font-size: 12px; color: #a89a80; }
+/* BUG-084: 달력이 열린 동안 지도 칸 잠금, 작은 화면에서는 가운데 큰 창 */
+#map-screen.cal-open .map-nodes { pointer-events: none; opacity: .45; }
+.cal-box { cursor: pointer; }
+@media (max-height: 420px) {
+  .cal-box { left: 50%; right: auto; transform: translateX(-50%); top: 60px; width: 620px; padding: 18px 22px; }
+  .cal-box h4 { font-size: 26px; }
+  .cal-box h4 small { font-size: 20px; }
+  .cal-box li { font-size: 22px; grid-template-columns: 120px 1fr auto; padding: 6px 0; }
+  .cal-box li em { font-size: 20px; }
+  .cal-box p { font-size: 20px; }
+}
