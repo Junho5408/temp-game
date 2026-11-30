@@ -37,19 +37,35 @@ export const PLACES = {
     facilities: ['talk'], window: [10, 22],
   },
   bandit: {
-    bg: 'forest', name: '녹림 산채', short: '산채', lean: null, x: 50, y: 38, gate: '녹림 산채 토벌·가입 (다음 단계에 열림)',
+    bg: 'forest', name: '녹림 산채', short: '산채', lean: null, x: 50, y: 38,
+    desc: '산적 칠십이채를 거느린 녹림의 본채. 무림맹 토벌대가 산 아래 진을 쳤다.',
+    // 가입(사 맹세)한 뒤에만 수련·쉬기·배우기 (needGate)
+    facilities: ['train', 'rest'], restCost: 0, needGate: 'banditJoin',
+    train: [{ id: 'banditDrill', name: '산채 훈련장', main: 'body', sub: 'power', grade: 'mid' }],
   },
   huashan: {
-    bg: 'forest', name: '화산', short: '화산', lean: 'orthodox', x: 64, y: 22, gate: '녹림 산채를 토벌하면 길이 열린다',
+    bg: 'forest', name: '화산', short: '화산', lean: 'orthodox', x: 64, y: 22,
+    desc: '매화 향이 나는 험한 산. 낭떠러지 잔도에서 몸을 다룬다.',
+    facilities: ['train', 'rest'], restCost: 5,
+    train: [{ id: 'cliffPath', name: '잔도 수련', main: 'agility', sub: 'power', grade: 'high' }],
   },
   cult: {
-    bg: 'altar', name: '마교 총단', short: '총단', lean: 'demonic', x: 10, y: 30, gate: '30일부터 혈공 장로의 시험 (다음 단계에 열림)',
+    bg: 'altar', name: '마교 총단', short: '총단', lean: 'demonic', x: 10, y: 30,
+    desc: '서쪽 끝 붉은 바위산. 서열전에서 이긴 자만 안쪽으로 들어간다.',
+    // 서열전을 넘은 뒤 안쪽: 비전 수련 (피로 80 이상에서 하면 입마)
+    facilities: ['train', 'rest'], restCost: 0, needGate: 'cultTrial',
+    train: [{ id: 'bloodPool', name: '혈지 운공', main: 'qi', sub: 'power', grade: 'secret', curseRisk: 80 }],
   },
   alliance: {
-    bg: 'hall', name: '무림맹 지부', short: '맹 지부', lean: 'orthodox', x: 76, y: 52, gate: '비무대회 입상 또는 정파 맹세',
+    bg: 'hall', name: '무림맹 지부', short: '맹 지부', lean: 'orthodox', x: 76, y: 52,
+    desc: '무림맹의 동쪽 지부. 토벌대와 순찰대가 드나든다.',
+    facilities: ['train', 'rest', 'shop'], restCost: 5,
+    train: [{ id: 'meditation', name: '정좌 운기', main: 'qi', sub: 'insight', grade: 'mid' }],
   },
   northPass: {
-    bg: 'gate', name: '북쪽 관문', short: '관문', lean: 'orthodox', x: 86, y: 18, gate: '61일 뒤, 정파 편의 전선',
+    bg: 'gate', name: '북쪽 관문', short: '관문', lean: 'orthodox', x: 86, y: 18,
+    desc: '정파와 마교가 맞선 전선. 불탄 성벽 위로 혈영대의 깃발이 보인다.',
+    facilities: [],
   },
 };
 export const PLACE_IDS = Object.keys(PLACES);
@@ -85,12 +101,27 @@ export function neighbors(placeId) {
 export function placeOpen(run, placeId, arriveDay = run.day) {
   const p = PLACES[placeId];
   if (!p) return { ok: false, why: '알 수 없는 곳' };
-  if (p.gate && !(run.gates ?? []).includes(placeId)) return { ok: false, why: p.gate };
+  const rule = PLACE_RULES[placeId]?.(run, arriveDay);
+  if (rule) return { ok: false, why: rule };
   if (p.window && (arriveDay < p.window[0] || arriveDay > p.window[1])) {
     return { ok: false, why: `${p.window[0]}~${p.window[1]}일에만 들를 수 있다` };
   }
   return { ok: true, why: '' };
 }
+
+// 관문이 여는 장소 (16단계) — 막혀 있으면 까닭, 열려 있으면 null
+const opened = (run, id) => (run.gates ?? []).includes(id);
+export const PLACE_RULES = {
+  bandit: (run, day) => (day < 15 ? '15일부터 토벌대가 산채를 친다' : null),
+  huashan: (run) => (opened(run, 'huashan') ? null : '녹림 산채를 토벌하면 길이 열린다'),
+  cult: (run, day) => (run.faction && run.faction !== 'demonic' ? `적대 — 이미 ${FACTION_KO[run.faction]}에 맹세했다`
+    : day < 30 ? '30일부터 혈공 장로의 시험' : null),
+  alliance: (run, day) => (run.faction === 'demonic' ? '적대 — 마교에 맹세했다'
+    : run.faction === 'unorthodox' ? (day < 61 ? '적대 — 61일 뒤 습격에 섞여서만' : null)
+      : opened(run, 'alliance') ? null : '비무대회 입상 또는 녹림 토벌'),
+  northPass: (run, day) => (run.faction !== 'orthodox' ? '정파 편의 전선' : day < 61 ? '61일 뒤 전선이 열린다' : null),
+};
+const FACTION_KO = { orthodox: '정파', unorthodox: '사파', demonic: '마교' };
 
 // 막(幕): 1막 1~41일 · 2막 42~71일 · 3막 72~100일 — 구역 이름·배경·화면이 쓰는 run.zone 도 이것으로
 export function actOf(day) {

@@ -29,6 +29,9 @@ export function createMeta() {
     dated: [], // 본 적 있는 날짜 사건 id — 다음 생 달력에 날짜와 함께 (11-C)
     bonds: { sooha: 0, yeonhwa: 0, boki: 0 }, // 인연 (12단계, bonds.js)
     endings: [], // 본 결말·결말 조각 id (12단계, 기록 화면 "모은 결말")
+    gates: [], // 넘어 본 관문 (16단계 — 다음 생 지름길)
+    places: [], // 가 본 장소 (16단계)
+    roads: [], // 걸어 본 길 'a|b' (16단계 — 다음 생 위험 한 단계 아래)
   };
 }
 
@@ -54,6 +57,9 @@ export function parseMeta(text) {
     meta.foes = [...new Set(strList(data.foes))];
     meta.dated = [...new Set(strList(data.dated))];
     meta.endings = [...new Set(strList(data.endings))];
+    meta.gates = strList(data.gates);
+    meta.places = strList(data.places);
+    meta.roads = strList(data.roads);
     meta.bonds = { sooha: 0, yeonhwa: 0, boki: 0 };
     for (const k of Object.keys(meta.bonds)) meta.bonds[k] = Math.min(99, count(data.bonds?.[k]));
     meta.met = {};

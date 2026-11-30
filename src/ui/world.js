@@ -7,7 +7,11 @@ import {
 import { STAT_KEYS, STAT_INFO, realmOf, GRADE_NAME, statPerks } from '../core/stats.js';
 import { restHealAmount } from '../core/run.js';
 import { daysLeft } from '../core/calendar.js';
-import { canUpgrade } from '../core/cards.js';
+import { canUpgrade, CARDS } from '../core/cards.js';
+import {
+  gatesAt, teachableSchools, entryFee, learnDays, FACTION_NAMES,
+} from '../core/gates.js';
+import { schoolName } from '../core/schools.js';
 
 const $ = (id) => document.getElementById(id);
 const RISK = { low: '낮음', mid: '보통', high: '높음' };
@@ -44,7 +48,7 @@ export function renderWorld(run, handlers) {
     <svg class="map-lines" viewBox="0 0 960 540" width="960" height="540">${lines}</svg>
     <div class="map-nodes"></div>
     <aside class="place-side">
-      <h3>${p.name}</h3>
+      <h3>${p.name} <small class="oath">${run.faction ? `${FACTION_NAMES[run.faction]} 편` : '무소속'}</small></h3>
       <p class="place-desc">${p.desc ?? ''}</p>
       <div class="place-day">第 ${run.day} 日 <small>그날 밤까지 ${daysLeft(run)}일</small></div>
       <div class="stat-list">${statRows(run)}</div>
@@ -106,6 +110,21 @@ export function renderWorld(run, handlers) {
     add('<small>+복습</small>', () => handlers.onRest({ rough: false, upgrade: true }), { disabled: run.gold < cost || !canReview, cls: 'mini', title: canReview ? '쉬면서 무공 하나를 복습(연마)' : '복습할 무공이 없다 (모두 연마됨)' });
     add('<small>노숙</small>', () => handlers.onRest({ rough: true, upgrade: false }), { cls: 'mini', title: `무료 · 피로 −${ROUGH_FATIGUE + perks.restFatigueBonus}` });
   }
+  // 관문 (16단계): 넘은 칸 / 다음 상대, 막혔으면 까닭
+  for (const g of gatesAt(run)) {
+    if (g.done) continue;
+    const n = g.gate.steps.length;
+    const next = g.gate.stepNames?.[g.step] ?? `${g.step + 1}번째`;
+    add(`<b>${g.gate.front ? '戰' : '關'}</b> ${g.gate.name} <small>${g.open ? `${g.step}/${n} · 다음: ${next} · 1일${g.gate.expel ? ' · 지면 쫓겨남' : ' · 지면 죽음'}` : g.why}</small>`,
+      () => handlers.onGate(g.id), { disabled: !g.open, title: g.gate.desc, cls: g.gate.front ? 'front' : 'gate' });
+  }
+  // 배우기 (16단계): 이곳 류파 중 내 계열
+  for (const sch of teachableSchools(run)) {
+    const fee = entryFee(run, sch);
+    const name = schoolName(Object.values(CARDS).find((c) => c.school === sch).faction, run.cls, sch) ?? sch;
+    add(`<b>學</b> ${name} 배우기 <small>${learnDays(run)}일${fee ? ` · 입문 사례 ${fee}냥` : ''} · 무공 하나를 골라 익힘</small>`,
+      () => handlers.onLearn(sch), { disabled: run.gold < fee, title: run.gold < fee ? `입문 사례 ${fee}냥이 모자라다` : `${name}의 무공을 배운다` });
+  }
   if (canDo(run, 'shop')) add('<b>店</b> 객잔·시전 <small>날이 가지 않음</small>', () => handlers.onShop());
   if (canDo(run, 'talk')) add('<b>話</b> 둘러본다', () => handlers.onTalk());
 }
@@ -122,4 +141,31 @@ function statRows(run) {
 export function hideWorld() {
   const el = $('map-screen');
   el.classList.remove('world');
+}
+
+// 배우기: 후보 무공 중 하나 (건너뛰어도 날·사례는 이미 씀)
+export function renderLearn(run, onChoose, cardFace) {
+  const panel = $('panel');
+  panel.hidden = false;
+  const fac = Object.values(CARDS).find((c) => c.school === run.learn.school)?.faction;
+  const name = schoolName(fac, run.cls, run.learn.school) ?? run.learn.school;
+  panel.innerHTML = `
+    <div class="panel-box">
+      <h2>${name}</h2>
+      <p class="panel-sub">무공 하나를 골라 익히시오${run.learn.fee ? ` · 입문 사례 ${run.learn.fee}냥을 냈다` : ''}</p>
+      <div class="panel-body card-row"></div>
+      <div class="panel-actions"></div>
+    </div>`;
+  const body = panel.querySelector('.panel-body');
+  run.learn.cards.forEach((id, i) => {
+    const el = cardFace({ id }, { tag: 'button' });
+    el.addEventListener('click', () => onChoose(i));
+    body.appendChild(el);
+  });
+  const skip = document.createElement('button');
+  skip.type = 'button';
+  skip.className = 'btn ghost';
+  skip.textContent = '익히지 않는다';
+  skip.addEventListener('click', () => onChoose(null));
+  panel.querySelector('.panel-actions').appendChild(skip);
 }

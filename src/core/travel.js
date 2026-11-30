@@ -35,13 +35,19 @@ export function scaleForDay(day, tier) {
   return scaleForRow(row, tier, era);
 }
 
-// 지금 갈 수 있는 길들 [{ to, name, days, risk, open, why }]
+// 길 이름 (회귀 기록 meta.roads 에 남김)
+export const roadKey = (a, b) => [a, b].sort().join('|');
+const LOWER = { high: 'mid', mid: 'low', low: 'low' };
+
+// 지금 갈 수 있는 길들 [{ to, name, days, risk, open, why, known }]
+// 지난 생에 걸어 본 길은 위험이 한 단계 아래 (16단계 회귀 지식)
 export function travelOptions(run) {
   if (run.mode !== 'world' || run.phase !== 'place') return [];
   return neighbors(run.place).map((to) => {
     const road = roadBetween(run.place, to);
     const { ok, why } = placeOpen(run, to, run.day + road.days);
-    return { to, name: PLACES[to].name, days: road.days, risk: road.risk, open: ok, why };
+    const known = (run.knownRoads ?? []).includes(roadKey(run.place, to));
+    return { to, name: PLACES[to].name, days: road.days, risk: known ? LOWER[road.risk] : road.risk, open: ok, why, known };
   });
 }
 
@@ -50,6 +56,8 @@ export function travel(run, to) {
   const opt = travelOptions(run).find((o) => o.to === to);
   if (!opt || !opt.open) return null;
   run.day += opt.days;
+  const key = roadKey(run.place, to);
+  if (!(run.roadsWalked ??= []).includes(key)) run.roadsWalked.push(key);
   run.place = to;
   run.lastTrain = null;
   run.trainStreak = 0;
@@ -90,7 +98,10 @@ export function placeOf(run) {
   return PLACES[run.place];
 }
 export function canDo(run, facility) {
-  return run.mode === 'world' && run.phase === 'place' && (placeOf(run)?.facilities ?? []).includes(facility);
+  const p = placeOf(run);
+  if (p?.needGate && !(run.gatesDone ?? []).includes(p.needGate)) return false; // 관문을 넘어야 쓰는 시설 (산채·총단 안쪽)
+  if (run.place === 'alliance' && run.faction === 'unorthodox') return false; // 습격하러 온 곳
+  return run.mode === 'world' && run.phase === 'place' && (p?.facilities ?? []).includes(facility);
 }
 
 // 수련 미리보기 { main, sub, capped } (화면이 버튼에 보여 줌)
@@ -112,9 +123,15 @@ export function train(run, trainId) {
   run.trainStreak = pv.streak;
   applyStat(run, t.main, pv.main);
   if (t.sub) applyStat(run, t.sub, pv.sub);
+  const tired = run.fatigue;
   run.fatigue = Math.min(100, run.fatigue + (GRADE_FATIGUE[t.grade] ?? 18));
   toMap(run);
-  const result = { main: pv.main, sub: pv.sub, train: t, interrupted: false };
+  const result = { main: pv.main, sub: pv.sub, train: t, interrupted: false, curse: false };
+  // 마교 비전 수련: 지친 몸(피로 curseRisk 이상)으로 하면 절반 확률로 입마가 덱에 (DESIGN-14)
+  if (t.curseRisk && tired >= t.curseRisk && run.rng() < 0.5) {
+    addCard(run, 'qiDeviation');
+    result.curse = true;
+  }
   // 수련 중 끼어드는 사건 (사형의 도발·장경각 쪽지·지나가는 인물 등 — 지금은 일반 기연에서)
   if (run.phase === 'place' && run.rng() < TRAIN_EVENT_CHANCE) {
     const id = pickEvent(run, 6);

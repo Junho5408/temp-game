@@ -23,12 +23,13 @@ import {
   PROLOGUE_INTRO, PROLOGUE_AFTER_THUG, PROLOGUE_DEATH, TUTORIAL_1_HINTS, TUTORIAL_2_HINTS,
   wakeLines, deathLines, CLUES, zone1Start, battleIntro, battleOutro, npcIntro,
   zoneIntro, zoneClearLines, zoneName, zoneBackground, trueBridgeLines, trueEndingLines, ENDING, SPEAKERS, nightfallLines, endingFragments, finaleLines, withFragments,
-  worldStartLines, worldNightfallLines, villageLines, worldZoneName,
+  worldStartLines, worldNightfallLines, villageLines, worldZoneName, gateLines,
 } from './story/script.js';
 import { PLACES } from './core/world.js';
 import { travel, trainMany, rest, openShop } from './core/travel.js';
 import { STAT_INFO } from './core/stats.js';
-import { renderWorld, hideWorld } from './ui/world.js';
+import { renderWorld, hideWorld, renderLearn } from './ui/world.js';
+import { startGate, startLearn, chooseLearn, GATES } from './core/gates.js';
 import { canUpgrade } from './core/cards.js';
 import { playDialogue } from './ui/dialogue.js';
 import {
@@ -279,6 +280,7 @@ async function beginLife() {
       seed: (Math.random() * 2 ** 31) | 0, extraCards: memories, cls: artKey.split('-')[1], knownClues: meta.clues,
       // 회귀 지식 (11-C): 싸워 본 적·나를 죽인 적·본 적 있는 날짜 사건
       knownFoes: meta.foes, nemesis: ENEMIES[meta.lastDeath]?.art ?? null, knownDated: meta.dated,
+      knownGates: meta.gates, knownRoads: meta.roads, // 16단계 회귀 지식: 넘어 본 관문·걸어 본 길
     });
     applyZoneLook();
     startZone();
@@ -359,6 +361,19 @@ async function showStep() {
     case 'place':
       setScreen('map');
       renderWorld(run, worldHandlers());
+      if (run.gateNotes?.length) {
+        // 관문 소식 (입상·맹세·쫓겨남) — 한 번 보여 주고 비움
+        const notes = run.gateNotes;
+        run.gateNotes = [];
+        saveRun();
+        notes.forEach((t, i) => setTimeout(() => showBanner(t, '#f2c14e', 2000), i * 1400));
+        if (learnAll(meta, 'gates', run.gatesDone)) saveMeta(); // 넘어 본 관문 (회귀 지식: 지름길)
+      }
+      if (learnAll(meta, 'places', [run.place])) saveMeta(); // 가 본 곳 (회귀 지식)
+      break;
+    case 'learn':
+      setScreen('panel');
+      renderLearn(run, (i) => { chooseLearn(run, i); show(); }, cardFace);
       break;
     case 'map':
       setScreen('map');
@@ -569,6 +584,7 @@ function worldHandlers() {
     onTravel: async (to) => {
       const r = travel(run, to);
       if (!r) return;
+      if (learnAll(meta, 'roads', run.roadsWalked)) saveMeta(); // 걸어 본 길 (다음 생에 위험 한 단계 아래)
       if (r.kind === 'ambush') showBanner(`길 위 습격! · ${r.days}일`, '#ff9a7a', 1400);
       else if (r.kind === 'event') showBanner(`길 위에서 · ${r.days}일`, '#f2c14e', 1200);
       else if (r.kind === 'arrive') showBanner(`${PLACES[to].name} · ${r.days}일`, '#f4ead8', 1100);
@@ -600,6 +616,18 @@ function worldHandlers() {
     },
     onShop: () => {
       if (openShop(run)) show();
+    },
+    onGate: async (id) => {
+      const first = !run.gateProgress?.[id];
+      if (first) {
+        setScreen('story');
+        await playDialogue(gateLines(id, meta, run));
+      }
+      if (startGate(run, id)) show();
+      else show();
+    },
+    onLearn: (sch) => {
+      if (startLearn(run, sch)) show();
     },
     onTalk: async () => {
       setScreen('story');
@@ -806,7 +834,7 @@ function renderUnit(el, name, title, u, who, hpShown = u.hp) {
     if (battle.traps?.length) chips.push(`<span class="st trap" title="깔아 둔 함정: 적이 공격하는 순간 발동 (${battle.traps.map((t) => CARDS[t.card].name).join(', ')})">陷<b>${battle.traps.length}</b></span>`);
     if (battle.powers?.length) chips.push(`<span class="st power" title="심법 유지: 매 턴 시작에 발동 (${battle.powers.map((t) => CARDS[t.card].name).join(', ')})">心<b>${battle.powers.length}</b></span>`);
     el.querySelector('.magi')?.remove();
-    if (battle.faction === 'demonic' || u.magi > 0) {
+    if (battle.faction === 'demonic' || battle.magiOnHit || u.magi > 0) {
       el.insertAdjacentHTML('beforeend', `<div class="magi" title="마기(魔氣): 체력을 대가로 쓰거나 맞으면 쌓인다. 마기 6마다 초식 피해 +1 (최대 +3), 마기를 쓰는 무공은 한꺼번에 피해로 바꾼다 (최대 ${MAGI_MAX})"><span>魔</span><i><b style="width:${(u.magi / MAGI_MAX) * 100}%"></b></i><em>${u.magi}</em></div>`);
     }
   }

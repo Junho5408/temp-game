@@ -1400,3 +1400,39 @@ export function worldZoneName(placeName, day) {
   const act = day <= 41 ? '一幕' : day <= 71 ? '二幕' : '三幕';
   return `${act} · ${placeName}`;
 }
+
+// 16단계 관문에 처음 들어설 때 (짧게 — 17-C 에서 /story write 로 늘림)
+const GATE_LINES = {
+  tourney: [
+    { who: 'narr', text: '성도 비무대. 이름을 알리려는 후기지수들이 줄을 섰다.' },
+    { who: 'clerk', text: '다음! 이름과 소속은?' },
+    { who: 'me', text: '…없다. 그냥 떠돌이다.' },
+  ],
+  banditRaid: [
+    { who: 'narr', text: '산 아래 무림맹 토벌대의 진. 깃발마다 「討」 자가 펄럭인다.' },
+    { who: 'me', text: '(토벌대에 끼어 산채를 친다. 넘고 나면 정파의 사람이 된다.)', thought: true },
+  ],
+  banditJoin: [
+    { who: 'narr', text: '산채 목책 앞. 칼자국투성이 문지기가 침을 뱉는다.' },
+    { who: 'me', text: '(서열전에서 이기면 녹림의 식구다. 그 길로 가면 사파의 사람이 된다.)', thought: true },
+  ],
+  cultTrial: [
+    { who: 'narr', text: '붉은 바위산의 총단 입구. 피 냄새가 바람에 섞여 온다.' },
+    { who: 'me', text: '(서열전을 넘으면 교의 사람이다. 돌아갈 길은 없다.)', thought: true },
+  ],
+  frontNorth: [
+    { who: 'narr', text: '불탄 성벽. 혈영대의 붉은 깃발이 관문 너머에서 흔들린다.' },
+    { who: 'me', text: '(이 전선 뒤 어딘가에, 그날 밤을 꾸민 자의 흔적이 있다.)', thought: true },
+  ],
+  frontAlliance: [
+    { who: 'narr', text: '밤. 연합의 무리가 지부 담장 아래 숨을 죽인다.' },
+    { who: 'me', text: '(지부의 장부. 누가 돈을 댔는지 거기 적혀 있다.)', thought: true },
+  ],
+  frontCamp: [
+    { who: 'narr', text: '총단 뒤편, 교주의 명 없이 세운 막사. 경계가 지나치게 삼엄하다.' },
+    { who: 'me', text: '(혈영대를 움직인 서찰이 저 안에 있다.)', thought: true },
+  ],
+};
+export function gateLines(id) {
+  return GATE_LINES[id] ?? [];
+}

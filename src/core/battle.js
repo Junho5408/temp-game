@@ -95,6 +95,7 @@ export function createBattle({
   foresight = 0, // 회귀 지식 (11-C): 1 = 그다음 수까지 보임, 2 = 나를 죽인 적 — 허초도 안 속음
   phase2Strength = 0, // 인연 (12단계): 두목 2단계 기세 가감 (연화가 혈영대를 막으면 -2)
   bonusFx = null, // 15단계 능력치 효과 (stats.js statBonusFx) — 보물 fx 와 같은 키로 더해짐
+  magiOnHit = faction === 'demonic', // 맞으면 마기 +1 (16단계: 중원 지도 판은 덱 기준)
 } = {}) {
   const def = ENEMIES[enemyId];
   if (!def) throw new Error(`알 수 없는 적: ${enemyId}`);
@@ -124,6 +125,7 @@ export function createBattle({
     turnCards: 0, // 이번 턴에 쓴 카드 수 (검기)
     bag: [...bag], // 행낭 물품 id
     bonusFx, // 15단계 능력치 효과
+    magiOnHit,
     treasures: new Set(treasures), // 보물 id
     player: {
       hp: playerHp,
@@ -1149,7 +1151,7 @@ function enemyAct(s, act) {
       p.hp = Math.max(0, p.hp - dmg);
       emit(s, { type: 'damage', target: 'player', amount: dmg, crit, hit: h, of: hits });
       riposte(s, false);
-      if (s.faction === 'demonic' && dmg > 0) addMagi(s, 1);
+      if (s.magiOnHit && dmg > 0) addMagi(s, 1);
       if (has(e, 'drain') && dmg > 0) {
         const before = e.hp;
         e.hp = Math.min(e.maxHp, e.hp + Math.ceil(dmg / 2));

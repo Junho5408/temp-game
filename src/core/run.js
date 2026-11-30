@@ -2,6 +2,7 @@
 // 전투 자체는 battle.js 가 맡고, 여기서는 전투 전후만 다룸.
 import { statBonusFx, createStats, parseStats, statMaxHp } from './stats.js';
 import { PLACES, START_PLACE, NIGHT_PLACE, actOf } from './world.js';
+import { GATES, advanceGate, expelFromGate } from './gates.js';
 import { createBattle, PLAYER_MAX_HP } from './battle.js';
 import { CARDS, STARTER_DECK, canUpgrade, cardsByRarity } from './cards.js';
 import { ENEMIES, TRUE_BOSS } from './enemies.js';
@@ -50,9 +51,9 @@ export const SNOW_LOTUS_HEAL = 6;
 // mode: 'zones' = 옛 3구역 갈림길 지도 / 'world' = 15단계 중원 지도 (세력은 맹세 전까지 없음, 계열만 고름)
 export function createRun({
   seed = 1, extraCards = [], faction = 'orthodox', cls = 'sword', knownClues = [], knownFoes = [], nemesis = null, knownDated = [],
-  mode = 'zones',
+  mode = 'zones', knownGates = [], knownRoads = [],
 } = {}) {
-  if (mode === 'world') return createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis, knownDated });
+  if (mode === 'world') return createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis, knownDated, knownGates, knownRoads });
   const route = ROUTES[faction] ?? ROUTES.orthodox;
   const run = {
     seed,
@@ -98,7 +99,7 @@ export function createRun({
 }
 
 // 15단계 중원 지도 판: 무소속 떠돌이로 운봉 여인숙에서 1일. 시작 덱은 무소속 기본 무공(옛 정파 기본)
-function createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis, knownDated }) {
+function createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis, knownDated, knownGates = [], knownRoads = [] }) {
   const classes = ROUTES.orthodox.classes ?? {};
   const run = {
     mode: 'world',
@@ -125,8 +126,16 @@ function createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis,
     fatigue: 0, // 피로 0~100 (15-C)
     lastTrain: null, // 같은 종목 연속 수련 (연속 보정)
     trainStreak: 0,
-    gates: [], // 열린 관문 장소 (16단계)
+    gates: [], // 관문이 연 장소 (16단계)
+    gateProgress: {}, // 관문마다 넘은 칸 수
+    gatesDone: [], // 다 넘은 관문
+    gateNotes: [], // 화면이 띄울 관문 소식 (보여 주면 비움)
+    invites: [], // 초청장 (17단계 장소)
+    knownGates: [...knownGates], // 지난 생에 넘어 본 관문 (지름길)
+    knownRoads: [...knownRoads], // 지난 생에 걸어 본 길 (위험 한 단계 아래)
+    roadsWalked: [], // 이번 생에 걸은 길
     learned: [], // 배운 류파 (16단계)
+    learn: null, // 배우기 후보 { school, cards, fee }
     phase: 'place',
     encounter: null,
     reward: null,
@@ -158,8 +167,10 @@ export function cardPool(run, rarity) {
   if (run.mode === 'world') {
     // 중원 지도 판: 무소속 기본(정파 계열 무공 중 류파 없는 것) + 배운 류파
     const learned = new Set(run.learned ?? []);
+    // 입문한 세력의 기본 무공도 (사파·마교 류파를 하나라도 배웠으면 그 세력 기본)
+    const factions = new Set(['orthodox', ...[...learned].map((sch) => Object.values(CARDS).find((c) => c.school === sch)?.faction)]);
     const pick = (r) => cardsByRarity(r).filter((id) => CARDS[id].cls === cls
-      && ((CARDS[id].faction === 'orthodox' && !CARDS[id].school) || (CARDS[id].school && learned.has(CARDS[id].school))));
+      && ((factions.has(CARDS[id].faction) && !CARDS[id].school) || (CARDS[id].school && learned.has(CARDS[id].school))));
     const pool = pick(rarity);
     // 류파를 배우기 전에는 고급·희귀가 없음 → 일반으로 (리뷰 15: 객잔 빈칸·두목 보상 0장)
     return pool.length || rarity === 'common' ? pool : pick('common');
@@ -211,7 +222,7 @@ export function serializeRun(run) {
 }
 
 const PHASES = ['map', 'battle', 'reward', 'treasure', 'rest', 'shop', 'event', 'zoneClear', 'nightfall'];
-const WORLD_PHASES = ['place', 'battle', 'reward', 'treasure', 'shop', 'event', 'nightfall'];
+const WORLD_PHASES = ['place', 'battle', 'reward', 'treasure', 'shop', 'event', 'nightfall', 'learn'];
 const finiteNum = (v, min = 0) => typeof v === 'number' && Number.isFinite(v) && v >= min;
 
 // 계열이 없는 옛 저장: 덱에 든 같은 세력 무공의 계열 중 가장 많은 것 (옛 사파 단검 덱 → 살수, 마교 혈조 덱 → 권사)
@@ -323,10 +334,17 @@ function parseWorldRun(data) {
   if (!FACTION_IDS.includes(run.faction)) run.faction = null;
   const classes = ROUTES.orthodox.classes ?? {};
   if (typeof run.cls !== 'string' || !Object.hasOwn(classes, run.cls)) run.cls = 'sword';
-  for (const key of ['bag', 'treasures', 'cluesFound', 'seenEvents', 'knownClues', 'knownFoes', 'knownDated', 'gates', 'learned']) {
+  for (const key of ['bag', 'treasures', 'cluesFound', 'seenEvents', 'knownClues', 'knownFoes', 'knownDated', 'gates', 'learned', 'gatesDone', 'gateNotes', 'invites', 'knownGates', 'knownRoads', 'roadsWalked']) {
     run[key] = Array.isArray(run[key]) ? run[key].filter((x) => typeof x === 'string') : [];
   }
   run.gates = run.gates.filter((id) => Object.hasOwn(PLACES, id));
+  run.gatesDone = run.gatesDone.filter((id) => Object.hasOwn(GATES, id));
+  const gp = {};
+  for (const [id, n] of Object.entries(run.gateProgress && typeof run.gateProgress === 'object' ? run.gateProgress : {})) {
+    if (Object.hasOwn(GATES, id) && Number.isInteger(n) && n >= 0) gp[id] = Math.min(n, GATES[id].steps.length);
+  }
+  run.gateProgress = gp;
+  run.learned = run.learned.filter((sch) => Object.values(CARDS).some((c) => c.school === sch));
   run.bag = run.bag.filter((id) => CONSUMABLES[id]).slice(0, BAG_SIZE);
   run.treasures = run.treasures.filter((id) => TREASURES[id]);
   if (!Number.isInteger(run.rngCount) || run.rngCount < 0) run.rngCount = 0;
@@ -350,8 +368,11 @@ function parseWorldRun(data) {
     treasure: () => Array.isArray(run.treasureChoice) && run.treasureChoice.every((id) => TREASURES[id]),
     shop: () => Array.isArray(run.shop?.items) && run.shop.items.every((it) => it
       && ({ card: CARDS, item: CONSUMABLES, treasure: TREASURES }[it.kind] ?? {})[it.id] && finiteNum(it.price)),
+    learn: () => typeof run.learn?.school === 'string' && Array.isArray(run.learn.cards) && run.learn.cards.every((id) => CARDS[id]),
   }[run.phase];
   if (need && !need()) return null;
+  if (run.encounter?.gate && !Object.hasOwn(GATES, run.encounter.gate)) delete run.encounter.gate;
+  if (run.event?.gate && !Object.hasOwn(GATES, run.event.gate)) delete run.event.gate;
   run.allies = Array.isArray(run.allies) ? run.allies.filter((id) => BOND_IDS.includes(id)) : [];
   run.pendingBonds = Array.isArray(run.pendingBonds) ? run.pendingBonds.filter((b) => b && BOND_IDS.includes(b.id) && Number.isInteger(b.n) && b.n > 0) : [];
   if (run.reward && run.reward.item != null && !Object.hasOwn(CONSUMABLES, run.reward.item)) run.reward.item = null;
@@ -585,7 +606,14 @@ export function startEncounter(run) {
     foresight: foresightFor(run, run.encounter.enemyId),
     phase2Strength: run.encounter.p2Strength ?? 0,
     bonusFx: encounterFx(run), // 15단계 능력치 (없거나 모두 10이면 null) + 지친 몸
+    // 맞으면 마기 +1: 옛 판은 마교 세력, 중원 지도 판은 덱에 마기 무공이 넉넉할 때 (DESIGN-14)
+    magiOnHit: run.mode === 'world' ? magiDeck(run) : run.faction === 'demonic',
   });
+}
+
+export const MAGI_DECK_MIN = 4;
+export function magiDeck(run) {
+  return run.deck.filter((c) => { const d = CARDS[c.id]; return d && (d.magi || d.magiSpend || d.magiDouble); }).length >= MAGI_DECK_MIN;
 }
 
 // 능력치 효과 + 피로 60 이상에서 습격당하면 첫 턴 내공 -1 (DESIGN-14 길 위 사건)
@@ -614,6 +642,12 @@ export function finishBattle(run, battle) {
   if (foe && (foe.tier === 'elite' || foe.tier === 'boss') && !(run.knownFoes ??= []).includes(foe.art)) run.knownFoes.push(foe.art);
   if (battle.phase === 'lost') {
     battle.finished = true;
+    if (run.mode === 'world' && GATES[run.encounter?.gate]?.expel) {
+      // 관문·시험에서 지면 죽지 않고 쫓겨남 (DESIGN-14 결정 2)
+      run.bag = [...battle.bag];
+      expelFromGate(run);
+      return;
+    }
     run.hp = 0;
     run.phase = 'defeat';
     return;
@@ -636,7 +670,9 @@ export function finishBattle(run, battle) {
   const beaten = run.encounter.enemyId;
   const clue = ENEMIES[run.encounter.enemyId].clue;
   if (clue && !run.cluesFound.includes(clue)) run.cluesFound.push(clue);
+  const gate = run.mode === 'world' ? run.encounter.gate : null;
   run.encounter = null;
+  if (gate) advanceGate(run, gate); // 관문 한 칸을 넘음 (16단계)
   if (final) {
     // 진엔딩 조건을 갖춘 판: 귀면 뒤에 백리현이 나타남 (잃은 체력의 TRUE_BOSS_HEAL 회복)
     if (run.trueEnding && beaten !== TRUE_BOSS) {
@@ -668,9 +704,12 @@ export function finishBattle(run, battle) {
   const gold = randInt(run.rng, GOLD_REWARD[tier]);
   run.gold += gold;
   if (tier === 'boss') {
-    // 중원 지도 판의 두목(관문 — 16단계): 보물 셋 중 하나 → 무공
+    // 중원 지도 판의 두목(관문 — 16단계): 보물 셋 중 하나(두목 보물 하나 포함) → 무공
     run.reward = { gold, cards: rollCards(run, REWARD_WEIGHTS.boss, 3), item: null, itemKept: false };
-    run.treasureChoice = rollTreasures(run, 3);
+    const bossPool = treasuresByRarity('boss')
+      .filter((id) => !run.treasures.includes(id) && (!TREASURES[id].faction || TREASURES[id].faction === run.faction));
+    const first = bossPool.length ? [bossPool[Math.floor(run.rng() * bossPool.length)]] : [];
+    run.treasureChoice = [...first, ...rollTreasures(run, 3 - first.length)];
     run.phase = run.treasureChoice.length ? 'treasure' : 'reward';
     return;
   }
@@ -815,6 +854,8 @@ export function swapRewardItem(run, bagIndex) {
 // ── 운기조식 ─────────────────────────
 export function restHealAmount(run) {
   const bonus = run.treasures.reduce((a, t) => a + (TREASURES[t]?.fx?.restBonus ?? 0), 0);
+  // 중원 지도 판: 정파 맹세 특전 쉬기 회복 +20% (마교 편의 회복 감소는 옮기지 않음 — DESIGN-14)
+  if (run.mode === 'world') return Math.ceil(run.maxHp * REST_HEAL_RATIO * (run.faction === 'orthodox' ? 1.2 : 1)) + bonus;
   return Math.ceil(run.maxHp * (routeOf(run).passive.restHealRatio ?? REST_HEAL_RATIO)) + bonus;
 }
 
@@ -969,7 +1010,9 @@ export function chooseEventOption(run, index) {
 
 export function leaveEvent(run) {
   if (run.phase !== 'event' || !run.event.result) return false;
+  const gate = run.mode === 'world' ? run.event.gate : null;
   run.event = null;
+  if (gate) advanceGate(run, gate); // 관문의 이야기 칸 (혈영대 막사)
   toMap(run);
   return true;
 }
