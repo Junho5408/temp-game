@@ -27,3 +27,17 @@ test('BUG-067: 이벤트마다 그 순간의 체력·턴 — 연타는 한 타�
   const ts = evs.find((e) => e.type === 'turnStart');
   assert.equal(ts.at.turn, 2);
 });
+
+test('BUG-068: finishBattle 은 한 전투에 한 번만 (두 번째는 무시)', async () => {
+  const { createRun, startEncounter, finishBattle, enterNode, availableNodes } = await import('../src/core/run.js');
+  const run = createRun({ seed: 3 });
+  enterNode(run, availableNodes(run)[0].id);
+  const b = startEncounter(run);
+  b.phase = 'won';
+  const gold = run.gold;
+  finishBattle(run, b);
+  const after = { phase: run.phase, gold: run.gold, battles: run.battlesWon };
+  assert.equal(finishBattle(run, b), false);
+  assert.deepEqual({ phase: run.phase, gold: run.gold, battles: run.battlesWon }, after);
+  assert.ok(run.gold >= gold);
+});

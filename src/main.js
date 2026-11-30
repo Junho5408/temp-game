@@ -365,19 +365,34 @@ async function showStep() {
         }
       }
       const tierLabel = { elite: '고수 · ', boss: '두목 · ' }[b.enemy.tier] ?? '';
-      const result = await runBattle(b, { title: `${tierLabel}${b.enemy.title} ${b.enemy.name}`, boss: b.enemy.tier === 'boss' });
-      // 승리를 먼저 확정·저장한 뒤 대사 (대사 중 새로고침해도 다시 싸우지 않게) — BUG-001
-      finishBattle(run, b);
+      // 승패를 확정·저장 — 규칙상 승패가 정해진 순간(연출 전)에 한 번 (BUG-001·068: 대사·연출 중 새로고침해도 다시 싸우지 않게)
+      let committed = false;
+      const commit = () => {
+        if (committed) return;
+        committed = true;
+        finishBattle(run, b);
+        collectClues();
+        if (run.phase === 'defeat') {
+          // 쓰러짐: 기억 후보까지 바로 기록 (새로고침하면 기억 고르기로 — BUG-002)
+          clearRun();
+          recordRunEnd(meta, run);
+          setPendingMemory(meta, memoryCandidates(run));
+          saveMeta();
+          run.deathRecorded = true;
+          return;
+        }
+        saveRun();
+        if (run.phase === 'victory') {
+          // 최종 결전 승리: 엔딩 대사 전에 기록 (엔딩 중 새로고침해도 다시 싸우지 않게)
+          clearRun();
+          recordRunEnd(meta, run);
+          saveMeta();
+          run.recorded = true;
+        }
+      };
+      const result = await runBattle(b, { title: `${tierLabel}${b.enemy.title} ${b.enemy.name}`, boss: b.enemy.tier === 'boss', commit });
+      commit();
       battle = null;
-      collectClues();
-      saveRun();
-      if (run.phase === 'victory') {
-        // 최종 결전 승리: 엔딩 대사 전에 기록 (엔딩 중 새로고침해도 다시 싸우지 않게)
-        clearRun();
-        recordRunEnd(meta, run);
-        saveMeta();
-        run.recorded = true;
-      }
       // 진엔딩 판: 귀면이 쓰러지면 일반 엔딩 대신 백리현 등장 장면 (다음 전투 시작에서 — encounter.bridge)
       const outro = result !== 'won' ? null
         : enemyId === 'gwimyeon' && run.trueEnding ? null
@@ -470,10 +485,13 @@ async function showStep() {
 
 async function onDeath() {
   // 고를 기억 후보까지 먼저 저장 (죽음 대사 중 새로고침해도 다시 고르게) — BUG-002
-  clearRun();
-  recordRunEnd(meta, run);
-  setPendingMemory(meta, memoryCandidates(run));
-  saveMeta();
+  // 전투에서 쓰러졌으면 승패가 정해진 순간 이미 기록함 (BUG-068)
+  if (!run.deathRecorded) {
+    clearRun();
+    recordRunEnd(meta, run);
+    setPendingMemory(meta, memoryCandidates(run));
+    saveMeta();
+  }
   setScreen('story');
   await playDialogue(deathLines(run.lastEnemyName ?? '적'));
   run = null;
@@ -544,7 +562,7 @@ document.querySelectorAll('#sound-panel input[type="range"]').forEach((input) =>
 
 // ── 전투 ─────────────────────────
 // 전투 하나를 진행하고, 끝나면(승리·패배·연출로 중단) 결과를 돌려줌
-async function runBattle(b, { title, hints = null, interrupt = null, boss = false }) {
+async function runBattle(b, { title, hints = null, interrupt = null, boss = false, commit = null }) {
   busy = true;
   battle = b;
   if (run) run.lastEnemyName = b.enemy.name;
@@ -560,7 +578,7 @@ async function runBattle(b, { title, hints = null, interrupt = null, boss = fals
   const opening = takeEvents(b).filter((e) => e.type === 'treasure' || (e.type === 'status' && e.target === 'player'));
   busy = false;
   const done = new Promise((resolve) => {
-    battleCtx = { resolve, interrupt, hints, hintStep: 0 };
+    battleCtx = { resolve, interrupt, hints, hintStep: 0, commit };
   });
   render();
   fadeIn();
@@ -930,6 +948,8 @@ async function impact(target, amount, crit) {
 }
 
 async function playEvents(events) {
+  // 승패가 정해졌으면 연출 전에 먼저 저장 (BUG-068)
+  if (battle && (battle.phase === 'won' || battle.phase === 'lost')) battleCtx?.commit?.();
   try {
     await playEventList(events);
   } finally {

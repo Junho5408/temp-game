@@ -354,12 +354,16 @@ export function startEncounter(run) {
 }
 
 export function finishBattle(run, battle) {
+  // 한 전투는 한 번만 (BUG-068: 화면이 승패 확정 순간과 연출 뒤에 두 번 부를 수 있음)
+  if (battle.finished) return false;
   if (battle.phase === 'lost') {
+    battle.finished = true;
     run.hp = 0;
     run.phase = 'defeat';
     return;
   }
   if (battle.phase !== 'won') throw new Error('전투가 끝나지 않음');
+  battle.finished = true;
   run.hp = battle.player.hp;
   run.bag = [...battle.bag]; // 쓴 물품은 사라짐
   run.gold = Math.max(0, run.gold + (battle.goldGained ?? 0)); // 협박(+)·매수(-) 등
