@@ -518,6 +518,17 @@ export function trueEndingLines(clues = []) {
   });
 }
 
+// 결말 조각 (12단계): 인연에 따라 엔딩 끝에 붙는 장면 — 대본은 12단계 초안에서 채움
+export function endingFragments(kind, meta, run) {
+  return [];
+}
+
+// 모은 결말 (12단계, 기록 화면): 결말·결말 조각 id → 제목
+export const ENDING_TITLES = {
+  normal: '그날 밤을 넘기다',
+  true: '백 일 뒤의 아침',
+};
+
 export const ENDING = [
   { who: 'gwimyeon', text: '크윽… 이름도 없는 놈에게…' },
   { who: 'gwimyeon', text: '…어리석은 놈. 누가 우리를 보냈는지… 아느냐…' },

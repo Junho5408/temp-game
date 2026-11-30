@@ -2,7 +2,8 @@
 import { CARDS } from '../core/cards.js';
 import { memorySlots } from '../core/meta.js';
 import { ROUTES, PASSIVE_TEXT, isFactionOpen, TRUE_CLUES, isClassOpen } from '../core/routes.js';
-import { CLUES } from '../story/script.js';
+import { CLUES, ENDING_TITLES } from '../story/script.js';
+import { BOND_IDS, BOND_NAMES, BOND_THRESHOLD, bondOf } from '../core/bonds.js';
 import { CLASSES, DESIGNS, FACTIONS } from './characters.js';
 import { cardFace } from './screens.js';
 
@@ -63,6 +64,25 @@ export function renderTitle(meta, {
 }
 
 // ── 기록 ─────────────────────────
+// 인연 (12단계): 만난 적 있는 인물만, 문턱까지 점으로
+function bondsHtml(meta) {
+  const rows = BOND_IDS.filter((id) => bondOf(meta, id) > 0).map((id) => {
+    const v = bondOf(meta, id);
+    const t = BOND_THRESHOLD[id];
+    const dots = Array.from({ length: t }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('');
+    return `<span class="${v >= t ? 'full' : ''}"><b>${BOND_NAMES[id]}</b>${dots}${v >= t ? '<em>그날 밤 곁에</em>' : ''}</span>`;
+  });
+  return rows.length ? `<h3>인연</h3><p class="bonds">${rows.join('')}</p>` : '';
+}
+
+// 모은 결말 (12단계)
+function endingsHtml(meta) {
+  const got = (meta.endings ?? []).filter((id) => Object.hasOwn(ENDING_TITLES, id));
+  if (!got.length) return '';
+  return `<h3>모은 결말 <small>${got.length} / ${Object.keys(ENDING_TITLES).length}</small></h3>
+    <p class="endings">${got.map((id) => `<span>${ENDING_TITLES[id]}</span>`).join('')}</p>`;
+}
+
 export function renderRecord(meta, onBack) {
   const el = overlay();
   el.classList.add('flow-panel');
@@ -88,6 +108,8 @@ export function renderRecord(meta, onBack) {
       </div>
       <h3>기억한 무공</h3>
       <div class="card-grid small"></div>
+      ${bondsHtml(meta)}
+      ${endingsHtml(meta)}
       <h3>그날 밤의 진상 <small>${Object.values(TRUE_CLUES).filter((id) => meta.clues.includes(id)).length} / 3</small></h3>
       <p class="truth">${Object.entries(TRUE_CLUES).map(([f, id]) => `<span class="${meta.clues.includes(id) ? 'got' : ''}">${ROUTES[f].name}: ${meta.clues.includes(id) ? CLUES[id].title : '? ? ?'}</span>`).join('')}</p>
       ${meta.clears.trueEnd ? `<p class="truth-done">진엔딩 ${meta.clears.trueEnd}번 — ${CLUES.traitorName.title}</p>` : ''}

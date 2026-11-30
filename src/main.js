@@ -22,7 +22,7 @@ import { DAY_LIMIT, daysLeft } from './core/calendar.js';
 import {
   PROLOGUE_INTRO, PROLOGUE_AFTER_THUG, PROLOGUE_DEATH, TUTORIAL_1_HINTS, TUTORIAL_2_HINTS,
   wakeLines, deathLines, CLUES, zone1Start, battleIntro, battleOutro, npcIntro,
-  zoneIntro, zoneClearLines, zoneName, zoneBackground, trueBridgeLines, trueEndingLines, ENDING, SPEAKERS, nightfallLines,
+  zoneIntro, zoneClearLines, zoneName, zoneBackground, trueBridgeLines, trueEndingLines, ENDING, SPEAKERS, nightfallLines, endingFragments,
 } from './story/script.js';
 import { playDialogue } from './ui/dialogue.js';
 import {
@@ -401,6 +401,7 @@ async function showStep() {
           // 최종 결전 승리: 엔딩 대사 전에 기록 (엔딩 중 새로고침해도 다시 싸우지 않게)
           clearRun();
           recordRunEnd(meta, run);
+          learnAll(meta, 'endings', endingIds(run)); // 모은 결말 (12단계)
           saveMeta();
           run.recorded = true;
         }
@@ -768,6 +769,11 @@ function renderIntent() {
   el.title = it.charge ? `필살기: 이번 내 차례에 피해를 ${it.breakAt} 이상 주면 끊고(파기) 굳힐 수 있다`
     : it.counter ? `반격 자세: 다음 내 차례에 초식을 쓰면 카드마다 ${it.counter} 피해를 되받는다`
       : '적이 다음 차례에 할 행동 (명중률은 내 경공에 따라 내려감)';
+}
+
+// 이번 판이 본 결말과 결말 조각 (12단계)
+function endingIds(r) {
+  return [r.trueWin ? 'true' : 'normal', ...endingFragments(r.trueWin ? 'true' : 'normal', meta, r).map((f) => f.id)];
 }
 
 // 회귀 지식 (11-C): 지난 생에 싸워 본 적은 그다음 수까지

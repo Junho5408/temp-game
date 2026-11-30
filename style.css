@@ -1264,3 +1264,12 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
   .cal-box li em { font-size: 20px; }
   .cal-box p { font-size: 20px; }
 }
+/* 12단계 기록 화면: 인연·모은 결말 */
+.record .bonds, .record .endings { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 4px 0 10px; }
+.record .bonds span { display: inline-flex; align-items: center; gap: 4px; }
+.record .bonds b { margin-right: 4px; color: #e8d9b8; }
+.record .bonds i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid #c8a86a; display: inline-block; }
+.record .bonds i.on { background: #f2c14e; border-color: #f2c14e; }
+.record .bonds .full b { color: #f2c14e; }
+.record .bonds em { font-style: normal; font-size: 12px; color: #9fe0a0; margin-left: 4px; }
+.record .endings span { padding: 2px 10px; border: 1px solid rgba(242, 193, 78, .45); border-radius: 12px; color: #f2c14e; font-size: 13px; }
