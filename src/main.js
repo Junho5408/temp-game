@@ -876,7 +876,12 @@ function renderUnit(el, name, title, u, who, hpShown = u.hp) {
     if (u.status.point > 0) chips.push(`<span class="st point" title="점혈: ${u.pointMax} 이 되면 한 차례 굳음">穴<b>${u.status.point}/${u.pointMax}</b></span>`);
     // 13단계 고유 게이지·철포삼 꺼짐
     const rp = rulePreview(battle);
-    if (rp.rule) chips.push(`<span class="st rule${rp.rule.done ? ' done' : ''}" title="${rp.rule.name}: ${rp.rule.desc}">${rp.rule.glyph}<b>${rp.rule.done ? '完' : `${rp.rule.v}/${rp.rule.max}`}</b></span>`);
+    if (rp.rule && !rp.rule.display) chips.push(`<span class="st rule${rp.rule.done ? ' done' : ''}" title="${rp.rule.name}: ${rp.rule.desc}">${rp.rule.glyph}<b>${rp.rule.done ? '完' : `${rp.rule.v}/${rp.rule.max}`}</b></span>`);
+    if (rp.rule?.display) {
+      // 18-B 두목 규칙: 게이지 대신 지금 값 (덫·강기·혈지·외운 초식)
+      const val = { snare: rp.snares, aegis: rp.aegis, bloodAltar: rp.bloodMark, readWrist: rp.readCard ? CARDS[rp.readCard]?.name : '—' }[rp.rule.id];
+      chips.push(`<span class="st rule" title="${rp.rule.name}: ${rp.rule.desc}">${rp.rule.glyph}<b>${val ?? 0}</b></span>`);
+    }
     if (rp.ironOff > 0 && u.traits.includes('ironBody')) chips.push(`<span class="st rule" title="철포삼이 꺼졌다: 첫 일격도 제 피해 (남은 차례 ${rp.ironOff})">鐵<b>✕</b></span>`);
     const traits = [];
     if (u.evasion > 0) traits.push(`<span class="trait" title="경신술: 회피율 ${u.evasion}%">迅 ${u.evasion}%</span>`);

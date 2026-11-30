@@ -14,6 +14,7 @@
 // 지도에서 위층으로 갈수록 체력과 기세가 붙어서 나옴 (run.js 의 scaleForRow)
 
 import { applyEnemyBalance9 } from './balance-8e.js';
+import { applyBossRules } from './boss-rules.js';
 export const TRAITS = {
   ironBody: { name: '철포삼', glyph: '鐵', desc: '매 턴 처음 받는 일격의 피해가 절반' },
   venom: { name: '독수', glyph: '毒', desc: '공격이 맞을 때마다 중독 1' },
@@ -810,7 +811,8 @@ Object.assign(ENEMIES, {
   },
 });
 
-applyEnemyBalance9(ENEMIES); // BUG-075·076 귀면·백리현 수치 (balance-8e.js)
+applyEnemyBalance9(ENEMIES);
+applyBossRules(ENEMIES, RULES); // 18-B 두목 고유 규칙 (boss-rules.js) // BUG-075·076 귀면·백리현 수치 (balance-8e.js)
 
 for (const [id, e] of Object.entries(ENEMIES)) e.id = id;
 

@@ -170,8 +170,8 @@ test('데이터 검사: 응수·끊기가 가리키는 수가 실제로 있고, 
       for (const r of react ?? []) {
         const to = pattern.find((a) => a.name === r.to) ?? moves[r.to];
         assert.ok(to, `${id} 응수 대상 ${r.to}`);
-        assert.ok(!to.charge, `${id} 응수로 필살 금지`);
-        assert.ok(total(to) <= top + 6, `${id} ${r.to} ${total(to)} > ${top}+6`);
+        assert.ok(!to.charge || r.allowCharge, `${id} 응수로 필살 금지 (allowCharge 만 예외 — 조광)`);
+        if (!r.capExempt) assert.ok(total(to) <= top + 6, `${id} ${r.to} ${total(to)} > ${top}+6`);
         if (r.from) assert.ok(pattern.some((a) => a.name === r.from), `${id} from ${r.from}`);
         assert.ok(r.label && [...r.label].length <= 14, `${id} label ${r.label}`);
       }

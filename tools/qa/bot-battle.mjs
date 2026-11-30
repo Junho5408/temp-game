@@ -38,6 +38,9 @@ export function smartSkip(b, c) {
   if (lethal) return false;
   if (attack && b.enemy.status.counter > 0 && cs.type === 'attack') return true;
   const rp = rulePreview(b);
+  // 18-B 두목 규칙: 연화가 외운 초식은 다시 쓰지 않음, 덫이 깔렸으면 심법·물품부터
+  if (rp.readCard && rp.readCard === c.id && attack) return true;
+  if (rp.snares > 0 && attack && b.hand.some((x) => x.uid !== c.uid && !cardStats(x).damage && !cardStats(x).burst && !CARDS[x.id].unplayable && cardStats(x).cost <= b.player.energy)) return true;
   if (rp.reacted) return false;
   for (const r of rp.react) {
     if (!r.live || r.met || r.hint !== 'avoid') continue;

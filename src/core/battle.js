@@ -75,7 +75,7 @@ const newStatus = () => ({
   strength: 0, vulnerable: 0, weak: 0, poison: 0, evasion: 0, insight: 0, counter: 0, stun: 0, point: 0, riposte: 0, guard: 0,
   bind: 0, // (13-B) 포박: 다음 내 턴 내공 -n
 });
-const newTurnLog = () => ({ attacks: 0, hits: 0, skills: 0, cards: [], intoCounter: 0 });
+const newTurnLog = () => ({ attacks: 0, hits: 0, skills: 0, cards: [], intoCounter: 0, cardDmg: {} });
 
 // scale: 위층 적일수록 강하게 { hp: 배율, strength: 처음부터 붙은 기세 }
 // luck: false 면 빗나감·치명·허초 없음 (테스트용)
@@ -175,6 +175,13 @@ export function createBattle({
       counterOnce: false, // 반격 자세가 첫 초식 한 장에만 (쌍아)
       crackedTurn: 0,
       postTick: null, // 적 차례가 끝난 뒤 스스로 붙는 상태 (마삼 무방비)
+      // 18-B 두목 규칙
+      snares: 0, // 곽패 덫
+      aegis: 0, // 우문혁 호신강기
+      bloodMark: 0, // 위극 혈지
+      readCard: null, // 연화가 외운 카드
+      bigTurnHit: false, // 연무혁: 이번 턴 큰 피해를 이미 셈
+      riposteGauge: false, // 귀면: 이번 적 차례 반격으로 금을 이미 셈
     },
     turnLog: newTurnLog(),
     drawPile: shuffle(cards, rng),
@@ -248,6 +255,9 @@ export function startPlayerTurn(s) {
   s.enemy.turnDamage = 0;
   s.enemy.ironUsed = false;
   s.enemy.foiled = false;
+  s.enemy.bigTurnHit = false;
+  // 연화 「손목이 먼저 알아」: 지난 턴 가장 센 초식을 외움 (기본 무공·덱에 3장 이상인 것은 빼고)
+  if (ENEMIES[s.enemy.id]?.readsCards) s.enemy.readCard = bestReadable(s);
   s.turnLog = newTurnLog();
   emit(s, { type: 'turnStart', turn: s.turn });
   if (tickPoison(s, 'player')) return;
@@ -326,6 +336,7 @@ function checkReact(s, final = false) {
     e.intent = to;
     e.intentHidden = false;
     e.reactedTurn = s.turn;
+    if (to.charge) e.turnDamage = 0; // 웃음이 멎은 뒤부터 파기를 셈 (조광)
     emit(s, { type: 'react', from: from.name, to: to.name, label: r.label, text: r.text });
     return;
   }
@@ -339,6 +350,7 @@ function checkFoil(s) {
   if ((f.dmg && e.turnDamage >= f.dmg) || (f.hits && s.turnLog.hits >= f.hits)) {
     e.foiled = true;
     if (f.nextBreakAt) e.breakOverride = f.nextBreakAt;
+    if (f.resetBloodMark) e.bloodMark = 0;
     emit(s, { type: 'foil', name: f.move, text: f.text });
   }
 }
@@ -374,11 +386,39 @@ function ruleFull(s, R) {
   if (f.title) e.title = f.title;
   if (f.addMove) e.pattern = [...e.pattern, f.addMove];
   if (f.strength) addStatus(s, 'enemy', 'strength', f.strength);
-  if (f.p2StrengthDelta) e.p2Strength = (e.p2Strength ?? 0) + f.p2StrengthDelta;
+  if (f.p2StrengthDelta) {
+    // 2단계 전이면 2단계 기세를 덜 받고, 이미 2단계면 지금 기세에서 바로 뺌
+    if (e.phase2Done) addStatus(s, 'enemy', 'strength', f.p2StrengthDelta);
+    else e.p2Strength = (e.p2Strength ?? 0) + f.p2StrengthDelta;
+  }
+  if (f.forcePhase2 && !e.phase2Done && ENEMIES[e.id]?.phase2) enterPhase2(s, { noStrength: true });
   if (f.stun && e.status.stun === 0) {
     e.status.stun = 1;
     emit(s, { type: 'stun', reason: 'rule', next: s.phase === 'enemy' });
   }
+}
+
+// 18-B 연화: 지난 턴 가장 센 초식 (기본 무공·덱에 3장 이상인 것은 외우지 않음)
+function bestReadable(s) {
+  const dmg = s.turnLog?.cardDmg ?? {};
+  const all = [...s.drawPile, ...s.discard, ...s.hand, ...(s.exhausted ?? [])];
+  const count = (id) => all.filter((x) => x.id === id).length;
+  let best = null;
+  let bestV = 0;
+  for (const [id, v] of Object.entries(dmg)) {
+    if (CARDS[id]?.rarity === 'starter' || count(id) >= 3) continue;
+    if (v > bestV) { best = id; bestV = v; }
+  }
+  return best;
+}
+
+// 18-B 곽패 덫 걷기
+function clearSnares(s, n) {
+  const e = s.enemy;
+  const k = Math.min(e.snares, n);
+  if (!k) return;
+  e.snares -= k;
+  emit(s, { type: 'ruleFx', id: 'snare', text: `덫 ${k}개를 걷어 냈다 (남은 덫 ${e.snares})` });
 }
 
 // 철피 균열 (석무): 한 턴에 n 타 이상 맞으면 철포삼이 꺼짐
@@ -404,11 +444,16 @@ export function rulePreview(s) {
   });
   const f = e.foil;
   return {
-    rule: R ? { id: r.id, glyph: R.glyph, name: R.name, desc: R.desc, v: r.v, max: r.max, done: r.done, hint: R.hint ?? 'fill' } : null,
+    rule: R ? { id: r.id, glyph: R.glyph, name: R.name, desc: R.desc, v: r.v, max: r.max, done: r.done, hint: R.hint ?? 'fill', display: !!R.display } : null,
     react: reacts,
     reacted: e.reactedTurn === s.turn,
     foil: f ? { move: f.move, need: f.dmg ?? f.hits, by: f.dmg ? 'dmg' : 'hits', now: f.dmg ? e.turnDamage : s.turnLog.hits, live: e.intent?.name === f.move && e.status.stun === 0, done: e.foiled, label: f.label } : null,
     ironOff: e.ironOff,
+    // 18-B 두목 규칙의 눈에 보이는 값 (화면 칩·smart 봇)
+    snares: e.snares,
+    aegis: e.aegis,
+    bloodMark: ENEMIES[e.id]?.bloodAltar ? e.bloodMark : null,
+    readCard: e.readCard,
   };
 }
 
@@ -421,6 +466,9 @@ export function muteEnemyRules(s) {
   if (e.rule) e.rule.done = true;
   e.pending = null;
   e.breakOverride = null;
+  e.snares = 0;
+  e.aegis = 0;
+  e.readCard = null;
 }
 
 // 중독 피해. 쓰러졌으면 true
@@ -512,6 +560,13 @@ function afterEnemyHurt(s, amount) {
   checkFoil(s);
   if (e.hp <= 0) return;
   const def = ENEMIES[e.id];
+  // 연무혁 위장 균열: 1단계에서 한 턴에 큰 피해를 줄 때마다 (턴마다 한 번)
+  const R = e.rule && RULES[e.rule.id];
+  if (R?.bigTurn && s.phase === 'player' && !e.bigTurnHit && !e.phase2Done && e.turnDamage >= R.bigTurn) {
+    e.bigTurnHit = true;
+    addGauge(s, 'bigTurn');
+    if (e.hp <= 0 || e.phase2Done) return;
+  }
   if (has(e, 'berserk') && !e.berserkDone && e.hp <= e.maxHp / 2) {
     e.berserkDone = true;
     emit(s, { type: 'trait', trait: 'berserk' });
@@ -772,10 +827,23 @@ export function playCard(s, uid) {
   s.hand.splice(idx, 1);
   emit(s, { type: 'play', card: card.id, attack: !!(c.damage || c.burst) });
   s.turnLog.cards.push(card.id);
-  if (!c.damage && !c.burst) s.turnLog.skills += 1;
-  else {
+  if (!c.damage && !c.burst) {
+    s.turnLog.skills += 1;
+    // 곽패 덫: 심법·물품을 쓰면 하나 걷힘 (사파 함정은 더 — 덫 대 덫)
+    if (e.snares > 0) clearSnares(s, c.trap ? (ENEMIES[e.id]?.trapClears ?? 1) : 1);
+  } else {
     s.turnLog.attacks += 1;
     if (e.status.counter > 0) s.turnLog.intoCounter += 1;
+    // 남은 덫은 초식을 쓸 때 하나씩 밟힘
+    if (e.snares > 0 && e.hp > 0) {
+      e.snares -= 1;
+      const hurt = 5;
+      p.hp = Math.max(0, p.hp - hurt);
+      emit(s, { type: 'ruleFx', id: 'snare', text: `덫을 밟았다! (남은 덫 ${e.snares})` });
+      emit(s, { type: 'damage', target: 'player', amount: hurt, snare: true });
+      checkEnd(s);
+      if (s.phase === 'lost') return true;
+    }
   }
   if (c.goldCost) {
     s.goldGained -= c.goldCost;
@@ -815,6 +883,10 @@ export function playCard(s, uid) {
     }
     const critChance = PLAYER_CRIT + (c.crit ?? 0) + (owns(s, 'blueSteel') ? 10 : 0) + tfx(s, 'critBonus');
     let landed = 0;
+    let dealt = 0;
+    // 연화가 외운 초식을 또 쓰면 받아침: 피해 절반, 끝나고 3 되받음
+    const read = e.readCard && e.readCard === card.id;
+    if (read) emit(s, { type: 'ruleFx', id: 'read', text: '「손목이 먼저 알아」 — 연화가 받아친다' });
     for (let h = 0; h < hits && e.hp > 0; h++) {
       if (!roll(s, insight || c.sure ? 100 : playerHitChance(s, c))) {
         p.missStreak += 1;
@@ -827,11 +899,22 @@ export function playCard(s, uid) {
       let dmg = computeDamage(p, e, base);
       if (crit) dmg = Math.floor(dmg * CRIT_MULT);
       let guarded = false;
+      if (read) dmg = Math.floor(dmg / 2);
       if (has(e, 'ironBody') && !e.ironUsed && !(e.ironOff > 0) && dmg > 0) {
         e.ironUsed = true;
         dmg = Math.ceil(dmg / 2);
         guarded = true;
       }
+      if (e.aegis > 0 && dmg > 0) {
+        // 우문혁 호신강기: 초식 피해만 먼저 깎음 (마기를 쓴 초식은 강기를 두 배로 깎음 — 정마 결전)
+        const rate = c.magiSpend && ENEMIES[e.id]?.magiBreaksAegis ? 2 : 1;
+        const blocked = Math.min(dmg, Math.ceil(e.aegis / rate));
+        e.aegis = Math.max(0, e.aegis - blocked * rate);
+        dmg -= blocked;
+        guarded = true;
+        emit(s, { type: 'ruleFx', id: 'aegis', text: e.aegis > 0 ? `호신강기가 막았다 (남은 강기 ${e.aegis})` : '호신강기가 깨졌다!' });
+      }
+      dealt += dmg;
       e.hp = Math.max(0, e.hp - dmg);
       emit(s, { type: 'damage', target: 'enemy', amount: dmg, crit, guarded, hit: h, of: hits });
       s.turnLog.hits += 1;
@@ -843,6 +926,12 @@ export function playCard(s, uid) {
         p.hp = Math.min(p.maxHp, p.hp + Math.floor(dmg * (c.lifesteal + tfx(s, 'lifestealBonus'))));
         if (p.hp > before) emit(s, { type: 'heal', target: 'player', amount: p.hp - before });
       }
+    }
+    s.turnLog.cardDmg[card.id] = Math.max(s.turnLog.cardDmg[card.id] ?? 0, dealt);
+    if (read && e.hp > 0 && p.hp > 0) {
+      p.hp = Math.max(0, p.hp - 3);
+      emit(s, { type: 'damage', target: 'player', amount: 3, counter: true });
+      checkEnd(s);
     }
     if (e.hp > 0 && landed > 0) {
       if (c.vulnerable) addStatus(s, 'enemy', 'vulnerable', c.vulnerable);
@@ -887,6 +976,10 @@ export function playCard(s, uid) {
   }
   if (c.poisonKeep) s.poisonKeep = true;
   if (c.steal && e.hp > 0) {
+    if (e.aegis > 0) {
+      e.aegis = 0; // 흰 학의 전낭 — 훔치면 강기가 흩어짐
+      emit(s, { type: 'ruleFx', id: 'aegis', text: '강기의 맥을 훔쳤다 — 호신강기가 흩어진다' });
+    }
     const had = Math.max(0, e.status.strength);
     e.status.strength -= c.steal;
     emit(s, { type: 'status', target: 'enemy', kind: 'strength', amount: -c.steal });
@@ -1039,6 +1132,7 @@ export function runEnemyTurn(s) {
   const p = s.player;
   e.status.counter = 0; // 반격 자세는 적이 움직이면 풀림
   e.counterOnce = false;
+  e.riposteGauge = false;
   if (e.ironOff > 0) e.ironOff -= 1;
   let phaseShift = false;
   const wasCharge = !!e.intent?.charge;
@@ -1084,6 +1178,10 @@ function riposte(s, dodged) {
   e.hp = Math.max(0, e.hp - dmg);
   emit(s, { type: 'damage', target: 'enemy', amount: dmg, riposte: true, dodged });
   afterEnemyHurt(s, dmg);
+  if (!e.riposteGauge) {
+    e.riposteGauge = true;
+    addGauge(s, 'riposte');
+  }
   checkEnd(s);
 }
 
@@ -1111,6 +1209,14 @@ function enemyAct(s, act) {
     return;
   }
   if (act.strength) addStatus(s, 'enemy', 'strength', act.strength);
+  if (act.snares) {
+    e.snares += act.snares;
+    emit(s, { type: 'ruleFx', id: 'snare', text: `길목에 덫 ${act.snares}개 — 심법·물품으로 걷어 낼 수 있다` });
+  }
+  if (act.aegis) {
+    e.aegis = Math.max(e.aegis, act.aegis);
+    emit(s, { type: 'ruleFx', id: 'aegis', text: `호신강기 ${e.aegis} — 초식 피해를 먼저 막는다` });
+  }
   if (heal) {
     const before = e.hp;
     e.hp = Math.min(e.maxHp, e.hp + heal);
@@ -1139,7 +1245,7 @@ function enemyAct(s, act) {
       let dmg = computeDamage(atk, p, act.damage);
       if (crit) dmg = Math.floor(dmg * CRIT_MULT);
       let fullyGuarded = false;
-      if (p.status.guard > 0 && dmg > 0) {
+      if (p.status.guard > 0 && dmg > 0 && !act.pierceGuard) {
         // 호신: 이번 적 차례 동안 받는 피해를 남은 만큼 막음. 다 막으면 안 맞은 것 (BUG-055: 독·흐트러짐도 안 묻음)
         const blocked = Math.min(p.status.guard, dmg);
         p.status.guard -= blocked;
@@ -1147,7 +1253,10 @@ function enemyAct(s, act) {
         fullyGuarded = dmg === 0;
         emit(s, { type: 'guard', amount: blocked });
       }
-      if (!fullyGuarded) landed += 1;
+      if (!fullyGuarded) {
+        landed += 1;
+        if (ENEMIES[e.id]?.bloodAltar && dmg > 0) e.bloodMark += 1; // 위극 피의 제단: 내가 맞을 때마다 혈지
+      }
       p.hp = Math.max(0, p.hp - dmg);
       emit(s, { type: 'damage', target: 'player', amount: dmg, crit, hit: h, of: hits });
       riposte(s, false);
@@ -1195,6 +1304,7 @@ export function backlashOn(s, act, poison = s.enemy.status.poison) {
 
 // 적 회복량 (당철 흡독공: 내 중독 × n, 최소 m)
 export function enemyHealAmount(s, act) {
+  if (act.bloodHeal) return (act.heal ?? 0) + act.bloodHeal * (s.enemy.bloodMark ?? 0); // 피의 제단
   if (act.healPerPoison) return Math.max(act.healMin ?? 0, s.player.status.poison * act.healPerPoison);
   return act.heal ?? 0;
 }
