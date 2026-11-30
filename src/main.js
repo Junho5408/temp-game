@@ -778,7 +778,7 @@ function renderIntent() {
   if (it.strength) parts.push(`<span class="buf">勢 +${it.strength}</span>`);
   if (it.counter) parts.push(`<span class="buf">反 반격 ${it.counter}${it.counterOnce ? ' · 첫 초식만' : ''}</span>`);
   if (it.bind) parts.push(`<span class="deb">縛 내공 -${it.bind}</span>`);
-  if (it.backlash && battle.enemy.status.poison >= it.backlash) parts.push('<span class="react on">毒 역류할 판</span>');
+  if (it.backlashDamage) parts.push(`<span class="react on">毒 역류 · 회복 대신 피해 ${it.backlashDamage}, 굳음</span>`);
   if (it.selfAfter) parts.push('<span class="react seek">뒤에 무방비</span>');
   if (it.heal) parts.push(`<span class="buf">회복 ${it.heal}</span>`);
   if (it.vulnerable) parts.push(`<span class="deb">傷 ${it.vulnerable}</span>`);
@@ -809,7 +809,8 @@ function reactLines() {
   if (!rp.reacted) {
     for (const r of rp.react.filter((x) => x.live)) {
       const prog = r.key === 'hpPctLt' ? `체력 ${r.now}%` : `${Math.min(r.now, r.need)}/${r.need}`;
-      out.push(`<span class="react ${r.hint}${r.met ? ' on' : ''}" title="조건을 채우는 순간 지금 의도가 ${r.to}(으)로 바뀐다 (한 턴에 한 번)">應 ${r.label} · ${prog}</span>`);
+      const when = r.atEnd ? '턴이 끝날 때 조건이 맞으면' : '조건을 채우는 순간';
+      out.push(`<span class="react ${r.hint}${r.met ? ' on' : ''}" title="${when} 지금 의도가 ${r.to}(으)로 바뀐다 (한 턴에 한 번)">應 ${r.label} · ${prog}${r.atEnd ? ' (턴 끝)' : ''}</span>`);
     }
   }
   return out.join('');

@@ -263,7 +263,6 @@ export function startPlayerTurn(s) {
   drawCards(s, HAND_SIZE + (s.pendingDraw ?? 0));
   s.pendingDraw = 0;
   s.phase = 'player';
-  checkReact(s); // 내 상태로 거는 응수 (체력·마기 등)
 }
 
 // ── 13단계: 응수·끊기·고유 게이지 ─────────────────────────
@@ -291,19 +290,30 @@ function whenMet(s, when) {
 export function resolveMove(e, name) {
   return e.pattern.find((a) => a.name === name) ?? e.reactMoves?.[name] ?? null;
 }
+// 내 상태를 보는 조건은 턴이 끝날 때 판정 (그 턴 안에 회복·마기 소모로 피할 수 있게)
+const STATE_KEYS = new Set(['hpPctLt', 'magiGte', 'guardGte', 'evasionGte']);
+export const isStateReact = (r) => Object.keys(r.when).some((k) => STATE_KEYS.has(k));
+// 응수로 바뀐 수의 위력 상한: 원래 수보다 총피해가 REACT_CAP 넘게 크면 걸리지 않음 (capExempt 는 데이터에서 따로 정한 예외)
+export const REACT_CAP = 6;
+const totalDmg = (a) => (a?.damage ?? 0) * (a?.hits ?? 1);
 // 지금 의도에 걸 수 있는 응수들 (from 이 있으면 그 수일 때만)
 function liveReacts(s) {
   const e = s.enemy;
   if (!e.react || e.hp <= 0 || e.status.stun > 0 || e.intent?.charge) return [];
-  return e.react.filter((r) => !r.from || r.from === e.intent?.name);
+  return e.react.filter((r) => {
+    if (r.from && r.from !== e.intent?.name) return false;
+    const to = resolveMove(e, r.to);
+    if (!to || to === e.intent || to.name === e.intent?.name) return false;
+    return r.capExempt || totalDmg(to) <= totalDmg(e.intent) + REACT_CAP;
+  });
 }
-function checkReact(s) {
+function checkReact(s, final = false) {
   const e = s.enemy;
   if (s.phase !== 'player' || e.reactedTurn === s.turn) return;
   for (const r of liveReacts(s)) {
+    if (isStateReact(r) && !final) continue;
     if (!whenMet(s, r.when)) continue;
     const to = resolveMove(e, r.to);
-    if (!to || to === e.intent) continue;
     const from = e.intent;
     // replace: 그 수 "대신" (원래 수는 사라짐). 이미 한 번 밀렸던 수도 다시 밀지 않음 (끝없이 밀리지 않게)
     e.pending = r.replace || e.fromPending ? null : from;
@@ -372,7 +382,7 @@ function checkCrack(s) {
   const c = e.crack;
   if (!c || e.crackedTurn === s.turn || s.turnLog.hits < c.hits || e.hp <= 0) return;
   e.crackedTurn = s.turn;
-  e.ironOff = Math.max(e.ironOff, c.off);
+  e.ironOff = Math.max(e.ironOff, c.off + 1); // 이번 턴은 이미 첫 일격을 막았으므로, 다음 내 턴 off 번
   emit(s, { type: 'ruleFx', id: 'crack', text: c.text });
 }
 
@@ -385,7 +395,7 @@ export function rulePreview(s) {
     const live = liveReacts(s).includes(x) && e.reactedTurn !== s.turn;
     const [key, need] = Object.entries(x.when)[0] ?? [];
     const now = key === 'hpPctLt' ? Math.round(whenValue(s, key) * 100) : whenValue(s, key);
-    return { label: x.label, hint: x.hint ?? 'avoid', live, met: live && whenMet(s, x.when), key, need: key === 'hpPctLt' ? Math.round(need * 100) : need, now, from: x.from ?? null, to: x.to };
+    return { label: x.label, hint: x.hint ?? 'avoid', live, met: live && whenMet(s, x.when), atEnd: isStateReact(x), key, need: key === 'hpPctLt' ? Math.round(need * 100) : need, now, from: x.from ?? null, to: x.to };
   });
   const f = e.foil;
   return {
@@ -656,7 +666,9 @@ function discardFromHand(s, card) {
   const dmg = computeDamage(p, e, c.thrown + (owns(s, 'knifePouch') ? 3 : 0) + tfx(s, 'thrownBonus'));
   e.hp = Math.max(0, e.hp - dmg);
   emit(s, { type: 'damage', target: 'enemy', amount: dmg, thrown: true });
+  if (s.phase === 'player') s.turnLog.hits += 1; // 암기도 한 타 (독안귀 끊기·석무 균열)
   afterEnemyHurt(s, dmg);
+  checkCrack(s);
   if (e.hp > 0 && c.thrownPoison) poisonEnemy(s, c.thrownPoison);
   checkEnd(s);
 }
@@ -979,6 +991,8 @@ export function endPlayerTurn(s) {
   if (s.phase !== 'player') return true;
   // 반격 자세를 초식 없이 넘김 (무명 간파)
   if (s.enemy.status.counter > 0 && s.turnLog.attacks === 0) addGauge(s, 'counterIgnored');
+  checkReact(s, true); // 턴 끝: 내 상태(체력·마기·호신)로 거는 응수
+  if (s.phase !== 'player') return true;
   tickStatus(s.player);
   s.phase = 'enemy';
   return true;
@@ -1016,6 +1030,7 @@ export function runEnemyTurn(s) {
   let phaseShift = false;
   const wasCharge = !!e.intent?.charge;
 
+  e.poisonBefore = e.status.poison; // 만독 역류는 차례 시작의 중독이 줄기 전 값으로 (화면에 보이던 값)
   if (tickPoison(s, 'enemy')) return true;
 
   if (e.status.stun > 0) {
@@ -1070,7 +1085,7 @@ function enemyAct(s, act) {
   }
   emit(s, { type: 'enemyAct', name: act.name, charge: !!act.charge });
   const heal = enemyHealAmount(s, act);
-  if (act.backlash && heal && e.status.poison >= act.backlash) {
+  if (backlashOn(s, act, e.poisonBefore ?? e.status.poison)) {
     // 만독 역류 (당철): 몸에 독이 너무 많으면 흡독이 거꾸로 — 회복 대신 피해, 한 차례 굳음
     e.hp = Math.max(0, e.hp - heal);
     emit(s, { type: 'ruleFx', id: 'backlash', text: act.backlashText ?? '독이 역류한다' });
@@ -1128,7 +1143,7 @@ function enemyAct(s, act) {
         const before = e.hp;
         e.hp = Math.min(e.maxHp, e.hp + Math.ceil(dmg / 2));
         if (e.hp > before) emit(s, { type: 'heal', target: 'enemy', amount: e.hp - before });
-        addGauge(s, 'drain', Math.ceil(dmg / 2));
+        addGauge(s, 'drain', e.hp - before); // 실제로 회복한 양만
       }
       if (has(e, 'venom') && p.hp > 0 && !fullyGuarded) addStatus(s, 'player', 'poison', 1);
     }
@@ -1145,7 +1160,8 @@ function enemyAct(s, act) {
       // 큰 수 뒤의 틈 (마삼 돌진): 철포삼이 꺼지고 무방비, 빗나가거나 다 막히면 더 길게
       const a = act.selfAfter;
       e.ironOff = Math.max(e.ironOff, landed === 0 && a.ironOffMiss ? a.ironOffMiss : a.ironOff ?? 0);
-      if (a.status) e.postTick = { ...a.status };
+      const st = landed === 0 && a.statusMiss ? a.statusMiss : a.status;
+      if (st) e.postTick = { ...st };
       emit(s, { type: 'ruleFx', id: 'selfAfter', text: a.text });
     }
   } else if (p.hp > 0) {
@@ -1157,6 +1173,11 @@ function enemyAct(s, act) {
     addStatus(s, 'enemy', 'counter', act.counter);
     e.counterOnce = !!act.counterOnce;
   }
+}
+
+// 만독 역류가 걸리는가 (당철)
+export function backlashOn(s, act, poison = s.enemy.status.poison) {
+  return !!act.backlash && poison >= act.backlash && enemyHealAmount(s, act) > 0;
 }
 
 // 적 회복량 (당철 흡독공: 내 중독 × n, 최소 m)
@@ -1186,7 +1207,7 @@ export function intentPreview(s) {
     breakAt: breakAtOf(e, it),
     breakProgress: it.charge ? e.turnDamage : 0,
     counter: it.counter ? counterDamage(s, it.counter) : 0,
-    ...(heal ? { heal } : {}),
+    ...(heal ? (backlashOn(s, it) ? { backlashDamage: heal, heal: 0 } : { heal }) : {}),
     foiled: e.foiled,
     reacted: e.reactedTurn === s.turn, // 응수로 바뀐 수
   };

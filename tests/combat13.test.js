@@ -6,6 +6,7 @@ import {
   rulePreview, muteEnemyRules, takeEvents, useItem,
 } from '../src/core/battle.js';
 import { ENEMIES, RULES } from '../src/core/enemies.js';
+import { CARDS } from '../src/core/cards.js';
 
 // 손패를 원하는 카드로 (uid 1000~)
 function setHand(s, ids) {
@@ -201,10 +202,14 @@ function fight(id, opt = {}) {
   return s;
 }
 
-test('독안귀: 숨는 턴에 2타 → 기세 없음, 목 베기 파기 문턱 8', () => {
+test('독안귀: 숨는 턴에 4타 → 기세 없음, 목 베기 파기 문턱 8', () => {
   const s = fight('oneEye');
   setIntent(s, '그림자 숨기 · 살기를 모은다');
-  setHand(s, ['chain']); // 2타
+  s.enemy.evasion = 0;
+  setHand(s, ['chain']);
+  playAll(s);
+  assert.ok(!s.enemy.foiled, '2타로는 아직');
+  setHand(s, ['chain']); // 연계 3타
   playAll(s);
   assert.ok(s.enemy.foiled);
   nextTurn(s);
@@ -249,13 +254,22 @@ test('쌍아: 반격 자세는 첫 초식 한 장에만 8 되받음', () => {
   assert.equal(hp - s.player.hp, 8);
 });
 
-test('적편: 초식 3장째에 흡혈검으로', () => {
+test('적편: 초식 3장째에 흡혈검으로 (위력 상한: 피해 0인 마공 운기에서는 안 바뀜)', () => {
   const s = fight('redLash');
-  setIntent(s, '마공 운기');
+  setIntent(s, '혈편검');
   setHand(s, ['strike', 'strike', 'strike']);
   playAll(s);
   assert.equal(s.enemy.intent.name, '흡혈검');
-  assert.equal(s.enemy.pending.name, '마공 운기');
+  assert.equal(s.enemy.pending.name, '혈편검');
+  const t = fight('redLash');
+  setIntent(t, '마공 운기');
+  assert.ok(!rulePreview(t).react[0].live);
+  setHand(t, ['strike', 'strike', 'strike']);
+  playAll(t);
+  assert.equal(t.enemy.intent.name, '마공 운기');
+  const u = fight('redLash');
+  setIntent(u, '흡혈검');
+  assert.ok(!rulePreview(u).react[0].live, '이미 흡혈검이면 응수 줄 없음');
 });
 
 test('마삼: 돌진 뒤 철포삼이 꺼지고 무방비, 다 막으면 두 차례', () => {
@@ -267,7 +281,7 @@ test('마삼: 돌진 뒤 철포삼이 꺼지고 무방비, 다 막으면 두 차
     s.player.status.guard = guard;
     runEnemyTurn(s);
     assert.equal(s.enemy.ironOff, turns, `guard ${guard}`);
-    assert.equal(s.enemy.status.vulnerable, 1);
+    assert.equal(s.enemy.status.vulnerable, turns, '무방비도 같은 차례 수');
     s.enemy.status.vulnerable = 0;
     setHand(s, ['strike']);
     playAll(s);
@@ -277,10 +291,10 @@ test('마삼: 돌진 뒤 철포삼이 꺼지고 무방비, 다 막으면 두 차
   }
 });
 
-test('쌍도귀: 살기 개방 턴에 12 피해면 기세를 못 얻음', () => {
+test('쌍도귀: 살기 개방 턴에 18 피해면 기세를 못 얻음', () => {
   const s = fight('twinBlade');
   setIntent(s, '살기 개방');
-  setHand(s, ['strike', 'strike']);
+  setHand(s, ['strike', 'strike', 'strike']);
   playAll(s);
   assert.ok(s.enemy.foiled);
   nextTurn(s);
@@ -332,32 +346,49 @@ test('석무: 한 턴에 4타 맞으면 철포삼이 두 차례 꺼짐', () => {
   setHand(s, ['chain', 'chain']); // 2타 + (연계) 3타
   playAll(s);
   assert.ok(s.turnLog.hits >= 4);
-  assert.equal(s.enemy.ironOff, 2);
+  for (let k = 0; k < 2; k++) {
+    nextTurn(s);
+    takeEvents(s);
+    setHand(s, ['strike']);
+    playAll(s);
+    assert.equal(takeEvents(s).filter((e) => e.type === 'damage' && e.target === 'enemy').at(-1).guarded, false, `다음 ${k + 1}번째 턴`);
+  }
   nextTurn(s);
-  assert.equal(s.enemy.ironOff, 1);
+  takeEvents(s);
   setHand(s, ['strike']);
   playAll(s);
-  assert.equal(takeEvents(s).filter((e) => e.type === 'damage' && e.target === 'enemy').at(-1).guarded, false);
+  assert.equal(takeEvents(s).filter((e) => e.type === 'damage' && e.target === 'enemy').at(-1).guarded, true, '세 번째 턴엔 다시');
 });
 
-test('혈랑: 내 체력이 절반 아래면 반격 자세 대신 추격 물기 / 마교 혈랑은 마기 6', () => {
-  const s = createBattle({ enemyId: 'bloodWolf', seed: 1, luck: false, playerHp: 34 });
+test('혈랑: 턴이 끝날 때 내 체력이 절반 아래면 반격 자세 대신 추격 물기 (그 턴에 회복하면 피함) / 마교 혈랑은 마기 6', () => {
+  const s = createBattle({ enemyId: 'bloodWolf', seed: 1, luck: false, playerHp: 30 });
   setIntentBefore(s, '반격 자세');
   startPlayerTurn(s);
+  assert.equal(s.enemy.intent.name, '반격 자세', '턴 중에는 그대로');
+  assert.ok(rulePreview(s).react[0].met);
+  s.hand = [];
+  endPlayerTurn(s);
   assert.equal(s.enemy.intent.name, '추격 물기');
-  const t = createBattle({ enemyId: 'bloodWolf', seed: 1, luck: false, playerHp: 40 });
+  const t = createBattle({ enemyId: 'bloodWolf', seed: 1, luck: false, playerHp: 30 });
   setIntentBefore(t, '반격 자세');
   startPlayerTurn(t);
+  t.player.hp = 40; // 회복
+  t.hand = [];
+  endPlayerTurn(t);
   assert.equal(t.enemy.intent.name, '반격 자세');
   const d = createBattle({ enemyId: 'bloodWolfD', seed: 1, luck: false, playerHp: 20, faction: 'demonic' });
   setIntentBefore(d, '반격 자세');
   startPlayerTurn(d);
+  d.hand = [];
+  endPlayerTurn(d);
   assert.equal(d.enemy.intent.name, '반격 자세', '마교 길은 체력이 아니라 마기');
-  d.player.magi = 6;
-  setHand(d, ['strike']);
-  d.enemy.status.counter = 0;
-  playAll(d);
-  assert.equal(d.enemy.intent.name, '추격 물기');
+  const d2 = createBattle({ enemyId: 'bloodWolfD', seed: 1, luck: false, playerHp: 20, faction: 'demonic' });
+  setIntentBefore(d2, '반격 자세');
+  startPlayerTurn(d2);
+  d2.player.magi = 6;
+  d2.hand = [];
+  endPlayerTurn(d2);
+  assert.equal(d2.enemy.intent.name, '추격 물기');
 });
 function setIntentBefore(s, name) {
   const i = s.enemy.pattern.findIndex((a) => a.name === name);
@@ -386,9 +417,9 @@ test('응수가 끝없이 밀리지 않음: 대신(replace)은 원래 수를 버
   const seen = [];
   startPlayerTurn(s);
   for (let k = 0; k < 8; k++) {
-    seen.push(s.enemy.intent.name);
     s.hand = [];
     endPlayerTurn(s);
+    seen.push(s.enemy.intent.name);
     s.player.hp = 30;
     s.enemy.status.stun = 0;
     runEnemyTurn(s);
@@ -408,4 +439,37 @@ test('응수가 끝없이 밀리지 않음: 대신(replace)은 원래 수를 버
   assert.equal(t.enemy.pending, null);
   nextTurn(t);
   assert.equal(t.enemy.intent.name, '기 모으기');
+});
+
+test('당철 역류는 화면에 보이던(차례 시작 전) 독 기준: 정확히 10이면 역류', () => {
+  const t = fight('poisonKing');
+  setIntent(t, '해독 · 흡독공');
+  t.enemy.status.poison = 10;
+  t.player.status.poison = 2;
+  assert.equal(intentPreview(t).backlashDamage, 6);
+  assert.equal(intentPreview(t).heal, 0);
+  t.hand = [];
+  endPlayerTurn(t);
+  runEnemyTurn(t);
+  assert.equal(t.enemy.status.stun, 1);
+});
+
+test('천마검귀 혈미 게이지는 실제로 회복한 양만', () => {
+  const s = fight('heavenDemon');
+  setIntent(s, '천마검');
+  s.hand = [];
+  endPlayerTurn(s);
+  runEnemyTurn(s);
+  assert.equal(s.enemy.hp, s.enemy.maxHp);
+  assert.equal(s.enemy.rule.v, 0);
+});
+
+test('사파 암기도 한 타: 독안귀 숨기 끊기', () => {
+  const s = fight('oneEye', { faction: 'unorthodox' });
+  setIntent(s, '그림자 숨기 · 살기를 모은다');
+  s.enemy.evasion = 0;
+  const knife = Object.entries(CARDS).find(([, c]) => c.thrown && !c.damage)[0];
+  s.hand = [1, 2, 3, 4].map((uid) => ({ uid, id: knife, upgraded: false }));
+  endPlayerTurn(s);
+  assert.ok(s.enemy.foiled);
 });

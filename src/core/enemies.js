@@ -44,7 +44,7 @@ export const RULES = {
     fullText: '복면이 벗겨졌다 — 더는 수를 숨기지 못한다',
   },
   bloodAwaken: {
-    glyph: '血', name: '혈미 각성', max: 24, hint: 'avoid',
+    glyph: '血', name: '혈미 각성', max: 24, // 기획 20 → 24 (흡혈 한 타가 7 안팎이라 20이면 둘째 차례에 각성) hint: 'avoid',
     desc: '흡혈로 회복한 양이 24가 되면 각성해 기세 +3, 필살 「천마혈검」이 수에 들어간다',
     on: { drain: 1 },
     full: { strength: 3, addMove: { name: '천마혈검', damage: 26, charge: true, breakAt: 18 } },
@@ -111,8 +111,8 @@ export const ENEMIES = {
       { name: '그림자 숨기 · 살기를 모은다', strength: 2 },
       { name: '목 베기', damage: 15, charge: true, breakAt: 12 },
     ],
-    // 13-B 그림자 틈: 숨는 턴에 2타를 맞히면 숨기가 무산되고 다음 목 베기를 끊기 쉬워짐
-    foil: { move: '그림자 숨기 · 살기를 모은다', hits: 2, nextBreakAt: 8, label: '2타 → 숨기 무산', text: '그림자를 끌어냈다! 숨기가 무산되고, 목 베기의 파기 문턱이 8로' },
+    // 13-B 그림자 틈: 숨는 턴에 4타를 맞히면 (2타는 봇이 97% 채워 판단이 안 됨 → 4) 숨기가 무산되고 다음 목 베기를 끊기 쉬워짐
+    foil: { move: '그림자 숨기 · 살기를 모은다', hits: 4, nextBreakAt: 8, label: '4타 → 숨기 무산', text: '그림자를 끌어냈다! 숨기가 무산되고, 목 베기의 파기 문턱이 8로' },
   },
   masked: {
     name: '무명', title: '정체불명의 복면객', art: 'elite-masked', tier: 'elite',
@@ -203,8 +203,8 @@ Object.assign(ENEMIES, {
       { name: '회전 난도', damage: 4, hits: 4 },
       { name: '귀두참', damage: 24, charge: true, breakAt: 16 },
     ],
-    // 13-B 살기 끊기
-    foil: { move: '살기 개방', dmg: 12, label: '12 피해 → 무산', text: '살기를 끊었다! 쌍도귀가 기세를 얻지 못한다' },
+    // 13-B 살기 끊기 (12 는 봇이 91% 채워 판단이 안 됨 → 18)
+    foil: { move: '살기 개방', dmg: 18, label: '18 피해 → 무산', text: '살기를 끊었다! 쌍도귀가 기세를 얻지 못한다' },
   },
   poisonKing: {
     name: '당철', title: '만독수', art: 'elite-poison-king', tier: 'elite',
@@ -290,8 +290,8 @@ Object.assign(ENEMIES, {
       { name: '혈랑일섬', damage: 24, charge: true, breakAt: 16 },
       { name: '귀면 위압', damage: 10, weak: 2 },
     ],
-    // 13-B 피 냄새: 내 체력이 절반 아래면 반격 자세 대신 추격 물기
-    react: [{ from: '반격 자세', when: { hpPctLt: 0.5 }, to: '추격 물기', replace: true, label: '체력 절반↓ → 물기', hint: 'avoid', text: '피 냄새를 맡았다 — 혈랑이 반격 대신 달려든다' }],
+    // 13-B 피 냄새: 턴이 끝날 때 내 체력이 절반 아래면 반격 자세 대신 추격 물기 (위력 상한 예외 capExempt: 반격 자세는 피해 0이라)
+    react: [{ from: '반격 자세', when: { hpPctLt: 0.5 }, to: '추격 물기', replace: true, capExempt: true, label: '체력 절반↓ → 물기', hint: 'avoid', text: '피 냄새를 맡았다 — 혈랑이 반격 대신 달려든다' }],
     reactMoves: { '추격 물기': { name: '추격 물기', damage: 7, hits: 2 } },
   },
   heavenDemon: {
@@ -458,7 +458,7 @@ Object.assign(ENEMIES, {
       { name: '함성 · 기를 모은다', strength: 2 },
       { name: '휘두르기', damage: 4, hits: 3 },
       // 13-B 박힌 도끼: 돌진 뒤 도끼가 땅에 박혀 한 차례 철포삼이 꺼지고 무방비(내상 1), 빗나가거나 다 막히면 두 차례
-      { name: '돌진', damage: 18, charge: true, breakAt: 12, selfAfter: { ironOff: 1, ironOffMiss: 2, status: { vulnerable: 1 }, text: '도끼가 땅에 박혔다 — 무방비!' } },
+      { name: '돌진', damage: 18, charge: true, breakAt: 12, selfAfter: { ironOff: 1, ironOffMiss: 2, status: { vulnerable: 1 }, statusMiss: { vulnerable: 2 }, text: '도끼가 땅에 박혔다 — 무방비!' } },
     ],
   },
   gangLord: {
@@ -680,7 +680,7 @@ ENEMIES.renegadeD = { ...ENEMIES.renegade, title: '마교를 등지고 맹에 �
 ENEMIES.bloodWolfD = {
   ...ENEMIES.bloodWolf, title: '혈영대 부대주 · 교주를 거스르는 자', maxHp: Math.round(ENEMIES.bloodWolf.maxHp * 0.9),
   // 13-B 마기 냄새: 마교 길은 체력 대신 내 마기 6 이상이면
-  react: [{ from: '반격 자세', when: { magiGte: 6 }, to: '추격 물기', replace: true, label: '마기 6↑ → 물기', hint: 'avoid', text: '마기 냄새를 맡았다 — 혈랑이 반격 대신 달려든다' }],
+  react: [{ from: '반격 자세', when: { magiGte: 6 }, to: '추격 물기', replace: true, capExempt: true, label: '마기 6↑ → 물기', hint: 'avoid', text: '마기 냄새를 맡았다 — 혈랑이 반격 대신 달려든다' }],
 };
 ENEMIES.allianceElderD = { ...ENEMIES.allianceElder, clue: null, title: '무림맹 장로 · 정마 결전의 선봉', maxHp: 205 };
 
