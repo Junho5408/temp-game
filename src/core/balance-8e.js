@@ -86,6 +86,13 @@ export function applyBalance8E(CARDS) {
   });
   // BUG-100 사파 검객 몰아서 27.5 (기준 35 아래): 녹림·낭인 피해 +1 (실험 S4: 기본 36/44·smart 62.5/63)
   for (const sc of ['nokrim', 'nangin']) school(sc, (c) => { if (c.damage) c.damage += 1; });
+  // 고친 봇에서 정파 검객 63/62 (기준 55 위): 옛 지도 판 2구역 때문에 올렸던 BUG-060(남궁 검기 +1·무당 공격 예고 +2·반격 +1)을 되돌리고 화산 피해 -1 (실험 O4: 기본 57.5/50.5·smart 69/63.5)
+  school('namgung', (c) => { if (c.swordQi) c.swordQi = Math.max(1, c.swordQi - 1); });
+  school('mudang', (c) => {
+    if (c.bonusIfAttacking) c.bonusIfAttacking -= 2;
+    if (c.riposte) c.riposte -= 1;
+  });
+  school('hwasan', (c) => { if (c.damage) c.damage = Math.max(1, c.damage - 1); });
 }
 
 // QA qa-20261130-0100 · BUG-075·076 (사용자 승인 "추천안대로")

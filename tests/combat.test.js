@@ -160,8 +160,8 @@ test('연계: 이번 턴에 초식을 쓴 뒤면 추가 피해·추가 타수', 
   playCard(s, 1002); // 연계: 5 + 5
   assert.equal(s.enemy.hp, hp - 10);
   hp = s.enemy.hp;
-  playCard(s, 1003); // 연환검 4 × 3
-  assert.equal(s.enemy.hp, hp - 12);
+  playCard(s, 1003); // 연환검 3 × 3 (화산 피해 -1, qa-20261201-0041 재측정)
+  assert.equal(s.enemy.hp, hp - 9);
 });
 
 test('유성낙화: 앞서 쓴 초식마다 피해 증가', () => {

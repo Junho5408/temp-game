@@ -37,8 +37,8 @@ test('기세는 공격 피해를 늘림 (타수마다)', () => {
   forceHand(s, ['breathe', 'chain']);
   playCard(s, 1000); // 기세 +2
   const hp = s.enemy.hp;
-  playCard(s, 1001); // (4+2) x 2
-  assert.equal(s.enemy.hp, hp - 12);
+  playCard(s, 1001); // (3+2) x 2 (화산 피해 -1, qa-20261201-0041 재측정)
+  assert.equal(s.enemy.hp, hp - 10);
 });
 
 test('내상: 받는 피해 1.5배, 적 차례가 끝날 때 1 줄어듦', () => {
