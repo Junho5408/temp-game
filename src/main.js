@@ -33,9 +33,9 @@ import { WORLD_EVENTS } from './core/world-events.js';
 import {
   travel, travelOptions, trainMany, rest, openShop, APPROACHES, DETOUR_DAYS, HUNT_STRENGTH, HUNT_GOLD_MUL,
 } from './core/travel.js';
-import { STAT_INFO } from './core/stats.js';
+import { STAT_INFO, realmsCrossed } from './core/stats.js';
 import {
-  renderWorld, hideWorld, renderLearn, renderChoicePanel,
+  renderWorld, hideWorld, animateTravel, renderLearn, renderChoicePanel,
 } from './ui/world.js';
 import { startGate, startLearn, chooseLearn, GATES } from './core/gates.js';
 import { canUpgrade } from './core/cards.js';
@@ -364,7 +364,25 @@ function learnRegress() {
 }
 
 // 18-A 숨은 스승의 특별 수련 (받은 제안이든 찾아감이든)
+// 18-D 경지 돌파: 수련으로 능력치가 20·35·50 을 넘으면 징 소리·금빛 번쩍임·얻은 것 (넘었으면 true)
+function realmFlash(before) {
+  const got = realmsCrossed(before, run.stats);
+  if (!got.length) return false;
+  sfx('realm');
+  stage.classList.remove('realm-flash');
+  void stage.offsetWidth;
+  stage.classList.add('realm-flash');
+  showBanner(`境 ${got.map((g) => `${STAT_INFO[g.key].name} ${g.realm} 경지 — ${g.perk}`).join(' · ')}`, '#ffe08a', 2600);
+  return true;
+}
+
+// 길이 열려 있으면 (go 가 travel 로 넘기기 전에 연출할지)
+function canTravelTo(to) {
+  return !!travelOptions(run).find((o) => o.to === to && o.open);
+}
+
 async function doMaster(id) {
+  const before = { ...run.stats };
   const r = trainWithMaster(run, id);
   learnRegress();
   if (!r) {
@@ -374,8 +392,10 @@ async function doMaster(id) {
   saveRun();
   setScreen('story');
   await playDialogue(masterLines(id, 'done'));
-  sfx('buff');
-  showBanner(`師 ${Object.entries(r.gains).map(([k, n]) => `${STAT_INFO[k].name} +${n}`).join(' · ')} · ${r.days}일`, '#9cc4ff', 1800);
+  if (!realmFlash(before)) {
+    sfx('buff');
+    showBanner(`師 ${Object.entries(r.gains).map(([k, n]) => `${STAT_INFO[k].name} +${n}`).join(' · ')} · ${r.days}일`, '#9cc4ff', 1800);
+  }
   show();
 }
 
@@ -674,6 +694,10 @@ function toward(name) {
 }
 
 async function go(to, approach) {
+  if (canTravelTo(to)) {
+    sfx('step');
+    await animateTravel(run.place, to);
+  }
   const r = travel(run, to, { approach });
   if (!r) {
     show();
@@ -720,11 +744,14 @@ function worldHandlers() {
       go(to, 'normal');
     },
     onTrain: (id, times) => {
+      const before = { ...run.stats };
       const r = trainMany(run, id, times);
       if (!r) return;
       const t = r.train;
-      sfx('buff');
-      showBanner(`修 ${STAT_INFO[t.main].name} +${r.main}${t.sub ? ` · ${STAT_INFO[t.sub].name} +${r.sub}` : ''} · ${r.sessions * 2}일${r.knack ? ' · 요령' : ''}${r.interrupted ? ' — 수련 중에 무슨 일이' : ''}`, '#f2c14e', 1700);
+      if (!realmFlash(before)) {
+        sfx('buff');
+        showBanner(`修 ${STAT_INFO[t.main].name} +${r.main}${t.sub ? ` · ${STAT_INFO[t.sub].name} +${r.sub}` : ''} · ${r.sessions * 2}일${r.knack ? ' · 요령' : ''}${r.interrupted ? ' — 수련 중에 무슨 일이' : ''}`, '#f2c14e', 1700);
+      }
       show();
     },
     onMaster: async (id) => {

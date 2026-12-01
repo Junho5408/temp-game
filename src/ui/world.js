@@ -33,6 +33,30 @@ const RISK = { low: '낮음', mid: '보통', high: '높음' };
 const MAP = { x: 30, y: 54, w: 560, h: 466 };
 const pos = (p) => ({ x: MAP.x + (p.x / 100) * MAP.w, y: MAP.y + (p.y / 100) * MAP.h });
 
+// 18-D 길을 떠나는 연출: 지금 있는 곳에서 갈 곳으로 발자국 점이 길을 따라감 (끝나면 resolve)
+export function animateTravel(from, to) {
+  const wrap = $('map-screen')?.querySelector('.map-nodes');
+  if (!wrap || !PLACES[from] || !PLACES[to]) return Promise.resolve();
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const ms = reduce ? 120 : 700;
+  const A = pos(PLACES[from]);
+  const B = pos(PLACES[to]);
+  const dot = document.createElement('div');
+  dot.className = 'traveler';
+  dot.style.left = `${A.x}px`;
+  dot.style.top = `${A.y}px`;
+  dot.style.transition = `left ${ms}ms ease-in-out, top ${ms}ms ease-in-out`;
+  wrap.appendChild(dot);
+  $('map-screen').classList.add('wait'); // 가는 동안 다른 곳을 누르지 않게
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      dot.style.left = `${B.x}px`;
+      dot.style.top = `${B.y}px`;
+    }));
+    setTimeout(() => { dot.remove(); resolve(); }, ms + 60);
+  });
+}
+
 // handlers: { onTravel(to), onTrain(id, times), onRest({ rough, upgrade }), onShop(), onTalk(), onMaster(id), onRumor() }
 // goals: 첫 생 추천 일정 (regress.js firstLifeGoals — 화면이 meta.worldRuns 를 보고 넘김, 없으면 빈 목록)
 export function renderWorld(run, handlers, { goals = [] } = {}) {

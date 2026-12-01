@@ -238,6 +238,13 @@ const SFX = {
     noise(sfxBus, { type: 'bandpass', freq: 300, to: 6000, q: 0.6, peak: 0.25, attack: 1.2, decay: 0.6 });
     tone(sfxBus, { type: 'sine', freq: 220, to: 880, peak: 0.12, attack: 1.2, decay: 0.8 });
   },
+  step() { // 길을 떠남: 흙길 발소리 셋
+    for (let i = 0; i < 3; i++) noise(sfxBus, { type: 'lowpass', freq: 500, peak: 0.16, decay: 0.07, t: i * 0.16 });
+  },
+  realm() { // 경지 돌파: 낮은 징 위로 오음계가 한 옥타브 솟음
+    tone(sfxBus, { type: 'sine', freq: 98, peak: 0.3, attack: 0.01, decay: 2 });
+    [294, 330, 392, 440, 587, 659].forEach((f, i) => tone(sfxBus, { type: 'triangle', freq: f, t: 0.15 + i * 0.07, peak: 0.08, decay: 0.6 }));
+  },
   door() { // 문이 부서짐
     tone(sfxBus, { type: 'sine', freq: 90, to: 35, peak: 0.7, decay: 0.4 });
     noise(sfxBus, { type: 'lowpass', freq: 1800, to: 300, peak: 0.5, decay: 0.5 });

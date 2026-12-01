@@ -30,6 +30,26 @@ export function parseStats(raw) {
   return createStats(raw && typeof raw === 'object' ? raw : {});
 }
 
+// 경지를 넘을 때 얻는 것 (18-D 경지 돌파 연출 — 숫자는 statBonusFx·statPerks 와 같게)
+export const REALM_PERKS = {
+  body: { 20: '첫 턴 호신 3', 35: '첫 턴 호신 6', 50: '쉬기 회복 +20%' },
+  qi: { 20: '쉬기 피로 회복 +10', 35: '첫 심법 유지 내공 -1', 50: '내공 상한 +1' },
+  power: { 20: '치명 +5%', 35: '첫 턴 기세 +1', 50: '치명 +10%' },
+  agility: { 20: '첫 턴 경공 +1', 35: '반격 +1', 50: '회피 최대 25%' },
+  insight: { 20: '배울 때 4장 중 고름', 35: '배우기 2일', 50: '첫 턴 손패 +1' },
+};
+
+// before → after 사이에 새로 넘은 경지 [{ key, realm(20·35·50), perk }]
+export function realmsCrossed(before, after) {
+  const out = [];
+  for (const key of Object.keys(STAT_INFO)) {
+    const a = before?.[key] ?? STAT_BASE;
+    const b = after?.[key] ?? STAT_BASE;
+    for (const r of REALMS) if (a < r && b >= r) out.push({ key, realm: r, perk: REALM_PERKS[key][r] });
+  }
+  return out;
+}
+
 // 이 능력치가 넘은 경지 수 (0~3)
 export function realmOf(v) {
   return REALMS.filter((r) => v >= r).length;
