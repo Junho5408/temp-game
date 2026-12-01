@@ -5,7 +5,6 @@ import { schoolName } from '../core/schools.js';
 import { EVENTS, optionHint } from '../core/events.js';
 import { canBuy, optionKnown } from '../core/run.js';
 import { josa } from '../core/josa.js';
-import { runFloor } from '../core/meta.js';
 import {
   BAG_SIZE, CONSUMABLES, TREASURES, TREASURE_KIND,
 } from '../core/items.js';
@@ -236,7 +235,8 @@ export function renderEvent(run, { onChoose, onLeave }) {
 // ── 판의 끝 ─────────────────────────
 export function renderEnd(run, onRestart) {
   const win = run.phase === 'victory';
-  const floor = run.floor ?? runFloor(run);
+  // BUG-104: 중원 지도 판에는 층이 없음 — 지낸 날 (그날 밤이면 百日)
+  const day = Math.min(100, run.day ?? 100);
   const { body, actions } = openPanel(
     !win ? '쓰러졌다' : run.trueWin ? '진엔딩 · 백 일 뒤의 아침' : '그날 밤을 넘기다',
     !win ? '눈앞이 어두워진다…'
@@ -246,7 +246,7 @@ export function renderEnd(run, onRestart) {
   $('panel').querySelector('.panel-box').classList.add(win ? 'win' : 'lose');
   body.innerHTML = `
     <div class="end-stats">
-      <div><b>${floor}</b><span>도달한 층</span></div>
+      <div><b>${win || day >= 100 ? '百日' : `第 ${day} 日`}</b><span>${win || day >= 100 ? '그날 밤까지' : '버틴 날'}</span></div>
       <div><b>${run.battlesWon}</b><span>이긴 전투</span></div>
       <div><b>${run.deck.length}</b><span>덱 장수</span></div>
       <div><b>${run.gold}</b><span>남은 은자</span></div>

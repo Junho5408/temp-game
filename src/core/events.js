@@ -576,8 +576,8 @@ export const EVENTS = {
           run.gold += 30;
           api.addClue('request');
           const id = api.randomItem();
-          api.addItem(id);
-          return '서찰과 함께 탁자 위의 전낭까지 쓸어 담았다.\n펼쳐 본 서찰에는 혈영대 출동을 청하는 글과 흰 학 인장. 혈영대를 부른 것은 교주가 아니라 무림맹이었다.';
+          const kept = api.addItem(id); // BUG-102: 행낭이 가득하면 안내
+          return `서찰과 함께 탁자 위의 전낭과 ${josa(CONSUMABLES[id].name, '을/를')} 쓸어 담았다.${bagFull(kept, CONSUMABLES[id].name)}\n펼쳐 본 서찰에는 혈영대 출동을 청하는 글과 흰 학 인장. 혈영대를 부른 것은 교주가 아니라 무림맹이었다.`;
         },
       },
     ],

@@ -160,10 +160,13 @@ test('귀면 가면 금: 치명·파기·점혈·반격으로 다섯이면 허�
   assert.equal(s.enemy.p2Strength, -3);
 });
 
-test('백리현 짜 둔 판: 초식 4장이면 반격 자세, 턴 끝 호신 10 이상이면 흡정검(호신 무시), 먼저 채운 하나만', () => {
+test('백리현 짜 둔 판: 초식 5장이면 반격 자세, 턴 끝 호신 10 이상이면 흡정검(호신 무시), 먼저 채운 하나만', () => {
   const s = fight('baekri');
   setIntent(s, '청명검 · 일검');
   hand(s, ['strike', 'strike', 'strike', 'strike']);
+  playAll(s);
+  assert.notEqual(s.enemy.intent.name, '반격 자세', '4장으로는 안 바뀜 (BUG-099)');
+  hand(s, ['strike']);
   playAll(s);
   assert.equal(s.enemy.intent.name, '반격 자세');
   s.player.status.guard = 20;
@@ -179,4 +182,14 @@ test('백리현 짜 둔 판: 초식 4장이면 반격 자세, 턴 끝 호신 10 
   const hp = t.player.hp;
   runEnemyTurn(t);
   assert.ok(hp - t.player.hp >= 14, '호신 무시');
+});
+
+test('BUG-091: 귀면·백리현의 반격 자세는 패턴·2단계·응수 어디서든 같은 값', async () => {
+  const { ENEMIES } = await import('../src/core/enemies.js');
+  for (const id of ['gwimyeon', 'baekri']) {
+    const e = ENEMIES[id];
+    const moves = [...e.pattern, ...(e.phase2?.pattern ?? []), ...Object.values(e.reactMoves ?? {})].filter((m) => m.counter);
+    assert.ok(moves.length, id);
+    for (const m of moves) assert.equal(m.counter, 6, `${id} ${m.name}`);
+  }
 });

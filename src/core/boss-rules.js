@@ -84,12 +84,12 @@ export function applyBossRules(ENEMIES, RULES) {
   };
   ENEMIES.gwimyeon.rule = 'maskCrack';
 
-  // 백리현 (진엔딩) — 짜 둔 판: 초식 4장이면 반격 자세, 턴 끝에 호신 10 이상이면 호신을 무시하는 흡정검. 먼저 채운 하나만
+  // 백리현 (진엔딩) — 짜 둔 판: 초식 5장이면 (BUG-099: 4→5) 반격 자세, 턴 끝에 호신 10 이상이면 호신을 무시하는 흡정검. 먼저 채운 하나만
   const pierce = { name: '흡정검', damage: 14, pierceGuard: true };
-  const stance = { name: '반격 자세', counter: 10 };
+  const stance = { name: '반격 자세', counter: 6 }; // BUG-091: 패턴 쪽과 같이 6 (BUG-075 결정)
   ENEMIES.baekri.reactMoves = { 흡정검: pierce, '반격 자세': stance };
   ENEMIES.baekri.react = [
-    { when: { attacks: 4 }, to: '반격 자세', label: '초식 4장 → 반격 자세', hint: 'avoid', text: '「짜 둔 판이다」 — 백리현이 검을 거둔다 (다음 턴 반격)' },
+    { when: { attacks: 5 }, to: '반격 자세', label: '초식 5장 → 반격 자세', hint: 'avoid', text: '「짜 둔 판이다」 — 백리현이 검을 거둔다 (다음 턴 반격)' },
     { when: { guardGte: 10 }, to: '흡정검', capExempt: true, label: '호신 10↑ → 흡정검', hint: 'avoid', text: '「막을 줄 알았다」 — 호신을 꿰뚫는 흡정검' },
   ];
   move('baekri', '흡정검', 'phase2').pierceGuard = true;

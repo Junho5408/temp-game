@@ -2123,6 +2123,9 @@ export function endingScene(kind, meta = {}, run = null) {
 }
 
 // 지도 위 이름 (위쪽 막대)
+// 그날 밤 이름표 (applyZoneLook · 엔딩 다시 보기 — BUG-103)
+export const NIGHT_ZONE_NAME = '청운객잔 · 그날 밤';
+
 export function worldZoneName(placeName, day) {
   const act = day <= 41 ? '一幕' : day <= 71 ? '二幕' : '三幕';
   return `${act} · ${placeName}`;

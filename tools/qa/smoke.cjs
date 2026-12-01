@@ -534,6 +534,64 @@ async function startLife(page) {
     return `base day ${base.day}`;
   });
 
+  // qa-20261201-0041: BUG-090 키보드로 두 번 떠나지 않음 · BUG-103 엔딩 다시 보기 이름표 · BUG-104 결과 화면에 층 없음
+  await check('F18', '지도 키보드 연타(두 번 떠나지 않음) · 엔딩 다시 보기 이름표 · 결과 화면 지낸 날', page, errors, dir, async () => {
+    await page.evaluate(() => localStorage.removeItem('temp-game.run.v1'));
+    await setSave(page, META_AFTER_PROLOGUE);
+    await page.click('#flow .title-actions .btn');
+    await page.waitForTimeout(500);
+    await skipDialogue(page);
+    await page.waitForSelector('#flow .select-grid', { timeout: 8000 });
+    await page.click('#flow .panel-actions .btn');
+    await page.waitForTimeout(400);
+    await skipDialogue(page);
+    await page.waitForTimeout(500);
+    // 성도 30일 (첫 도착이 조용한 시드 3 — QA 재현 s9). 성도 이야기는 먼저 보고(seenEvents) 같은 시드로 다시
+    const toCity = async () => {
+      await page.evaluate(() => {
+        const r = JSON.parse(localStorage.getItem('temp-game.run.v1'));
+        Object.assign(r, { phase: 'place', place: 'city', day: 30, event: null, encounter: null, masterOffer: null, seed: 3, rngCount: 0, knownAmbush: [], roadsWalked: [] });
+        localStorage.setItem('temp-game.run.v1', JSON.stringify(r));
+      });
+      await page.reload();
+      await page.waitForTimeout(900);
+      await page.click('#flow .title-actions .btn');
+      await page.waitForTimeout(700);
+      for (let k = 0; k < 6 && (await page.evaluate(() => window.__game.run?.phase)) !== 'place'; k++) {
+        await skipStory(page);
+        await skipDialogue(page);
+        await page.waitForTimeout(400);
+      }
+      await skipDialogue(page);
+    };
+    await toCity();
+    await toCity();
+    const before = await page.evaluate(() => ({ phase: window.__game.run?.phase, place: window.__game.run?.place, day: window.__game.run?.day }));
+    expect(before.phase === 'place' && before.place === 'city', `성도가 아님 ${JSON.stringify(before)}`);
+    await page.waitForSelector('#map-screen:not([inert]) .place-node.available', { timeout: 5000 });
+    await page.focus('.place-node.available');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(120);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(2000);
+    const walked = await page.evaluate(() => window.__game.run?.roadsWalked ?? []);
+    expect(walked.length === 1, `연출 중 키보드로 또 떠남 ${JSON.stringify(walked)}`);
+    // 엔딩 대사 중에 나갔던 기록 → 다시 보기
+    await page.evaluate(() => localStorage.removeItem('temp-game.run.v1'));
+    await setSave(page, {
+      ...META_AFTER_PROLOGUE,
+      pendingEnding: { kind: 'normal', floor: 39, day: 100, battlesWon: 12, deck: 20, gold: 50, allies: [], mode: 'world', faction: 'orthodox', stats: null },
+    });
+    const zone = await page.textContent('#topbar .zone');
+    expect(!zone.includes('구역'), `이름표 ${zone}`);
+    await skipDialogue(page);
+    await page.waitForSelector('#panel .end-stats', { timeout: 8000 });
+    const stats = await page.textContent('#panel .end-stats');
+    expect(!stats.includes('층'), `결과 화면 ${stats}`);
+    return `${zone} · ${stats.replace(/\s+/g, ' ').trim()}`;
+  });
+
   await browser.close();
   server.close();
   const summary = { total: results.length, passed: results.filter((r) => r.ok).length, results };

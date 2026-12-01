@@ -48,6 +48,7 @@ export function animateTravel(from, to) {
   dot.style.transition = `left ${ms}ms ease-in-out, top ${ms}ms ease-in-out`;
   wrap.appendChild(dot);
   $('map-screen').classList.add('wait'); // 가는 동안 다른 곳을 누르지 않게
+  $('map-screen').inert = true; // BUG-090: 키보드(Tab·Enter)도 막음 — 다음 renderWorld 가 풂
   return new Promise((resolve) => {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       dot.style.left = `${B.x}px`;
@@ -65,8 +66,9 @@ export function renderWorld(run, handlers, { goals = [] } = {}) {
   el.classList.add('world');
   // 연타·두 번 탭으로 날을 두 번 쓰지 않게: 그린 직후 잠깐 입력을 막음 (리뷰 15)
   el.classList.add('wait');
+  el.inert = true; // BUG-090: 그린 직후 유예는 키보드에도
   clearTimeout(renderWorld.timer);
-  renderWorld.timer = setTimeout(() => el.classList.remove('wait'), 380);
+  renderWorld.timer = setTimeout(() => { el.classList.remove('wait'); el.inert = false; }, 380);
   const here = run.place;
   const opts = Object.fromEntries(travelOptions(run).map((o) => [o.to, o]));
 
@@ -90,11 +92,11 @@ export function renderWorld(run, handlers, { goals = [] } = {}) {
       <h3>${p.name} <small class="oath">${run.faction ? `${FACTION_NAMES[run.faction]} 편` : '무소속'}</small></h3>
       <p class="place-desc">${p.desc ?? ''}</p>
       <div class="place-day">第 ${run.day} 日 <small>그날 밤까지 ${daysLeft(run)}일</small></div>
-      <div class="stat-list">${statRows(run)}</div>
-      <div class="fatigue" title="피로: 수련하면 쌓이고 쉬면 풀린다. 50 이상이면 수련 효율 ×0.7">
+      <div class="stat-list">${statRows(run)}
+        <div class="fatigue" title="피로: 수련하면 쌓이고 쉬면 풀린다. 50 이상이면 수련 효율 ×0.7">
         <span>疲 피로</span><i><b style="width:${run.fatigue}%" class="${run.fatigue >= 50 ? 'high' : ''}"></b></i><em>${run.fatigue}</em>
-      </div>
-      ${goals.length ? `<div class="life-goals" title="첫 생 추천 일정 — 회귀가 거듭되면 사라진다"><b>目 이번 생에 해 볼 일</b>${goals.map((g) => `<span class="${g.done ? 'done' : g.missed ? 'missed' : ''}">${g.done ? '✓' : g.missed ? '✗' : '·'} ${g.text}</span>`).join('')}</div>` : ''}
+      </div></div>
+      ${goals.length ? `<div class="life-goals" title="첫 생 추천 일정 — 회귀가 거듭되면 사라진다"><b>目</b>${goals.map((g) => `<span class="${g.done ? 'done' : g.missed ? 'missed' : ''}">${g.done ? '✓' : g.missed ? '✗' : '·'} ${g.text}</span>`).join('')}</div>` : ''}
       <div class="place-actions"></div>
     </aside>`;
 
@@ -185,6 +187,11 @@ export function renderWorld(run, handlers, { goals = [] } = {}) {
     add(`<b>聞</b> 소문을 산다 <small>은자 ${rs.cost} · 날이 가지 않음 · 이번 생 ${Math.max(0, rs.left)}번 남음</small>`, () => handlers.onRumor(), { disabled: !rs.ok, title: rs.why ?? '아직 모르는 날짜 사건 하나를 알게 된다' });
   }
   if (canDo(run, 'talk')) add('<b>話</b> 둘러본다', () => handlers.onTalk());
+  // BUG-105: 메뉴가 넘치면 아래쪽 그늘 — 끝까지 내리면 지움
+  const side = el.querySelector('.place-side');
+  const more = () => side.classList.toggle('more', side.scrollHeight - side.scrollTop - side.clientHeight > 2);
+  side.addEventListener('scroll', more, { passive: true });
+  requestAnimationFrame(more);
 }
 
 function statRows(run) {
@@ -199,6 +206,7 @@ function statRows(run) {
 export function hideWorld() {
   const el = $('map-screen');
   el.classList.remove('world');
+  el.inert = false;
   el.hidden = true; // 17-D: 옛 hideMap 이 하던 일 (전투·기연 화면을 가리지 않게)
 }
 

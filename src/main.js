@@ -8,7 +8,7 @@ import {
 import { BAG_SIZE, CONSUMABLES, TREASURES, TREASURE_KIND } from './core/items.js';
 import { cardStats, CARDS } from './core/cards.js';
 import {
-  createMeta, parseMeta, serializeMeta, finishPrologue, startNewRun, recordRunEnd, clearPendingEnding,
+  createMeta, parseMeta, metaReadable, serializeMeta, finishPrologue, startNewRun, recordRunEnd, clearPendingEnding,
   memoryCandidates, validateLoadout, addClue, setPendingMemory, resolvePendingMemory, learnAll, addBonds,
 } from './core/meta.js';
 import { ENEMIES, TRAITS, RULES as ENEMY_RULES } from './core/enemies.js';
@@ -22,7 +22,7 @@ import {
   PROLOGUE_INTRO, PROLOGUE_AFTER_THUG, PROLOGUE_DEATH, TUTORIAL_1_HINTS, TUTORIAL_2_HINTS,
   wakeLines, deathLines, CLUES, battleIntro, battleOutro, npcIntro,
   trueBridgeLines, SPEAKERS, endingFragments, finaleLines, endingScene,
-  worldStartLines, worldNightfallLines, villageLines, worldZoneName, gateLines,
+  worldStartLines, worldNightfallLines, villageLines, worldZoneName, NIGHT_ZONE_NAME, gateLines,
   actLines, ACT_LATE_LIMIT, RAIN_DAY, RAIN_LINES, placeLines, masterLines, MASTER_DECLINE,
 } from './story/script.js';
 import {
@@ -79,13 +79,19 @@ let meta = createMeta();
 let run = null;
 let battle = null;
 let busy = false;
+let worldBusy = false; // BUG-090: 지도·장소 메뉴의 일 하나가 끝날 때까지 (길 떠나는 연출 포함) 다른 입력은 무시 — 키보드도
 let enemyActing = false; // 적이 움직이는 동안 예고 말풍선 숨김
 let battleCtx = null; // { resolve, interrupt, hints, hintStep }
 
 // ── 저장 ─────────────────────────
+let metaBroken = false; // BUG-108: 읽지 못한 회귀 기록 (원본은 .bak 에 남김)
 function loadMeta() {
   try {
     const text = window.localStorage.getItem(SAVE_KEY);
+    if (text && !metaReadable(text)) {
+      window.localStorage.setItem(`${SAVE_KEY}.bak`, text);
+      metaBroken = true;
+    }
     meta = text ? parseMeta(text) : createMeta();
   } catch {
     meta = createMeta();
@@ -156,6 +162,7 @@ function setScreen(name) {
 // ── 타이틀 ─────────────────────────
 async function replayEnding() {
   const pe = meta.pendingEnding;
+  setZone(NIGHT_ZONE_NAME); // BUG-103: run 없이 돌아도 옛 구역 이름이 남지 않게
   scene.setBackground('inn');
   setScreen('story');
   // 엔딩 다시 보기: 그 판에 함께한 이들 (12단계), 편·능력치 (17-C 편 없는 생·이번 생의 이름)
@@ -163,7 +170,7 @@ async function replayEnding() {
   await playDialogue(endingScene(pe.kind, meta, r));
   setScreen('panel');
   renderEnd({
-    phase: 'victory', trueWin: pe.kind === 'true', floor: pe.floor, battlesWon: pe.battlesWon, deck: { length: pe.deck }, gold: pe.gold,
+    phase: 'victory', trueWin: pe.kind === 'true', floor: pe.floor, day: pe.day, battlesWon: pe.battlesWon, deck: { length: pe.deck }, gold: pe.gold,
   }, showTitle);
   clearPendingEnding(meta);
   saveMeta();
@@ -312,7 +319,7 @@ function applyZoneLook() {
   // 중원 지도 판: 이름·배경은 지금 있는 곳 (길 위 습격은 숲길)
   const place = PLACES[run.place];
   const night = run.zone >= 3;
-  setZone(night ? '청운객잔 · 그날 밤' : worldZoneName(place.name, run.day));
+  setZone(night ? NIGHT_ZONE_NAME : worldZoneName(place.name, run.day));
   const bg = night ? 'inn' : run.encounter?.road ? 'forest' : place.bg ?? 'arena';
   scene.setBackground(bg);
   playMusic(night ? 'boss' : bg);
@@ -376,6 +383,24 @@ function realmFlash(before) {
   return true;
 }
 
+// BUG-090: 장소 메뉴 일은 하나씩 — 처리 중(연출·대사 포함)에 온 입력은 버림
+async function withWorldLock(fn) {
+  if (worldBusy) return;
+  worldBusy = true;
+  try {
+    await fn();
+  } finally {
+    worldBusy = false;
+  }
+}
+
+// BUG-106: 경지 배너가 떴는데 곧 대사·사건으로 넘어가면 배너를 먼저 보여 줌
+const REALM_HOLD_MS = 1300;
+function realmHold(flashed) {
+  if (!flashed || (run.phase === 'place' && !run.masterOffer)) return Promise.resolve();
+  return new Promise((r) => setTimeout(r, REALM_HOLD_MS));
+}
+
 // 길이 열려 있으면 (go 가 travel 로 넘기기 전에 연출할지)
 function canTravelTo(to) {
   return !!travelOptions(run).find((o) => o.to === to && o.open);
@@ -386,16 +411,20 @@ async function doMaster(id) {
   const r = trainWithMaster(run, id);
   learnRegress();
   if (!r) {
+    run.masterOffer = null; // BUG-107: 장소·기간이 안 맞는 제안이면 같은 패널이 되풀이되지 않게
+    saveRun();
     show();
     return;
   }
   saveRun();
   setScreen('story');
   await playDialogue(masterLines(id, 'done'));
-  if (!realmFlash(before)) {
+  const flashed = realmFlash(before);
+  if (!flashed) {
     sfx('buff');
     showBanner(`師 ${Object.entries(r.gains).map(([k, n]) => `${STAT_INFO[k].name} +${n}`).join(' · ')} · ${r.days}일`, '#9cc4ff', 1800);
   }
+  await realmHold(flashed);
   show();
 }
 
@@ -721,7 +750,12 @@ async function go(to, approach) {
   show();
 }
 
+// BUG-090: 모든 장소 메뉴 일은 withWorldLock 으로 감쌈
 function worldHandlers() {
+  return Object.fromEntries(Object.entries(worldHandlersRaw()).map(([k, fn]) => [k, (...a) => withWorldLock(() => fn(...a))]));
+}
+
+function worldHandlersRaw() {
   return {
     onTravel: async (to) => {
       const opt = travelOptions(run).find((o) => o.to === to);
@@ -736,19 +770,21 @@ function worldHandlers() {
             { html: `그대로 간다 <small>${opt.days}일 · 위험 그대로</small>` },
             { html: `매복을 노린다 <small>${opt.days}일 · 반드시 싸움 · 첫 턴 기세 +${HUNT_STRENGTH} · 은자 ×${HUNT_GOLD_MUL}</small>` },
           ],
-          onPick: (i) => go(to, APPROACHES[i]),
+          onPick: (i) => withWorldLock(() => go(to, APPROACHES[i])),
           onCancel: () => show(),
         });
         return;
       }
-      go(to, 'normal');
+      await go(to, 'normal');
     },
-    onTrain: (id, times) => {
+    onTrain: async (id, times) => {
       const before = { ...run.stats };
       const r = trainMany(run, id, times);
       if (!r) return;
       const t = r.train;
-      if (!realmFlash(before)) {
+      const flashed = realmFlash(before);
+      await realmHold(flashed);
+      if (!flashed) {
         sfx('buff');
         showBanner(`修 ${STAT_INFO[t.main].name} +${r.main}${t.sub ? ` · ${STAT_INFO[t.sub].name} +${r.sub}` : ''} · ${r.sessions * 2}일${r.knack ? ' · 요령' : ''}${r.interrupted ? ' — 수련 중에 무슨 일이' : ''}`, '#f2c14e', 1700);
       }
@@ -1740,4 +1776,5 @@ window.__game = {
   scene = await createScene($('scene'), { player: PLAYER_ART });
   requestAnimationFrame(frame);
   showTitle();
+  if (metaBroken) setTimeout(() => showBanner('회귀 기록을 읽을 수 없어 새로 시작한다 — 원본은 따로 남겨 두었다', '#ff9a9a', 3600), 400);
 })();

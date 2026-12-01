@@ -15,7 +15,7 @@ import {
 import { createRng } from './rng.js';
 import { DAY_LIMIT, nightHasCome } from './calendar.js';
 import { BOND_IDS, FINALE_EFFECT, finaleAllies } from './bonds.js';
-import { MASTER_IDS } from './regress.js';
+import { MASTER_IDS, MASTERS } from './regress.js';
 import { HUNT_STRENGTH, HUNT_GOLD_MUL } from './travel.js';
 
 export const START_GOLD = 60;
@@ -245,6 +245,7 @@ function parseWorldRun(data) {
   run.trainCount = tc;
   run.rumorsBought = Number.isInteger(run.rumorsBought) && run.rumorsBought >= 0 ? Math.min(run.rumorsBought, 2) : 0;
   if (!MASTER_IDS.includes(run.masterOffer) || run.mastersMet.includes(run.masterOffer)) run.masterOffer = null;
+  run.gold = Math.max(0, Math.floor(run.gold)); // BUG-107: 은자는 정수
   if (!run.placesSeen.includes(START_PLACE)) run.placesSeen.unshift(START_PLACE);
   run.moons = Array.isArray(run.moons) ? [...new Set(run.moons.filter((d) => [12, 41, 71].includes(d)))] : [];
   run.rainSeen = run.rainSeen === true;
@@ -275,7 +276,12 @@ function parseWorldRun(data) {
   run.trueEnding = run.trueEnding === true;
   run.trueWin = run.trueWin === true;
   if (typeof run.nemesis !== 'string') run.nemesis = null;
-  if (!Number.isInteger(run.zone) || run.zone < 0 || run.zone > ZONE_COUNT) run.zone = actOf(run.day);
+  // BUG-107: 막은 날로 다시 셈 — 그날 밤(ZONE_COUNT)은 100일이 된 뒤에만. 해 지기(nightfall)도 100일 전이면 장소로
+  if (!(run.zone === ZONE_COUNT && run.day >= DAY_LIMIT)) run.zone = actOf(run.day);
+  if (run.phase === 'nightfall' && run.day < DAY_LIMIT) run.phase = 'place';
+  // BUG-107: 스승 제안은 그 스승의 장소·기간 안에서만 (아니면 「받는다」가 아무 일도 못 함)
+  const mo = MASTERS[run.masterOffer];
+  if (mo && (mo.place !== run.place || run.day < mo.window[0] || run.day > mo.window[1])) run.masterOffer = null;
   const need = {
     battle: () => ENEMIES[run.encounter?.enemyId]
       && finiteNum(run.encounter.scale?.hp) && finiteNum(run.encounter.scale?.strength, -Infinity),

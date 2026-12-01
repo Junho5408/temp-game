@@ -41,6 +41,16 @@ export function createMeta() {
 const count = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
 const strList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
 
+// BUG-108: 저장 문자열을 기록으로 읽을 수 있는가 (깨졌거나 버전이 다르면 false — 화면은 원본을 따로 남기고 알림)
+export function metaReadable(text) {
+  try {
+    const data = JSON.parse(text);
+    return !!data && typeof data === 'object' && !Array.isArray(data) && data.version === META_VERSION;
+  } catch {
+    return false;
+  }
+}
+
 // 저장된 문자열 → 기록. 깨졌거나 버전이 다르면 새 기록, 값이 이상하면 기본값으로
 export function parseMeta(text) {
   try {
@@ -79,7 +89,7 @@ export function parseMeta(text) {
     const pe = data.pendingEnding;
     meta.pendingEnding = pe && typeof pe === 'object' && ['true', 'normal'].includes(pe.kind)
       ? {
-        kind: pe.kind, floor: count(pe.floor), battlesWon: count(pe.battlesWon), deck: count(pe.deck), gold: count(pe.gold),
+        kind: pe.kind, floor: count(pe.floor), day: Math.min(100, count(pe.day)) || 100, battlesWon: count(pe.battlesWon), deck: count(pe.deck), gold: count(pe.gold),
         allies: strList(pe.allies).filter((id) => ['sooha', 'yeonhwa', 'boki'].includes(id)),
         // 17-C: 다시 보기에도 편 없는 생 변주·이번 생의 이름이 같게
         mode: pe.mode === 'world' ? 'world' : null,
@@ -166,7 +176,7 @@ export function recordRunEnd(meta, run, { abandoned = false } = {}) {
   meta.routeStats[f] = st;
   if (run.phase === 'victory') {
     meta.pendingEnding = {
-      kind: run.trueWin ? 'true' : 'normal', floor: runFloor(run), battlesWon: run.battlesWon ?? 0, deck: run.deck?.length ?? 0, gold: run.gold ?? 0,
+      kind: run.trueWin ? 'true' : 'normal', floor: runFloor(run), day: Math.min(100, run.day ?? 100), battlesWon: run.battlesWon ?? 0, deck: run.deck?.length ?? 0, gold: run.gold ?? 0,
       allies: [...(run.allies ?? [])], // 결말 조각 다시 보기 (12단계)
       mode: run.mode === 'world' ? 'world' : null, faction: run.faction ?? null, stats: run.stats ? { ...run.stats } : null, // 17-C
     };
