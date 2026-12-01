@@ -10,6 +10,7 @@ import { canUpgrade } from './cards.js';
 import {
   trainGain, statPerks, TRAIN_DAYS, GRADE_FATIGUE,
 } from './stats.js';
+import { hasKnack, rollMaster } from './regress.js';
 
 // 길 위 사건: 길마다 한 번만 굴림 (심사: 하루마다 굴리면 먼 길에서 전투가 지나치게 잦음)
 export const ROAD_EVENT = {
@@ -39,46 +40,64 @@ export function scaleForDay(day, tier) {
 export const roadKey = (a, b) => [a, b].sort().join('|');
 const LOWER = { high: 'mid', mid: 'low', low: 'low' };
 
-// 지금 갈 수 있는 길들 [{ to, name, days, risk, open, why, known }]
+// 지금 갈 수 있는 길들 [{ to, name, days, risk, open, why, known, ambushKnown }]
 // 지난 생에 걸어 본 길은 위험이 한 단계 아래 (16단계 회귀 지식)
+// ambushKnown: 지난 생에 이 길에서 습격당했음 (18-A 「여기서 당했다」 — 떠날 때 APPROACHES 셋 중 고름)
 export function travelOptions(run) {
   if (run.mode !== 'world' || run.phase !== 'place') return [];
   return neighbors(run.place).map((to) => {
     const road = roadBetween(run.place, to);
     const { ok, why } = placeOpen(run, to, run.day + road.days);
-    const known = (run.knownRoads ?? []).includes(roadKey(run.place, to));
-    return { to, name: PLACES[to].name, days: road.days, risk: known ? LOWER[road.risk] : road.risk, open: ok, why, known };
+    const key = roadKey(run.place, to);
+    const known = (run.knownRoads ?? []).includes(key);
+    const ambushKnown = (run.knownAmbush ?? []).includes(key);
+    return { to, name: PLACES[to].name, days: road.days, risk: known ? LOWER[road.risk] : road.risk, open: ok, why, known, ambushKnown };
   });
 }
 
-// 이동: 날이 가고, 길에서 한 번 사건을 굴림. 결과 { kind: 'arrive'|'ambush'|'event'|'night', days }
-export function travel(run, to) {
+// 「여기서 당했다」 길을 떠나는 법 (18-A, DESIGN-14 길 위 사건)
+//   detour: 돌아간다 — +1일, 이번 길에 습격·기연 없음 / normal: 그대로 / hunt: 매복을 노린다 — 습격 확정, 첫 턴 기세 +2, 은자 ×1.5
+export const APPROACHES = ['detour', 'normal', 'hunt'];
+export const DETOUR_DAYS = 1;
+export const HUNT_STRENGTH = 2;
+export const HUNT_GOLD_MUL = 1.5;
+
+// 이동: 날이 가고, 길에서 한 번 사건을 굴림. 결과 { kind: 'arrive'|'ambush'|'event'|'night'|'story', days }
+// approach 는 ambushKnown 길에서만 듣고, 다른 길에서는 언제나 normal
+export function travel(run, to, { approach = 'normal' } = {}) {
   const opt = travelOptions(run).find((o) => o.to === to);
   if (!opt || !opt.open) return null;
-  run.day += opt.days;
+  const how = opt.ambushKnown && APPROACHES.includes(approach) ? approach : 'normal';
+  const days = opt.days + (how === 'detour' ? DETOUR_DAYS : 0);
+  run.day += days;
   const key = roadKey(run.place, to);
   if (!(run.roadsWalked ??= []).includes(key)) run.roadsWalked.push(key);
   run.place = to;
   run.lastTrain = null;
   run.trainStreak = 0;
-  run.fatigue = Math.max(0, run.fatigue - 5 * opt.days); // 길을 걷는 동안 조금 풀림
+  run.fatigue = Math.max(0, run.fatigue - 5 * days); // 길을 걷는 동안 조금 풀림
   toMap(run, { quiet: true }); // 닿은 곳의 이야기는 길 위 사건 뒤에
-  if (run.phase === 'nightfall') return { kind: 'night', days: opt.days };
-  const roll = run.rng();
-  const p = ROAD_EVENT[opt.risk];
-  if (roll < p.ambush) {
-    startAmbush(run, opt.risk);
-    return { kind: 'ambush', days: opt.days };
-  }
-  if (roll < p.ambush + p.event) {
-    const id = pickEvent(run, 6);
-    run.seenEvents.push(id);
-    run.event = { id, result: null };
-    run.phase = 'event';
-    return { kind: 'event', days: opt.days };
+  if (run.phase === 'nightfall') return { kind: 'night', days, approach: how };
+  if (how !== 'detour') {
+    const roll = how === 'hunt' ? 0 : run.rng();
+    const p = ROAD_EVENT[opt.risk];
+    if (roll < p.ambush) {
+      startAmbush(run, opt.risk);
+      if (how === 'hunt') run.encounter.hunt = true;
+      if (!(run.ambushRoads ??= []).includes(key)) run.ambushRoads.push(key); // 회귀 기록 meta.ambushRoads 로
+      return { kind: 'ambush', days, approach: how };
+    }
+    if (roll < p.ambush + p.event) {
+      const id = pickEvent(run, 6);
+      run.seenEvents.push(id);
+      run.event = { id, result: null };
+      run.phase = 'event';
+      return { kind: 'event', days, approach: how };
+    }
   }
   toMap(run); // 닿았다: 그곳의 이야기·날짜 사건 (17-B)
-  return { kind: run.phase === 'event' ? 'story' : 'arrive', days: opt.days };
+  if (run.phase === 'place') rollMaster(run); // 18-A 숨은 스승 (처음 생엔 우연히)
+  return { kind: run.phase === 'event' ? 'story' : 'arrive', days, approach: how };
 }
 
 // 길 위 습격
@@ -110,7 +129,8 @@ export function trainPreview(run, trainId) {
   const t = (placeOf(run)?.train ?? []).find((x) => x.id === trainId);
   if (!t) return null;
   const streak = run.lastTrain === trainId ? run.trainStreak + 1 : 1;
-  return { ...trainGain(run.stats, { grade: t.grade, main: t.main, sub: t.sub, streak, fatigue: run.fatigue }), train: t, streak };
+  const knack = hasKnack(run, trainId); // 18-A 수련 요령: 지난 생에 해 본 종목은 첫 3회 ×1.5
+  return { ...trainGain(run.stats, { grade: t.grade, main: t.main, sub: t.sub, streak, fatigue: run.fatigue, knack }), train: t, streak, knack };
 }
 
 // 수련 한 번 (2일): 능력치가 오르고 피로가 쌓임. 결과 { main, sub, train } 또는 null
@@ -122,12 +142,14 @@ export function train(run, trainId) {
   run.day += TRAIN_DAYS;
   run.lastTrain = trainId;
   run.trainStreak = pv.streak;
+  run.trainCount ??= {};
+  run.trainCount[trainId] = (run.trainCount[trainId] ?? 0) + 1; // 해 본 종목 → meta.trains (수련 요령)
   applyStat(run, t.main, pv.main);
   if (t.sub) applyStat(run, t.sub, pv.sub);
   const tired = run.fatigue;
   run.fatigue = Math.min(100, run.fatigue + (GRADE_FATIGUE[t.grade] ?? 18));
   toMap(run);
-  const result = { main: pv.main, sub: pv.sub, train: t, interrupted: false, curse: false };
+  const result = { main: pv.main, sub: pv.sub, train: t, interrupted: false, curse: false, knack: pv.knack, master: null };
   // 마교 비전 수련: 지친 몸(피로 curseRisk 이상)으로 하면 절반 확률로 입마가 덱에 (DESIGN-14)
   if (t.curseRisk && tired >= t.curseRisk && run.rng() < 0.5) {
     addCard(run, 'qiDeviation');
@@ -141,13 +163,14 @@ export function train(run, trainId) {
     run.phase = 'event';
     result.interrupted = true;
   }
+  if (run.phase === 'place') result.master = rollMaster(run); // 18-A 숨은 스승
   return result;
 }
 export const TRAIN_EVENT_CHANCE = 0.12;
 
 // 묶음 수련: 같은 수련을 times 번까지 이어서 (사건·그날 밤·상한이면 멈춤). 결과는 한 장으로 합침
 export function trainMany(run, trainId, times) {
-  const total = { main: 0, sub: 0, sessions: 0, interrupted: false, train: null };
+  const total = { main: 0, sub: 0, sessions: 0, interrupted: false, train: null, knack: 0, master: null };
   for (let i = 0; i < times; i++) {
     const r = train(run, trainId);
     if (!r) break;
@@ -155,6 +178,11 @@ export function trainMany(run, trainId, times) {
     total.sub += r.sub;
     total.sessions += 1;
     total.train = r.train;
+    if (r.knack) total.knack += 1;
+    if (r.master) {
+      total.master = r.master; // 스승을 만나면 멈춤
+      break;
+    }
     if (r.interrupted) {
       total.interrupted = true;
       break;
@@ -203,6 +231,7 @@ export function rest(run, { upgradeUid = null, rough = false } = {}) {
     startAmbush(run, 'low');
     result.ambush = true;
   }
+  if (run.phase === 'place') result.master = rollMaster(run); // 18-A 숨은 스승
   return result;
 }
 export const ROUGH_AMBUSH = 0.1;

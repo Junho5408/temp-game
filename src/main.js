@@ -23,13 +23,20 @@ import {
   wakeLines, deathLines, CLUES, battleIntro, battleOutro, npcIntro,
   trueBridgeLines, SPEAKERS, endingFragments, finaleLines, endingScene,
   worldStartLines, worldNightfallLines, villageLines, worldZoneName, gateLines,
-  actLines, ACT_LATE_LIMIT, RAIN_DAY, RAIN_LINES, placeLines,
+  actLines, ACT_LATE_LIMIT, RAIN_DAY, RAIN_LINES, placeLines, masterLines, MASTER_DECLINE,
 } from './story/script.js';
+import {
+  MASTERS, MASTER_DAYS, MASTER_GAIN, MASTER_FATIGUE, trainWithMaster, declineMaster, buyRumor, firstLifeGoals, FIRST_LIFE_RUNS,
+} from './core/regress.js';
 import { PLACES } from './core/world.js';
 import { WORLD_EVENTS } from './core/world-events.js';
-import { travel, trainMany, rest, openShop } from './core/travel.js';
+import {
+  travel, travelOptions, trainMany, rest, openShop, APPROACHES, DETOUR_DAYS, HUNT_STRENGTH, HUNT_GOLD_MUL,
+} from './core/travel.js';
 import { STAT_INFO } from './core/stats.js';
-import { renderWorld, hideWorld, renderLearn } from './ui/world.js';
+import {
+  renderWorld, hideWorld, renderLearn, renderChoicePanel,
+} from './ui/world.js';
 import { startGate, startLearn, chooseLearn, GATES } from './core/gates.js';
 import { canUpgrade } from './core/cards.js';
 import { playDialogue } from './ui/dialogue.js';
@@ -286,6 +293,8 @@ async function beginLife() {
       knownFoes: meta.foes, nemesis: foeKey(ENEMIES[meta.lastDeath]), knownDated: meta.dated,
       knownGates: meta.gates, knownRoads: meta.roads, // 16단계 회귀 지식: 넘어 본 관문·걸어 본 길
       knownPlaces: meta.places, // 17-C: 지난 생에 와 본 곳 (장소 첫 대사 first/known — 도착하면 meta.places 가 바뀌므로 스냅숏)
+      // 18-A: 해 본 수련(요령)·습격당한 길(매복 선택)·만난 숨은 스승(찾아가기)
+      knownTrains: meta.trains, knownAmbush: meta.ambushRoads, knownMasters: meta.masters,
     });
     applyZoneLook();
     startZone();
@@ -346,9 +355,34 @@ async function show() {
   }
 }
 
+// 18-A 회귀 지식: 해 본 수련 종목·습격당한 길·만난 스승을 회귀 기록에 (죽어도 남게 바로)
+function learnRegress() {
+  const a = learnAll(meta, 'trains', Object.keys(run.trainCount ?? {}));
+  const b = learnAll(meta, 'ambushRoads', run.ambushRoads);
+  const c = learnAll(meta, 'masters', run.mastersMet);
+  if (a || b || c) saveMeta();
+}
+
+// 18-A 숨은 스승의 특별 수련 (받은 제안이든 찾아감이든)
+async function doMaster(id) {
+  const r = trainWithMaster(run, id);
+  learnRegress();
+  if (!r) {
+    show();
+    return;
+  }
+  saveRun();
+  setScreen('story');
+  await playDialogue(masterLines(id, 'done'));
+  sfx('buff');
+  showBanner(`師 ${Object.entries(r.gains).map(([k, n]) => `${STAT_INFO[k].name} +${n}`).join(' · ')} · ${r.days}일`, '#9cc4ff', 1800);
+  show();
+}
+
 async function showStep() {
   closeFloating();
   collectClues();
+  learnRegress();
   saveRun();
   applyZoneLook();
   renderRunInfo();
@@ -369,8 +403,37 @@ async function showStep() {
         setScreen('story');
         await playDialogue(lines);
       }
+      if (run.masterOffer) {
+        // 18-A 처음 생: 우연히 만난 숨은 스승의 제안 (새로고침해도 다시 물음)
+        const id = run.masterOffer;
+        const m = MASTERS[id];
+        setScreen('story');
+        await playDialogue(masterLines(id, 'meet'));
+        setScreen('panel');
+        renderChoicePanel({
+          title: `${m.name}의 제안`,
+          sub: '사흘 동안 특별 수련을 받겠는가',
+          options: [
+            { html: `받는다 <small>${MASTER_DAYS}일 · ${m.stats.map((k) => `${STAT_INFO[k].name} +${MASTER_GAIN}`).join(' · ')} · 피로 +${MASTER_FATIGUE}</small>` },
+            { html: '사양한다 <small>날이 가지 않음 · 이 무렵 이곳에 있다는 것은 기억에 남는다</small>' },
+          ],
+          onPick: async (i) => {
+            if (i === 0) {
+              await doMaster(id);
+              return;
+            }
+            declineMaster(run);
+            learnRegress();
+            saveRun();
+            setScreen('story');
+            await playDialogue(MASTER_DECLINE);
+            show();
+          },
+        });
+        break;
+      }
       setScreen('map');
-      renderWorld(run, worldHandlers());
+      renderWorld(run, worldHandlers(), { goals: (meta.worldRuns ?? 0) <= FIRST_LIFE_RUNS ? firstLifeGoals(run) : [] });
       if (run.gateNotes?.length) {
         // 관문 소식 (입상·맹세·쫓겨남) — 한 번 보여 주고 비움
         const notes = run.gateNotes;
@@ -602,34 +665,80 @@ function arrivalLines() {
 }
 
 // ── 15단계 중원 지도 판: 장소에서 하는 일 ─────────────────────────
+// 길을 떠남 (approach: 18-A 「여기서 당했다」 길에서 고른 것 — 다른 길은 normal)
+// '…으로/로' (ㄹ 받침은 '로')
+function toward(name) {
+  const code = String(name).charCodeAt(name.length - 1) - 0xac00;
+  const b = code >= 0 && code <= 11171 ? code % 28 : 0;
+  return `${name}${b && b !== 8 ? '으로' : '로'}`;
+}
+
+async function go(to, approach) {
+  const r = travel(run, to, { approach });
+  if (!r) {
+    show();
+    return;
+  }
+  if (learnAll(meta, 'roads', run.roadsWalked)) saveMeta(); // 걸어 본 길 (다음 생에 위험 한 단계 아래)
+  if (r.kind === 'ambush') showBanner(r.approach === 'hunt' ? `매복을 노렸다! · 기세 +${HUNT_STRENGTH} · ${r.days}일` : `길 위 습격! · ${r.days}일`, '#ff9a7a', 1400);
+  else if (r.kind === 'event') showBanner(`길 위에서 · ${r.days}일`, '#f2c14e', 1200);
+  else if (r.kind === 'arrive' || r.kind === 'story') showBanner(`${PLACES[to].name} · ${r.days}일${r.approach === 'detour' ? ' · 돌아서 왔다' : ''}`, '#f4ead8', 1100);
+  if (r.kind === 'story') {
+    // 닿자마자 이야기가 일어나도 그 앞에 그믐·비·장소 대사 (17-C) — 배경·이름은 닿은 곳으로 먼저 (리뷰 17)
+    applyZoneLook();
+    renderRunInfo();
+    const lines = arrivalLines();
+    if (lines.length) {
+      saveRun();
+      setScreen('story');
+      await playDialogue(lines);
+    }
+  }
+  show();
+}
+
 function worldHandlers() {
   return {
     onTravel: async (to) => {
-      const r = travel(run, to);
-      if (!r) return;
-      if (learnAll(meta, 'roads', run.roadsWalked)) saveMeta(); // 걸어 본 길 (다음 생에 위험 한 단계 아래)
-      if (r.kind === 'ambush') showBanner(`길 위 습격! · ${r.days}일`, '#ff9a7a', 1400);
-      else if (r.kind === 'event') showBanner(`길 위에서 · ${r.days}일`, '#f2c14e', 1200);
-      else if (r.kind === 'arrive' || r.kind === 'story') showBanner(`${PLACES[to].name} · ${r.days}일`, '#f4ead8', 1100);
-      if (r.kind === 'story') {
-        // 닿자마자 이야기가 일어나도 그 앞에 그믐·비·장소 대사 (17-C) — 배경·이름은 닿은 곳으로 먼저 (리뷰 17)
-        applyZoneLook();
-        renderRunInfo();
-        const lines = arrivalLines();
-        if (lines.length) {
-          saveRun();
-          setScreen('story');
-          await playDialogue(lines);
-        }
+      const opt = travelOptions(run).find((o) => o.to === to);
+      if (opt?.open && opt.ambushKnown) {
+        // 18-A 「여기서 당했다」: 지난 생에 습격당한 길 — 셋 중 고름
+        setScreen('panel');
+        renderChoicePanel({
+          title: '여기서 당했다',
+          sub: `지난 생에 ${PLACES[run.place].name}에서 ${toward(PLACES[to].name)} 가는 길에서 습격을 당했다.`,
+          options: [
+            { html: `돌아간다 <small>${opt.days + DETOUR_DAYS}일 · 이번 길에는 습격도 기연도 없다</small>` },
+            { html: `그대로 간다 <small>${opt.days}일 · 위험 그대로</small>` },
+            { html: `매복을 노린다 <small>${opt.days}일 · 반드시 싸움 · 첫 턴 기세 +${HUNT_STRENGTH} · 은자 ×${HUNT_GOLD_MUL}</small>` },
+          ],
+          onPick: (i) => go(to, APPROACHES[i]),
+          onCancel: () => show(),
+        });
+        return;
       }
-      show();
+      go(to, 'normal');
     },
     onTrain: (id, times) => {
       const r = trainMany(run, id, times);
       if (!r) return;
       const t = r.train;
       sfx('buff');
-      showBanner(`修 ${STAT_INFO[t.main].name} +${r.main}${t.sub ? ` · ${STAT_INFO[t.sub].name} +${r.sub}` : ''} · ${r.sessions * 2}일${r.interrupted ? ' — 수련 중에 무슨 일이' : ''}`, '#f2c14e', 1700);
+      showBanner(`修 ${STAT_INFO[t.main].name} +${r.main}${t.sub ? ` · ${STAT_INFO[t.sub].name} +${r.sub}` : ''} · ${r.sessions * 2}일${r.knack ? ' · 요령' : ''}${r.interrupted ? ' — 수련 중에 무슨 일이' : ''}`, '#f2c14e', 1700);
+      show();
+    },
+    onMaster: async (id) => {
+      // 18-A 지난 생에 만난 스승을 찾아감 (확정)
+      setScreen('story');
+      await playDialogue(masterLines(id, 'visit'));
+      await doMaster(id);
+    },
+    onRumor: () => {
+      const r = buyRumor(run);
+      if (!r) return;
+      if (learnAll(meta, 'dated', [r.id])) saveMeta(); // 다음 생 달력에도
+      sfx('buff');
+      showBanner(`소문: ${r.from}~${r.to}일, ${r.place}에서 ${r.title}`, '#f2c14e', 2600);
       show();
     },
     onRest: ({ rough, upgrade }) => {

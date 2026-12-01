@@ -47,6 +47,10 @@ export const SPEAKERS = {
   wudangElder: { name: '현진', art: 'foe-orthodox-sword', glyph: '太' },
   namgungHeir: { name: '남궁호', art: 'foe-orthodox-sword', glyph: '帝' },
   beggarElder: { name: '취개', art: 'npc-drunk-thug', glyph: '丐' },
+  // ── 18-A 숨은 스승 (그림 없음, 한자 인장) — 당철은 poisonKing 그대로 ──
+  masterMonk: { name: '혜광', glyph: '僧' },
+  masterRonin: { name: '떠돌이 낭인', glyph: '浪' },
+  masterBeggar: { name: '거지 노인', glyph: '丐' },
   haomunBoss: { name: '쥐꼬리', art: 'foe-unorthodox-assassin', glyph: '鼠' },
   tangHeir: { name: '당소', art: 'foe-orthodox-assassin', glyph: '唐' },
   diancangSword: { name: '사마령', art: 'foe-unorthodox-sword', glyph: '風' },
@@ -1787,6 +1791,68 @@ export function villageLines(run) {
 
 // ── 관문 대사: start(처음 들어설 때) · known(지난 생에 넘어 본 관문 — 지름길 한 줄) · done(다 넘었을 때) ──
 // start·done 은 배열이거나 (meta, run) => 배열
+// 18-A 숨은 스승 (src/core/regress.js MASTERS): meet = 처음 생 우연히 만남(뒤에 받기·사양), visit = 알고 찾아감, done = 특별 수련 뒤
+export const MASTER_LINES = {
+  hyegwang: {
+    meet: [
+      narr('주막 구석에서 승복을 풀어 헤친 중 하나가 술잔을 기울인다.'),
+      { who: 'masterMonk', text: '빈승은 혜광이오. 젊은이, 뼈는 쓸 만한데 숨이 짧구려.' },
+      { who: 'masterMonk', text: '마침 심심하던 참이오. 사흘쯤 굴려 주겠소. 싫으면 말고. 빈승은 어차피 게으르니.' },
+    ],
+    visit: [
+      narr('주막 구석 그 자리. 승복을 풀어 헤친 혜광이 오늘도 술잔을 기울인다.'),
+      think('(이 무렵 이 중은 여기서 술을 마신다. 지난 생에 사흘 동안 뼈를 굴려 줬다.)'),
+      { who: 'masterMonk', text: '처음 보는 얼굴인데 빈승 술버릇을 아는 눈이오. 좋소, 굴려 드리지.' },
+    ],
+    done: [narr('사흘 내내 구르고 버티고 숨을 골랐다. 뼈마디가 단단해지고 숨이 길어졌다.')],
+  },
+  ronin: {
+    meet: [
+      narr('역참 마구간 옆, 낡은 삿갓을 쓴 낭인이 말없이 칼을 닦는다.'),
+      { who: 'masterRonin', text: '…발이 무겁군. 칼 쥔 손보다 발이 먼저 죽는다.' },
+      { who: 'masterRonin', text: '사흘. 내 칼을 받아 내면 발이 가벼워진다. 할 텐가.' },
+    ],
+    visit: [
+      narr('역참 마구간 옆. 삿갓 쓴 낭인이 그때처럼 칼을 닦고 있다.'),
+      think('(사흘 동안 저 칼을 받아 냈다. 이번엔 첫날부터 발을 먼저 뺀다.)'),
+      { who: 'masterRonin', text: '…처음부터 발이 빠르군. 누구한테 배웠나. 됐다, 시작하지.' },
+    ],
+    done: [narr('사흘 동안 칼을 받아 냈다. 팔에 힘이 붙고 발이 먼저 움직인다.')],
+  },
+  beggar: {
+    meet: [
+      narr('개방 분타 담벼락 아래, 누더기 노인이 졸다 말고 한쪽 눈을 뜬다.'),
+      { who: 'masterBeggar', text: '어허, 숨을 그렇게 쉬어서야 밥 한 술도 못 삭이겠네.' },
+      { who: 'masterBeggar', text: '마침 심심하던 참이네. 사흘 동안 숨 쉬는 법이랑 보는 법을 일러 주지.' },
+    ],
+    visit: [
+      narr('개방 분타 담벼락 아래. 누더기 노인이 같은 자리에서 졸고 있다.'),
+      think('(이 노인은 고기만두 냄새에 눈을 뜬다. 오는 길에 하나 사 왔다.)'),
+      { who: 'masterBeggar', text: '허, 고기만두를 알고 사 왔어? 거지 입맛을 아는 놈은 오랜만이네.' },
+    ],
+    done: [narr('사흘 동안 숨을 고르고 저잣거리를 지켜봤다. 단전이 따뜻하고 눈이 밝아졌다.')],
+  },
+  tangChul: {
+    meet: [
+      narr('독사방 길목의 바위 위, 검푸른 손을 한 사내가 뱀 껍질을 벗기고 있다.'),
+      { who: 'poisonKing', text: '독 냄새를 맡고도 도망을 안 가? 몸은 무른데 배짱은 쓸 만하군.' },
+      { who: 'poisonKing', text: '사흘만 내 독무 속에서 굴러 봐라. 살아남으면 몸이 기억한다.' },
+    ],
+    visit: [
+      narr('독사방 길목의 그 바위. 당철이 뱀 껍질을 벗기다 고개를 든다.'),
+      think('(사흘 동안 저 독무 속을 굴렀다. 숨을 반 박자 늦게 들이쉬면 버틴다.)'),
+      { who: 'poisonKing', text: '…독무에서 숨 고르는 법을 어디서 배웠지? 흥, 재미있군. 따라와라.' },
+    ],
+    done: [narr('사흘 동안 독무 속을 굴렀다. 몸이 가벼워지고 살갗이 독에 덜 놀란다.')],
+  },
+};
+// 우연히 만난 제안을 사양할 때
+export const MASTER_DECLINE = [think('(지금은 갈 길이 바쁘다. …이 사람이 이 무렵 여기 있다는 것만은 기억해 두자.)')];
+
+export function masterLines(id, kind) {
+  return MASTER_LINES[id]?.[kind] ?? [];
+}
+
 export const GATE_LINES = {
   tourney: {
     start: [

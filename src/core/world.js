@@ -105,7 +105,7 @@ export const PLACES = {
   haomunInn: {
     bg: 'alley', name: '하오문 객잔', short: '하오문', lean: 'unorthodox', x: 40, y: 94,
     desc: '정보를 사고파는 뒷골목 객잔. 흑도 맹주의 눈도장이 있어야 문을 연다.',
-    facilities: ['rest', 'train', 'shop'], restCost: 5,
+    facilities: ['rest', 'train', 'shop', 'rumor'], restCost: 5, // rumor: 하오문 소문 (18-A regress.js)
     train: [{ id: 'rooftop', name: '지붕 타기', main: 'agility', sub: 'insight', grade: 'mid' }],
   },
   snakePass: {

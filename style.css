@@ -1326,3 +1326,12 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
 #map-screen.world.wait .place-act, #map-screen.world.wait .place-node { pointer-events: none; }
 .place-node.dated { border-color: #f2c14e; color: #ffe7a8; }
 .place-node.dated:disabled small { color: #f2c14e; }
+/* 18-A 회귀 다듬기: 첫 생 추천 일정 · 수련 요령 · 숨은 스승 · 당했던 길 */
+.life-goals { margin-top: 8px; padding: 5px 8px; border: 1px dashed var(--brass-dim); font-size: 11px; color: #d8c79c; display: flex; flex-direction: column; gap: 1px; }
+.life-goals b { font-family: var(--serif); color: #f1dfb2; font-size: 12px; }
+.life-goals .done { color: #9fe0a0; }
+.life-goals .missed { color: #8c8276; text-decoration: line-through; }
+.place-act em.knack { font-style: normal; font-size: 10px; padding: 0 4px; margin-left: 4px; border: 1px solid #f2c14e; color: #f2c14e; vertical-align: 1px; }
+.place-act.master { border-color: #9cc4ff; }
+.place-node.ambushed small { color: #ff9a7a; }
+.choice-panel .event-options { width: 420px; max-width: 100%; }

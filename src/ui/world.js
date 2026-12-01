@@ -14,6 +14,9 @@ import {
 import { schoolName } from '../core/schools.js';
 import { WORLD_EVENTS } from '../core/world-events.js';
 import { EVENTS } from '../core/events.js';
+import {
+  masterVisits, MASTERS, rumorState, MASTER_DAYS, MASTER_GAIN,
+} from '../core/regress.js';
 
 // 회귀 지식 (17-B 달력): 지난 생에 본 날짜 사건은 그 장소에 금색 緣과 날짜로 — 아직 창이 지나지 않은 것만
 function knownDatedAt(run, placeId) {
@@ -30,8 +33,9 @@ const RISK = { low: '낮음', mid: '보통', high: '높음' };
 const MAP = { x: 30, y: 54, w: 560, h: 466 };
 const pos = (p) => ({ x: MAP.x + (p.x / 100) * MAP.w, y: MAP.y + (p.y / 100) * MAP.h });
 
-// handlers: { onTravel(to), onTrain(id, times), onRest({ rough, upgrade }), onShop(), onTalk() }
-export function renderWorld(run, handlers) {
+// handlers: { onTravel(to), onTrain(id, times), onRest({ rough, upgrade }), onShop(), onTalk(), onMaster(id), onRumor() }
+// goals: 첫 생 추천 일정 (regress.js firstLifeGoals — 화면이 meta.worldRuns 를 보고 넘김, 없으면 빈 목록)
+export function renderWorld(run, handlers, { goals = [] } = {}) {
   const el = $('map-screen');
   el.hidden = false;
   el.classList.add('world');
@@ -66,6 +70,7 @@ export function renderWorld(run, handlers) {
       <div class="fatigue" title="피로: 수련하면 쌓이고 쉬면 풀린다. 50 이상이면 수련 효율 ×0.7">
         <span>疲 피로</span><i><b style="width:${run.fatigue}%" class="${run.fatigue >= 50 ? 'high' : ''}"></b></i><em>${run.fatigue}</em>
       </div>
+      ${goals.length ? `<div class="life-goals" title="첫 생 추천 일정 — 회귀가 거듭되면 사라진다"><b>目 이번 생에 해 볼 일</b>${goals.map((g) => `<span class="${g.done ? 'done' : g.missed ? 'missed' : ''}">${g.done ? '✓' : g.missed ? '✗' : '·'} ${g.text}</span>`).join('')}</div>` : ''}
       <div class="place-actions"></div>
     </aside>`;
 
@@ -81,9 +86,10 @@ export function renderWorld(run, handlers) {
     b.style.top = `${at.y}px`;
     const dated = knownDatedAt(run, id);
     if (dated.length) b.classList.add('dated');
-    b.innerHTML = `<span>${dated.length ? '緣 ' : ''}${pl.short ?? pl.name}</span>${o?.open ? `<small>${o.days}일 · 위험 ${RISK[o.risk]}</small>` : dated.length ? `<small>${dated.map((e) => `${e.dated[0]}~${e.dated[1]}일`).join(' · ')}</small>` : ''}`;
+    if (o?.ambushKnown) b.classList.add('ambushed');
+    b.innerHTML = `<span>${dated.length ? '緣 ' : ''}${pl.short ?? pl.name}</span>${o?.open ? `<small>${o.days}일 · 위험 ${RISK[o.risk]}${o.ambushKnown ? ' · 伏' : ''}</small>` : dated.length ? `<small>${dated.map((e) => `${e.dated[0]}~${e.dated[1]}일`).join(' · ')}</small>` : ''}`;
     b.title = id === here ? `${pl.name} (지금 있는 곳)`
-      : o ? (o.open ? `${pl.name}로 · ${o.days}일 · 길 위험 ${RISK[o.risk]}` : `${pl.name} · ${o.why}`)
+      : o ? (o.open ? `${pl.name}로 · ${o.days}일 · 길 위험 ${RISK[o.risk]}${o.ambushKnown ? ' · 지난 생에 이 길에서 당했다' : ''}` : `${pl.name} · ${o.why}`)
         : `${pl.name}${placeOpen(run, id).ok ? '' : ` · ${placeOpen(run, id).why}`}`;
     if (dated.length) b.title += ` · 지난 생에 본 일: ${dated.map((e) => `${e.title}(${e.dated[0]}~${e.dated[1]}일)`).join(', ')}`;
     b.disabled = !o?.open;
@@ -110,8 +116,9 @@ export function renderWorld(run, handlers) {
     for (const t of p.train ?? []) {
       const pv = trainPreview(run, t.id);
       const gain = `${STAT_INFO[t.main].name} +${pv.main}${t.sub ? ` · ${STAT_INFO[t.sub].name} +${pv.sub}` : ''}`;
-      const tip = `${GRADE_NAME[t.grade]}급 수련 · 2일 · ${pv.capped ? '이곳에서는 더 배울 것이 없다' : gain}${pv.streak >= 3 ? ' (같은 수련을 이어 해서 효율이 떨어졌다)' : ''}`;
-      add(`<b>修</b> ${t.name} <small>${pv.capped ? '더 배울 것이 없다' : `${gain} · 2일`}</small>`, () => handlers.onTrain(t.id, 1), { disabled: pv.capped, title: tip });
+      const knack = pv.knack && !pv.capped;
+      const tip = `${GRADE_NAME[t.grade]}급 수련 · 2일 · ${pv.capped ? '이곳에서는 더 배울 것이 없다' : gain}${pv.streak >= 3 ? ' (같은 수련을 이어 해서 효율이 떨어졌다)' : ''}${knack ? ` · 요령: 지난 생에 해 본 수련 (이번 생 처음 ${3 - (run.trainCount?.[t.id] ?? 0)}번 더 ×1.5)` : ''}`;
+      add(`<b>修</b> ${t.name}${knack ? ' <em class="knack">요령</em>' : ''} <small>${pv.capped ? '더 배울 것이 없다' : `${gain} · 2일`}</small>`, () => handlers.onTrain(t.id, 1), { disabled: pv.capped, title: tip });
       if (!pv.capped) add('<small>×3</small>', () => handlers.onTrain(t.id, 3), { title: `${t.name}을 세 번 이어서 (사건이 끼면 멈춤)`, cls: 'mini' });
     }
   }
@@ -141,7 +148,18 @@ export function renderWorld(run, handlers) {
     add(`<b>學</b> ${name} 배우기 <small>${learnDays(run)}일${fee ? ` · 입문 사례 ${fee}냥` : ''} · 무공 하나를 골라 익힘</small>`,
       () => handlers.onLearn(sch), { disabled: run.gold < fee, title: run.gold < fee ? `입문 사례 ${fee}냥이 모자라다` : `${name}의 무공을 배운다` });
   }
+  // 18-A 숨은 스승: 지난 생에 만난 스승이 이 무렵 이곳에 있음
+  for (const id of masterVisits(run)) {
+    const m = MASTERS[id];
+    const gain = m.stats.map((k) => `${STAT_INFO[k].name} +${MASTER_GAIN}`).join(' · ');
+    add(`<b>師</b> 스승을 찾아간다 <small>${m.name} · ${MASTER_DAYS}일 · ${gain}</small>`, () => handlers.onMaster(id), { cls: 'master', title: `지난 생에 만난 ${m.name}. 이 무렵 이곳에 있다 (${m.window[0]}~${m.window[1]}일)` });
+  }
   if (canDo(run, 'shop')) add('<b>店</b> 객잔·시전 <small>날이 가지 않음</small>', () => handlers.onShop());
+  // 18-A 하오문 소문: 아직 모르는 날짜 사건 하나 (날이 가지 않음, 생마다 두 번)
+  if (canDo(run, 'rumor')) {
+    const rs = rumorState(run);
+    add(`<b>聞</b> 소문을 산다 <small>은자 ${rs.cost} · 날이 가지 않음 · 이번 생 ${Math.max(0, rs.left)}번 남음</small>`, () => handlers.onRumor(), { disabled: !rs.ok, title: rs.why ?? '아직 모르는 날짜 사건 하나를 알게 된다' });
+  }
   if (canDo(run, 'talk')) add('<b>話</b> 둘러본다', () => handlers.onTalk());
 }
 
@@ -185,4 +203,36 @@ export function renderLearn(run, onChoose, cardFace) {
   skip.textContent = '익히지 않는다';
   skip.addEventListener('click', () => onChoose(null));
   panel.querySelector('.panel-actions').appendChild(skip);
+}
+
+// 18-A 작은 고르기 패널 (「여기서 당했다」 길 떠나기·스승의 제안): options [{ html, title, disabled }] → onPick(i), 닫기 → onCancel
+export function renderChoicePanel({ title, sub = '', options, onPick, onCancel = null, cancelText = '그만둔다' }) {
+  const panel = $('panel');
+  panel.hidden = false;
+  panel.innerHTML = `
+    <div class="panel-box choice-panel">
+      <h2>${title}</h2>
+      ${sub ? `<p class="panel-sub">${sub}</p>` : ''}
+      <div class="event-options"></div>
+      <div class="panel-actions"></div>
+    </div>`;
+  const body = panel.querySelector('.event-options');
+  options.forEach((o, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn option';
+    b.innerHTML = o.html;
+    b.disabled = !!o.disabled;
+    if (o.title) b.title = o.title;
+    b.addEventListener('click', () => onPick(i));
+    body.appendChild(b);
+  });
+  if (onCancel) {
+    const c = document.createElement('button');
+    c.type = 'button';
+    c.className = 'btn ghost';
+    c.textContent = cancelText;
+    c.addEventListener('click', () => onCancel());
+    panel.querySelector('.panel-actions').appendChild(c);
+  }
 }

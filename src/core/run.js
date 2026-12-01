@@ -15,6 +15,8 @@ import {
 import { createRng } from './rng.js';
 import { DAY_LIMIT, nightHasCome } from './calendar.js';
 import { BOND_IDS, FINALE_EFFECT, finaleAllies } from './bonds.js';
+import { MASTER_IDS } from './regress.js';
+import { HUNT_STRENGTH, HUNT_GOLD_MUL } from './travel.js';
 
 export const START_GOLD = 60;
 export const REST_HEAL_RATIO = 0.3;
@@ -51,12 +53,18 @@ export const SNOW_LOTUS_HEAL = 6;
 // 17-D: 판은 중원 지도 판 하나 (옛 3구역 지도 판은 지움). faction 을 주면 이미 그 편에 맹세한 것으로 (테스트·회귀 편의)
 export function createRun({
   seed = 1, extraCards = [], faction = null, cls = 'sword', knownClues = [], knownFoes = [], nemesis = null, knownDated = [],
-  knownGates = [], knownRoads = [], knownPlaces = [],
+  knownGates = [], knownRoads = [], knownPlaces = [], knownTrains = [], knownAmbush = [], knownMasters = [],
 } = {}) {
   const run = createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis, knownDated, knownGates, knownRoads, knownPlaces });
+  // 18-A 회귀 다듬기: 해 본 수련 종목(수련 요령)·습격당한 길(매복 선택)·만나 본 숨은 스승
+  run.knownTrains = strings(knownTrains);
+  run.knownAmbush = strings(knownAmbush);
+  run.knownMasters = strings(knownMasters).filter((id) => MASTER_IDS.includes(id));
   if (FACTION_IDS.includes(faction)) run.faction = faction;
   return run;
 }
+
+const strings = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string'))] : []);
 
 // 15단계 중원 지도 판: 무소속 떠돌이로 운봉 여인숙에서 1일. 시작 덱은 무소속 기본 무공(옛 정파 기본)
 function createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis, knownDated, knownGates = [], knownRoads = [], knownPlaces = [] }) {
@@ -99,6 +107,14 @@ function createWorldRun({ seed, extraCards, cls, knownClues, knownFoes, nemesis,
     moons: [], // 본 그믐 장면 (12·41·71일)
     rainSeen: false, // 98~99일 비 대사를 봤는지
     gateJustDone: null, // 방금 다 넘은 관문 (화면이 done 대사를 보여 주고 비움)
+    knownTrains: [], // 18-A 지난 생에 해 본 수련 종목 (첫 3회 ×1.5)
+    trainCount: {}, // 이번 생 종목별 수련 횟수
+    knownAmbush: [], // 지난 생에 습격당한 길 (「여기서 당했다」)
+    ambushRoads: [], // 이번 생에 습격당한 길
+    rumorsBought: 0, // 하오문 소문 (생마다 두 번까지)
+    knownMasters: [], // 지난 생에 만난 숨은 스승 (찾아가기)
+    mastersMet: [], // 이번 생에 만난 스승 (스승마다 한 번)
+    masterOffer: null, // 우연히 만난 스승의 제안 (화면이 받기·사양을 물음)
     learned: [], // 배운 류파 (16단계)
     learn: null, // 배우기 후보 { school, cards, fee }
     phase: 'place',
@@ -209,13 +225,24 @@ function parseWorldRun(data) {
   if (!FACTION_IDS.includes(run.faction)) run.faction = null;
   const classes = ROUTES.orthodox.classes ?? {};
   if (typeof run.cls !== 'string' || !Object.hasOwn(classes, run.cls)) run.cls = 'sword';
-  for (const key of ['bag', 'treasures', 'cluesFound', 'seenEvents', 'knownClues', 'knownFoes', 'knownDated', 'gates', 'learned', 'gatesDone', 'gateNotes', 'invites', 'knownGates', 'knownRoads', 'roadsWalked', 'knownPlaces', 'placesSeen']) {
+  for (const key of ['bag', 'treasures', 'cluesFound', 'seenEvents', 'knownClues', 'knownFoes', 'knownDated', 'gates', 'learned', 'gatesDone', 'gateNotes', 'invites', 'knownGates', 'knownRoads', 'roadsWalked', 'knownPlaces', 'placesSeen', 'knownTrains', 'knownAmbush', 'ambushRoads', 'knownMasters', 'mastersMet']) {
     run[key] = Array.isArray(run[key]) ? run[key].filter((x) => typeof x === 'string') : [];
   }
   run.gates = run.gates.filter((id) => Object.hasOwn(PLACES, id));
   run.gatesDone = run.gatesDone.filter((id) => Object.hasOwn(GATES, id));
   run.knownPlaces = run.knownPlaces.filter((id) => Object.hasOwn(PLACES, id));
   run.placesSeen = run.placesSeen.filter((id) => Object.hasOwn(PLACES, id));
+  // 18-A 회귀 다듬기
+  for (const key of ['knownTrains', 'knownAmbush', 'ambushRoads', 'knownMasters', 'mastersMet']) run[key] = [...new Set(run[key])];
+  run.knownMasters = run.knownMasters.filter((id) => MASTER_IDS.includes(id));
+  run.mastersMet = run.mastersMet.filter((id) => MASTER_IDS.includes(id));
+  const tc = {};
+  for (const [id, n] of Object.entries(run.trainCount && typeof run.trainCount === 'object' && !Array.isArray(run.trainCount) ? run.trainCount : {})) {
+    if (Number.isInteger(n) && n > 0) tc[id] = n;
+  }
+  run.trainCount = tc;
+  run.rumorsBought = Number.isInteger(run.rumorsBought) && run.rumorsBought >= 0 ? Math.min(run.rumorsBought, 2) : 0;
+  if (!MASTER_IDS.includes(run.masterOffer) || run.mastersMet.includes(run.masterOffer)) run.masterOffer = null;
   if (!run.placesSeen.includes(START_PLACE)) run.placesSeen.unshift(START_PLACE);
   run.moons = Array.isArray(run.moons) ? [...new Set(run.moons.filter((d) => [12, 41, 71].includes(d)))] : [];
   run.rainSeen = run.rainSeen === true;
@@ -440,11 +467,16 @@ export function magiDeck(run) {
 
 // 능력치 효과 + 피로 60 이상에서 습격당하면 첫 턴 내공 -1 (DESIGN-14 길 위 사건)
 export const TIRED_FATIGUE = 60;
+// 18-A 「매복을 노린다」(encounter.hunt): 첫 턴 기세 +HUNT_STRENGTH
 export function encounterFx(run) {
   const fx = statBonusFx(run.stats);
-  if (!(run.encounter?.road && (run.fatigue ?? 0) >= TIRED_FATIGUE)) return fx;
+  const tired = run.encounter?.road && (run.fatigue ?? 0) >= TIRED_FATIGUE;
+  const hunt = run.encounter?.road && run.encounter?.hunt;
+  if (!tired && !hunt) return fx;
   const out = { ...(fx ?? {}) };
-  out.startStatus = { ...(out.startStatus ?? {}), energy: (out.startStatus?.energy ?? 0) - 1 };
+  out.startStatus = { ...(out.startStatus ?? {}) };
+  if (tired) out.startStatus.energy = (out.startStatus.energy ?? 0) - 1;
+  if (hunt) out.startStatus.strength = (out.startStatus.strength ?? 0) + HUNT_STRENGTH;
   return out;
 }
 
@@ -500,6 +532,7 @@ export function finishBattle(run, battle) {
   if (clue && !run.cluesFound.includes(clue)) run.cluesFound.push(clue);
   const gate = run.mode === 'world' ? run.encounter.gate : null;
   const gateStep = run.encounter.gateStep;
+  const hunt = !!run.encounter.hunt;
   run.encounter = null;
   if (gate) advanceGate(run, gate, gateStep); // 관문 한 칸을 넘음 (16단계)
   if (final) {
@@ -515,7 +548,8 @@ export function finishBattle(run, battle) {
     run.phase = 'victory';
     return;
   }
-  const gold = randInt(run.rng, GOLD_REWARD[tier]);
+  const base = randInt(run.rng, GOLD_REWARD[tier]);
+  const gold = hunt ? Math.round(base * HUNT_GOLD_MUL) : base; // 18-A 매복을 노려 이긴 싸움
   run.gold += gold;
   if (tier === 'boss') {
     // 중원 지도 판의 두목(관문 — 16단계): 보물 셋 중 하나(두목 보물 하나 포함) → 무공

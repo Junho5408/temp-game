@@ -192,6 +192,11 @@ for (const id of Object.keys(S.GATE_LINES)) {
   world += `지난 생에 넘어 봄\n${lines(`관문 ${id} 시작(앎)`, S.gateLines(id, metaAll, known))}`;
   world += `다 넘음 (단서 없음 / 모두)\n${lines(`관문 ${id} 끝`, S.gateLines(id, metaNone, fresh, 'done'))}${lines(`관문 ${id} 끝(단서)`, S.gateLines(id, metaAll, fresh, 'done'))}\n`;
 }
+world += '## 숨은 스승 (18-A: 처음 만남 / 찾아감 / 수련 뒤)\n';
+for (const id of Object.keys(S.MASTER_LINES)) {
+  world += `### ${id}\n${lines(`스승 ${id} 만남`, S.masterLines(id, 'meet'))}${lines(`스승 ${id} 찾아감`, S.masterLines(id, 'visit'))}${lines(`스승 ${id} 수련 뒤`, S.masterLines(id, 'done'))}\n`;
+}
+world += `### 사양\n${lines('스승 사양', S.MASTER_DECLINE)}\n`;
 world += '## 관문 전투 전 (관문 갈래)\n';
 for (const [enemyId, gate] of [['twinBlade', 'banditJoin'], ['nokrimRival', 'banditJoin'], ['gangLord', 'gangBoss'], ['rivalProdigy', 'cultTrial']]) {
   const run = createRun({ seed: 1 });

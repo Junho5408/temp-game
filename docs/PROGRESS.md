@@ -530,3 +530,20 @@
   - 넣지 않은 것: 복이 국수 지게 날짜 창, 마철 전용 적(주막 결투는 지금 「흑도 판에 끼어든 낭인」) — 초안이 선택으로 남김
   - 함께: main.js 에 남아 있던 옛 지도 갈래(쓰이지 않던 case 'map') 지움
 - 리뷰(관점 3개 → 반박 검증): 확인된 9건 모두 고침 — 높음 1: 독사방 길목은 청운 마을(10~22일)로만 이어져 넘거나 쫓겨나면 독곡·당가와 함께 100일까지 갇혔음 → 흑도–독사방 길 (DESIGN-14 대로). 남궁–점창 길(초청장으로 점창), 그림을 빌려 쓰는 시험 고수는 회귀 지식을 따로(knowKey), 관문을 막 넘은 대사가 그곳 이야기보다 먼저(startPlaceStory), 이야기로 바로 닿을 때 배경·그믐·장소 대사 순서, 기록 화면의 「최고 0구역 돌파」, 그림 미리보기 도구(옛 지도), 봇 결과의 oath 키 겹침
+
+## 2026-12-01 · 18-A 회귀 다듬기 (DESIGN-14 「회귀가 남기는 것」「길 위 사건」)
+- 새 규칙 파일 src/core/regress.js (숨은 스승·하오문 소문·첫 생 추천 일정·수련 요령 판정). 매복 선택은 travel.js travel(run, to, { approach })
+- 수련 요령: 해 본 종목 id → meta.trains (run.trainCount 의 키). 다음 생 createRun knownTrains → 그 종목 첫 3회(run.trainCount[id] < 3) trainGain knack ×1.5. 장소 메뉴 수련 단추에 「요령」
+  - 결정: 3회·×1.5 (DESIGN-14 처음 값). 연속 보정·피로 보정과 곱함 (요령은 「처음 몇 번」만이라 연속 감쇠를 없애지 않음)
+- 「여기서 당했다」: 길 위 습격(이동 중 굴림)을 당한 길 → run.ambushRoads → meta.ambushRoads. 다음 생 knownAmbush → travelOptions.ambushKnown(지도 「伏」), 그 길을 누르면 셋 중: 돌아간다(+1일, 길 위 습격·기연 굴림 없음 — 닿은 곳 이야기는 그대로) / 그대로 간다 / 매복을 노린다(습격 확정, encounter.hunt → 첫 턴 기세 +2, 그 전투 은자 ×1.5)
+  - 결정: 노숙 밤 습격은 길이 아니므로 남기지 않음. approach 는 당했던 길에서만 듣고 다른 길은 언제나 보통
+- 하오문 소문: 하오문 객잔 시설 'rumor' — 은자 20, 날이 가지 않음, 생마다 2번. 아직 모르는·아직 안 본·창이 안 지난 날짜 사건 중 가장 이른 것(맹세 전이면 편 조건 사건도 — 아직 그 편에 설 수 있으므로, 맹세 뒤엔 내 편 것만) → run.knownDated·meta.dated, 배너 「소문: N~M일, 장소에서 제목」
+  - 결정: 고르는 순서는 무작위 대신 가장 이른 창 (돈을 낸 만큼 당장 쓸모 있는 정보)
+- 숨은 스승 넷: 혜광(산길 주막 20~40일, 근골+내력)·떠돌이 낭인(서쪽 역참 30~60, 완력+신법)·거지 노인(개방 분타 10~50, 내력+오성)·당철(독사방 길목 40~70, 신법+근골). 특별 수련 3일·두 능력치 각 +6(상한 70)·피로 +20
+  - 처음 생: 그곳에서 수련·쉬기·이동해 닿기를 마칠 때 창 안이면 25% → run.masterOffer(저장됨, 새로고침해도 다시 물음) → 대사(script.js MASTER_LINES meet) → 받기/사양. 묶음 수련은 만나면 멈춤
+  - 만난 스승(사양해도)은 run.mastersMet → meta.masters. 다음 생 knownMasters → 그 장소·창 안에서 「師 스승을 찾아간다」(확정, 우연한 굴림은 없음). 한 생에 스승마다 한 번
+  - 결정: 새 화자 masterMonk(혜광)·masterRonin(떠돌이 낭인)·masterBeggar(거지 노인)는 그림 없이 한자 인장. 당철은 기존 poisonKing. fallenMonk·ronin(마철)·juno 는 쓰지 않음. 스승은 값을 받지 않으므로 대사에도 술값·만두값을 받는 말은 넣지 않음
+  - 결정: 숨은 무공(DESIGN-14 의 다른 보상)은 이번에 넣지 않음 — 특별 수련만
+- 첫 생 추천 일정: meta.worldRuns ≤ 3 이면 장소 메뉴 위 「目 이번 생에 해 볼 일」 — 15일까지 근골 20 · 비무대회 출전(14~22일) · 45일까지 맹세 · 61~90일 전선 (regress.js firstLifeGoals: done ✓ / 기한 지남 ✗)
+- 저장: parseWorldRun 이 knownTrains·knownAmbush·ambushRoads·knownMasters·mastersMet(문자열·중복 제거·없는 스승 버림)·trainCount(양의 정수만)·rumorsBought(0~2)·masterOffer(없는 스승·이미 만난 스승이면 null) 바로잡음. meta 는 trains·ambushRoads·masters 빈 목록 기본 (META_VERSION 1 그대로)
+- 테스트 tests/regress18.test.js 18개. npm test 319 통과, smoke 17/17, story dump 오류 0 (숨은 스승 대사도 대본에)

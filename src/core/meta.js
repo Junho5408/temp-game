@@ -32,6 +32,9 @@ export function createMeta() {
     gates: [], // 넘어 본 관문 (16단계 — 다음 생 지름길)
     places: [], // 가 본 장소 (16단계)
     roads: [], // 걸어 본 길 'a|b' (16단계 — 다음 생 위험 한 단계 아래)
+    trains: [], // 해 본 수련 종목 id (18-A 수련 요령 — 다음 생 첫 3회 ×1.5)
+    ambushRoads: [], // 습격당한 길 'a|b' (18-A 「여기서 당했다」 매복 선택)
+    masters: [], // 만난 숨은 스승 id (18-A — 다음 생엔 찾아가기)
   };
 }
 
@@ -60,6 +63,10 @@ export function parseMeta(text) {
     meta.gates = strList(data.gates);
     meta.places = strList(data.places);
     meta.roads = strList(data.roads);
+    // 18-A: 새 항목은 없으면 빈 목록 (META_VERSION 1 그대로)
+    meta.trains = [...new Set(strList(data.trains))];
+    meta.ambushRoads = [...new Set(strList(data.ambushRoads))];
+    meta.masters = [...new Set(strList(data.masters))];
     meta.bonds = { sooha: 0, yeonhwa: 0, boki: 0 };
     for (const k of Object.keys(meta.bonds)) meta.bonds[k] = Math.min(99, count(data.bonds?.[k]));
     meta.met = {};
