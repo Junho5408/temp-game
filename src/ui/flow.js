@@ -90,6 +90,7 @@ export function renderRecord(meta, onBack) {
   const knownClues = meta.clues.filter((id) => Object.hasOwn(CLUES, id));
   el.innerHTML = `
     <div class="panel-box record">
+      <div class="record-top"></div>
       <h2>회귀의 기록</h2>
       <div class="end-stats">
         <div><b>${meta.runs}</b><span>살아 본 생</span></div>
@@ -123,6 +124,8 @@ export function renderRecord(meta, onBack) {
   if (meta.memories.length === 0) grid.outerHTML = '<p class="panel-sub">아직 없다. 죽음은 아무것도 남기지 않았다.</p>';
   for (const id of meta.memories) grid.appendChild(cardFace({ id }));
   el.querySelector('.panel-actions').appendChild(btn('돌아가기', onBack, 'ghost'));
+  // 기록이 길어지면(엔딩·인연·단서) 아래 단추가 화면 밖 — 위에도 늘 보이는 돌아가기 (스크롤해도 따라옴)
+  el.querySelector('.record-top').appendChild(btn('← 돌아가기', onBack, 'ghost record-back'));
 }
 
 // ── 세력 · 계열 선택 + 들고 갈 기억 ─────────────────────────

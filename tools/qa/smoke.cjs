@@ -352,8 +352,28 @@ async function startLife(page) {
     expect(end.phase === 'victory', `승리 아님: ${end.phase}`);
     expect(end.clears.final === 1, `기록: ${JSON.stringify(end.clears)}`);
     expect(end.save === null, '엔딩 뒤에도 판 저장이 남음');
+    // 일반 엔딩도 회귀 — 이번 생에 익힌 무공 하나를 기억 (덱에 새 무공이 있으면)
+    const cand = await page.evaluate(() => {
+      const r = window.__game.run;
+      return { pending: window.__game.meta.pendingMemory, learned: r.deck.filter((c) => !['strike', 'defend'].includes(c.id)).length };
+    });
+    await skipDialogue(page);
+    await page.waitForSelector('#panel .panel-actions .btn', { timeout: 8000 });
+    if (cand.pending?.length) {
+      const label = await page.textContent('#panel .panel-actions .btn');
+      expect(label.includes('기억'), `결과 단추 ${label}`);
+      await page.click('#panel .panel-actions .btn');
+      await page.waitForSelector('#flow .panel-box.memory .card', { timeout: 8000 });
+      const pick = await page.getAttribute('#flow .panel-box.memory .card', 'data-card').catch(() => null);
+      await page.click('#flow .panel-box.memory .card');
+      await page.waitForTimeout(3500);
+      const m = await page.evaluate(() => ({ memories: window.__game.meta.memories, pending: window.__game.meta.pendingMemory }));
+      expect(m.pending === null && m.memories.length >= 1, `기억 ${JSON.stringify(m)} ${pick}`);
+      return `일반 엔딩 뒤 기억 ${m.memories.join(',')}`;
+    }
     await page.click('#panel .panel-actions .btn');
     await page.waitForTimeout(500);
+    return `덱에 새 무공 없음 (${JSON.stringify(cand)})`;
   });
 
   await check('F13', '죽음 → 무공 기억 → 회귀 → 선택 화면에 기억이 보임', page, errors, dir, async () => {

@@ -177,7 +177,7 @@ async function replayEnding() {
   setScreen('panel');
   renderEnd({
     phase: 'victory', trueWin: pe.kind === 'true', floor: pe.floor, day: pe.day, battlesWon: pe.battlesWon, deck: { length: pe.deck }, gold: pe.gold,
-  }, showTitle);
+  }, showTitle, { regress: pe.kind !== 'true' && !!meta.pendingMemory });
   clearPendingEnding(meta);
   saveMeta();
 }
@@ -194,14 +194,14 @@ function showTitle() {
   scene.reset();
   scene.setBackground(meta.prologueDone ? 'arena' : 'inn');
   setScreen('title');
-  if (meta.pendingMemory) {
-    // 쓰러진 뒤 기억을 고르기 전에 나갔던 경우
-    pickMemoryAndRegress();
+  if (meta.pendingEnding) {
+    // 엔딩 대사 중에 나갔던 경우: 엔딩을 다시 보여 줌 (BUG-030). 일반 엔딩이면 그 뒤 기억 고르기로
+    replayEnding();
     return;
   }
-  if (meta.pendingEnding) {
-    // 엔딩 대사 중에 나갔던 경우: 엔딩을 다시 보여 줌 (BUG-030)
-    replayEnding();
+  if (meta.pendingMemory) {
+    // 쓰러진 뒤·일반 엔딩 뒤 기억을 고르기 전에 나갔던 경우
+    pickMemoryAndRegress();
     return;
   }
   const saved = meta.prologueDone ? loadRun() : null;
@@ -583,6 +583,8 @@ async function showStep() {
           clearRun();
           recordRunEnd(meta, run);
           learnAll(meta, 'endings', endingIds(run)); // 모은 결말 (12단계)
+          // 일반 엔딩도 다시 백 일 전으로 — 이번 생의 무공 하나를 기억 (진엔딩은 회귀가 끝나므로 없음)
+          if (!run.trueWin) setPendingMemory(meta, memoryCandidates(run));
           saveMeta();
           run.recorded = true;
         }
@@ -681,10 +683,11 @@ async function showStep() {
       if (!run.recorded) {
         clearRun();
         recordRunEnd(meta, run);
+        if (!run.trueWin) setPendingMemory(meta, memoryCandidates(run));
         saveMeta();
       }
       setScreen('panel');
-      renderEnd(run, showTitle);
+      renderEnd(run, showTitle, { regress: !run.trueWin && !!meta.pendingMemory });
       clearPendingEnding(meta); // 결과 화면까지 봤음 (BUG-030)
       saveMeta();
       break;

@@ -233,7 +233,8 @@ export function renderEvent(run, { onChoose, onLeave }) {
 }
 
 // ── 판의 끝 ─────────────────────────
-export function renderEnd(run, onRestart) {
+// regress: 일반 엔딩 — 다시 백 일 전으로, 단추가 기억 고르기로 이어짐
+export function renderEnd(run, onRestart, { regress = false } = {}) {
   const win = run.phase === 'victory';
   // BUG-104: 중원 지도 판에는 층이 없음 — 지낸 날 (그날 밤이면 百日)
   const day = Math.min(100, run.day ?? 100);
@@ -251,7 +252,7 @@ export function renderEnd(run, onRestart) {
       <div><b>${run.deck.length}</b><span>덱 장수</span></div>
       <div><b>${run.gold}</b><span>남은 은자</span></div>
     </div>`;
-  actions.appendChild(button('처음 화면으로', onRestart));
+  actions.appendChild(button(regress ? '눈을 감는다 — 기억할 무공 고르기' : '처음 화면으로', onRestart));
 }
 
 // ── 덱 보기 ─────────────────────────

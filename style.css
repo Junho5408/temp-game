@@ -1358,3 +1358,9 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
 .place-side .fatigue { grid-template-columns: 50px 1fr 34px; gap: 4px; margin: 1px 0; }
 .place-side h3 { font-size: 20px; }
 .place-side .life-goals { flex-direction: row; flex-wrap: wrap; column-gap: 8px; row-gap: 0; margin-top: 5px; padding: 3px 7px; }
+
+/* 기록 화면: 길어지면 패널 안에서 스크롤, 맨 위 돌아가기는 늘 보이게 */
+.panel-box.record { overflow-y: auto; overscroll-behavior: contain; }
+.panel-box.record > * { flex-shrink: 0; }
+.panel-box.record .record-top { position: sticky; top: -22px; align-self: stretch; display: flex; justify-content: flex-start; margin: -10px 0 -24px; z-index: 2; pointer-events: none; }
+.panel-box.record .record-back { pointer-events: auto; padding: 4px 12px; font-size: 13px; background: rgba(18, 19, 24, .92); }
