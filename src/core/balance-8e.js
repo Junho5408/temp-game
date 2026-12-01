@@ -79,6 +79,13 @@ export function applyBalance8E(CARDS) {
     c.trap = { ...c.trap, damage: (c.trap.damage ?? 1) + 2 };
   });
   CARDS.uSnareNet.upgrade.trap.damage = 5;
+  // 고친 봇 재측정 (qa-20261201-0041 후속): 위 네 장만으로는 사파 권사 기본 73~77·smart 77~87 — BUG-059 의 흑호권 피해 +1·약화 보너스 +1 을 되돌림 (실험 E2: 기본 43/54·smart 60/70)
+  school('heukho', (c) => {
+    if (c.dirtyBonus) c.dirtyBonus = Math.max(0, c.dirtyBonus - 1);
+    if (c.damage) c.damage = Math.max(1, c.damage - 1);
+  });
+  // BUG-100 사파 검객 몰아서 27.5 (기준 35 아래): 녹림·낭인 피해 +1 (실험 S4: 기본 36/44·smart 62.5/63)
+  for (const sc of ['nokrim', 'nangin']) school(sc, (c) => { if (c.damage) c.damage += 1; });
 }
 
 // QA qa-20261130-0100 · BUG-075·076 (사용자 승인 "추천안대로")

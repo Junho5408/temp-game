@@ -1267,9 +1267,12 @@ export function finaleLines(meta = {}, { allies = finaleAllies(meta), giftKept =
   if (has('boki')) {
     after((l) => l.who === 'me' && l.text.startsWith('…그래. 이번엔'), [
       { who: 'narr', text: '국수를 내려놓던 복이가, 그릇 밑으로 무언가를 슬쩍 밀어 넣었다.' },
-      giftKept
+      // giftKept: 행낭에 들어간 금창약 수 (옛 저장의 true 는 다 들어간 것)
+      giftKept === true || giftKept >= 2
         ? { who: 'boki', text: '(소곤) 부엌에서 몰래 챙긴 금창약 두 개예요. 비밀이에요! 오늘따라 주인 어른 얼굴이 무서워서요. …손님 얼굴도요.' }
-        : { who: 'boki', text: '(소곤) 금창약인데… 어, 짐이 꽉 찼네요? 그럼 국수라도 많이 드세요!' },
+        : giftKept === 1
+          ? { who: 'boki', text: '(소곤) 금창약 두 개 챙겼는데… 하나밖에 안 들어가네요? 나머지는 제가 잘 갖고 있을게요!' }
+          : { who: 'boki', text: '(소곤) 금창약인데… 어, 짐이 꽉 찼네요? 그럼 국수라도 많이 드세요!' },
     ]);
   }
   // 진소하·연화: 귀면이 "둘 다 벤다" 한 뒤 (순서: 진소하 → 연화)

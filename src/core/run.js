@@ -638,7 +638,7 @@ function startNight(run, meta) {
     const fx = FINALE_EFFECT[id];
     if (fx.bossHp) run.encounter.scale.hp *= fx.bossHp;
     if (fx.phase2Strength) run.encounter.p2Strength = (run.encounter.p2Strength ?? 0) + fx.phase2Strength;
-    if (fx.items) run.bokiGift = fx.items.map((it) => addItem(run, it)).some(Boolean); // 하나도 못 넣으면(행낭 가득) false — 대사가 달라짐
+    if (fx.items) run.bokiGift = fx.items.map((it) => addItem(run, it)).filter(Boolean).length; // 행낭에 들어간 수 (0·1·2) — 대사가 달라짐 (리뷰: 하나만 들어가도 「두 개」라 하던 것)
   }
   run.phase = 'battle';
 }

@@ -81,9 +81,11 @@ function settle(run) {
       autoBattle(b, { smart: SMART });
       if (b.phase !== 'won' && b.phase !== 'lost') b.phase = 'lost';
       const wasGate = !!run.encounter?.gate;
+      const notes = run.gateNotes?.length ?? 0;
       finishBattle(run, b);
       stats.battles += 1;
-      if (wasGate && run.phase === 'place' && run.hp === 1) stats.expels += 1;
+      // 쫓겨남: 관문에서 진 뒤 쫓겨남 소식이 붙음 (BUG-094 뒤로 체력은 1 이 아님)
+      if (wasGate && b.phase === 'lost' && run.phase !== 'defeat' && (run.gateNotes?.length ?? 0) > notes) stats.expels += 1;
     } else if (run.phase === 'treasure') chooseTreasure(run, run.treasureChoice.length ? 0 : null);
     else if (run.phase === 'reward') {
       const cards = run.reward.cards;
@@ -147,7 +149,7 @@ function oneDay(run) {
         const st = toRest(run);
         if (st) return travel(run, st);
       }
-      if (weak(run) && rested(run)) return true;
+      if (weak(run) && (rested(run) || rest(run, { rough: run.gold < 30 }))) return true; // 리뷰: 55~60% 에서 쉬지 않고 오가던 것
       if (run.place !== g.place) {
         const step = nextStep(run, g.place);
         if (step) return travel(run, step);
@@ -219,7 +221,7 @@ for (let seed = 1; seed <= N; seed++) {
   for (let i = 0; i < 400 && run.phase !== 'defeat' && run.phase !== 'victory'; i++) {
     if (run.phase === 'place') {
       trail.push({ day: run.day, place: run.place, sum: STAT_KEYS.reduce((a, k) => a + run.stats[k], 0) });
-      const back = trail.filter((t) => t.day >= run.day - 10);
+      const back = trail.filter((t) => t.day >= run.day - 13); // 날이 1·2·3일씩 가므로 넉넉히 잡고 10일 넘게 걸쳤는지 봄
       const hops = back.filter((t, k) => k && t.place !== back[k - 1].place).length; // 오간 횟수 (비무대회·관문 연전은 한곳이라 제외)
       if (!pingPong && !run.faction && hops >= 4 && run.day - back[0].day >= 10 && new Set(back.map((t) => t.place)).size === 2 && back[0].sum === back.at(-1).sum) pingPong = true;
     }

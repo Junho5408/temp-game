@@ -89,8 +89,12 @@ function loadMeta() {
   try {
     const text = window.localStorage.getItem(SAVE_KEY);
     if (text && !metaReadable(text)) {
-      window.localStorage.setItem(`${SAVE_KEY}.bak`, text);
-      metaBroken = true;
+      metaBroken = true; // 백업이 실패해도 알림은 (리뷰)
+      try {
+        window.localStorage.setItem(`${SAVE_KEY}.bak`, text);
+      } catch {
+        // 저장 공간이 모자라면 백업은 못 남김
+      }
     }
     meta = text ? parseMeta(text) : createMeta();
   } catch {
@@ -156,6 +160,8 @@ function setZone(text) {
 
 function setScreen(name) {
   stage.dataset.screen = name;
+  // BUG-090 (리뷰): 지도 위에 패널·대사가 떠 있는 동안 뒤의 지도는 키보드로도 못 건드림
+  if (name !== 'map') $('map-screen').inert = true;
   if (name !== 'battle') $('turn-label').textContent = '';
 }
 
@@ -396,8 +402,9 @@ async function withWorldLock(fn) {
 
 // BUG-106: 경지 배너가 떴는데 곧 대사·사건으로 넘어가면 배너를 먼저 보여 줌
 const REALM_HOLD_MS = 1300;
+// (리뷰: 장소로 돌아와도 그믐·비 대사가 바로 나올 수 있어 늘 기다림 — 그동안 입력은 worldBusy 로 막힘)
 function realmHold(flashed) {
-  if (!flashed || (run.phase === 'place' && !run.masterOffer)) return Promise.resolve();
+  if (!flashed) return Promise.resolve();
   return new Promise((r) => setTimeout(r, REALM_HOLD_MS));
 }
 
@@ -522,7 +529,7 @@ async function showStep() {
       const b = startEncounter(run);
       // 그날 밤 귀면 앞: 인연이 함께하는 조각 (12단계 finaleLines)
       const intro = enemyId === 'gwimyeon' && run.encounter.final
-        ? finaleLines(meta, { allies: run.allies ?? [], giftKept: run.bokiGift !== false })
+        ? finaleLines(meta, { allies: run.allies ?? [], giftKept: run.bokiGift === undefined ? true : run.bokiGift })
         : battleIntro(enemyId, known, meta, run);
       if (enemyId === 'gwimyeon' && (run.allies ?? []).includes('sooha') && !meta.met?.soohaNamed) {
         // 그날 밤 함께 싸우며 이름을 밝혔음 (12단계)

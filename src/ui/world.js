@@ -68,7 +68,10 @@ export function renderWorld(run, handlers, { goals = [] } = {}) {
   el.classList.add('wait');
   el.inert = true; // BUG-090: 그린 직후 유예는 키보드에도
   clearTimeout(renderWorld.timer);
-  renderWorld.timer = setTimeout(() => { el.classList.remove('wait'); el.inert = false; }, 380);
+  renderWorld.timer = setTimeout(() => {
+    el.classList.remove('wait');
+    if ($('stage').dataset.screen === 'map') el.inert = false; // 그새 패널·대사로 바뀌었으면 막아 둠
+  }, 380);
   const here = run.place;
   const opts = Object.fromEntries(travelOptions(run).map((o) => [o.to, o]));
 

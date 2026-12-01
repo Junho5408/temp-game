@@ -95,8 +95,10 @@ test('BUG-095·097: 흑호권 조정·함정 피해 +2 값', async () => {
   assert.equal(CARDS.uAlleyBoss.power.riposte, 1);
   assert.equal(CARDS.uAlleyBoss.upgrade.power.riposte, 2);
   assert.equal(CARDS.uStreetKing.power.riposte, 1);
-  assert.deepEqual([CARDS.uTigerDance.damage, CARDS.uTigerDance.upgrade.damage], [3, 4]);
-  assert.deepEqual([CARDS.uTigerLeap.damage, CARDS.uTigerLeap.upgrade.damage], [2, 3]);
+  // 흑호권은 재측정 뒤 류파 전체 피해 -1 까지 (BUG-059 되돌림)
+  assert.deepEqual([CARDS.uTigerDance.damage, CARDS.uTigerDance.upgrade.damage], [2, 3]);
+  assert.deepEqual([CARDS.uTigerLeap.damage, CARDS.uTigerLeap.upgrade.damage], [1, 2]);
+  assert.equal(CARDS.uFlurry.dirtyBonus, 1);
   assert.deepEqual([CARDS.uTripWire.trap.damage, CARDS.uTripWire.upgrade.trap.damage], [7, 9]);
   assert.deepEqual([CARDS.uSnareNet.trap.damage, CARDS.uSnareNet.upgrade.trap.damage], [3, 5]);
 });
@@ -110,4 +112,25 @@ test('BUG-101: 인연 그날 밤 효과 — 진소하 ×0.88, 복이 금창약 �
   const { FINALE_EFFECT } = await import('../src/core/bonds.js');
   assert.equal(FINALE_EFFECT.sooha.bossHp, 0.88);
   assert.equal(FINALE_EFFECT.boki.items?.length ?? (FINALE_EFFECT.boki.item ? 1 : 0), 2);
+});
+
+test('리뷰: 복이 금창약이 하나만 들어가면 bokiGift 1, 대사도 하나', async () => {
+  const { createMeta } = await import('../src/core/meta.js');
+  const { beginNight } = await import('../src/core/run.js');
+  const { BOND_THRESHOLD } = await import('../src/core/bonds.js');
+  const { finaleLines } = await import('../src/story/script.js');
+  const meta = createMeta();
+  meta.bonds = { sooha: 0, yeonhwa: 0, boki: BOND_THRESHOLD.boki };
+  const run = createRun({ seed: 2 });
+  run.day = 100;
+  run.phase = 'nightfall';
+  run.bag = ['ginseng', 'ginseng'];
+  beginNight(run, meta);
+  assert.equal(run.bokiGift, 1);
+  assert.equal(run.bag.filter((x) => x === 'geumchang').length, 1);
+  const line = (n) => finaleLines(meta, { allies: ['boki'], giftKept: n }).find((l) => l.who === 'boki' && l.text.includes('금창약'))?.text;
+  assert.match(line(1), /하나밖에/);
+  assert.match(line(2), /두 개/);
+  assert.match(line(true), /두 개/);
+  assert.match(line(0), /꽉 찼/);
 });
