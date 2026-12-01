@@ -38,7 +38,12 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const GATE_OF = { orthodox: 'banditRaid', unorthodox: 'banditJoin', demonic: 'cultTrial' };
 const FRONT_OF = { orthodox: 'frontNorth', unorthodox: 'frontAlliance', demonic: 'frontCamp' };
-const LEARN_AT = { orthodox: ['huashan', 'alliance'], unorthodox: ['heukdo', 'bandit'], demonic: ['cult'] };
+// 편마다 배우러 가는 곳 (TEACH 에서 그 편 류파를 가르치는 곳 — 계열에 맞는 류파가 없으면 teachableSchools 가 걸러 냄)
+const LEARN_AT = {
+  orthodox: ['huashan', 'wudang', 'alliance', 'shaolin', 'beggars', 'tang', 'namgungHouse'],
+  unorthodox: ['heukdo', 'bandit', 'haomunInn', 'valley', 'wineshop'],
+  demonic: ['cult'],
+};
 const FOCUS = { sword: 'agility', fist: 'power', assassin: 'agility' };
 const GATE_DAY = { focus: { orthodox: 30, unorthodox: 30, demonic: 36 }, even: { orthodox: 34, unorthodox: 34, demonic: 38 }, early: { orthodox: 15, unorthodox: 15, demonic: 30 } };
 

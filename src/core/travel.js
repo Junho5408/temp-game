@@ -15,10 +15,10 @@ import { hasKnack, rollMaster } from './regress.js';
 // 길 위 사건: 길마다 한 번만 굴림 (심사: 하루마다 굴리면 먼 길에서 전투가 지나치게 잦음)
 export const ROAD_EVENT = {
   low: { ambush: 0.15, event: 0.15 },
-  mid: { ambush: 0.3, event: 0.2 },
-  high: { ambush: 0.45, event: 0.2 },
+  mid: { ambush: 0.25, event: 0.2 }, // 18-C: 0.3 → 0.25
+  high: { ambush: 0.35, event: 0.2 }, // 18-C: 0.45 → 0.35 (봇 죽음의 대부분이 위험 높은 길)
 };
-export const ELITE_CHANCE = { low: 0, mid: 0.1, high: 0.3 };
+export const ELITE_CHANCE = { low: 0, mid: 0.08, high: 0.2 }; // 18-C: 높음 0.3 → 0.2 (2막 길의 당철·쌍도귀가 죽음의 대부분)
 
 // 날짜에 따라 길에 나오는 적 (옛 구역 1·2·3 의 무리를 시기별로)
 export const ERA_FOES = [
@@ -26,13 +26,16 @@ export const ERA_FOES = [
   { normal: ['bandit', 'snakeWoman', 'blackWind', 'fallenMonk'], elite: ['twinBlade', 'poisonKing'] },
   { normal: ['bloodCultist', 'demonSword', 'renegade', 'allianceScout', 'jiangshi'], elite: ['bloodWolf', 'heavenDemon', 'patrolCaptain'] },
 ];
+// 18-C: 막(幕)과 같게 — 1막 1~41 · 2막 42~71 · 3막 72~ (33일마다 바뀌던 것: 34일부터 2막 적이 나와 봇 죽음이 몰렸음)
+const ERA_START = [1, 42, 72];
 export function eraOf(day) {
-  return day <= 33 ? 0 : day <= 66 ? 1 : 2;
+  return day <= 41 ? 0 : day <= 71 ? 1 : 2;
 }
-// 적 세기: 옛 층·구역 곡선을 날짜에 맞춤 (33일 = 한 구역 13층)
+// 적 세기: 옛 층·구역 곡선을 막 안의 날짜에 맞춤 (막 하나 = 한 구역 13층)
 export function scaleForDay(day, tier) {
   const era = eraOf(day);
-  const row = Math.min(12, Math.floor((((day - 1) % 33) / 33) * 13));
+  const len = era === 0 ? 41 : 30;
+  const row = Math.min(12, Math.floor(((day - ERA_START[era]) / len) * 13));
   return scaleForRow(row, tier, era);
 }
 

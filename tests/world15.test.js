@@ -186,7 +186,7 @@ test('저장 v2: 불러오면 같은 판, 망가진 값은 바로잡거나 버�
 
 test('적 세기는 날짜로, 막(幕)은 41·71일에 바뀜', () => {
   assert.deepEqual(scaleForDay(1, 'normal'), { hp: 1, strength: 0 });
-  assert.ok(scaleForDay(90, 'normal').hp > scaleForDay(40, 'normal').hp);
+  assert.ok(scaleForDay(70, 'normal').hp > scaleForDay(45, 'normal').hp, '막 안에서는 날이 갈수록 셈');
   assert.deepEqual(scaleForDay(50, 'boss'), { hp: 1, strength: 0 });
   assert.deepEqual([actOf(41), actOf(42), actOf(71), actOf(72)], [0, 1, 1, 2]);
 });

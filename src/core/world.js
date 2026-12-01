@@ -54,7 +54,7 @@ export const PLACES = {
     desc: '서쪽 끝 붉은 바위산. 서열전에서 이긴 자만 안쪽으로 들어간다.',
     // 서열전을 넘은 뒤 안쪽: 비전 수련 (피로 80 이상에서 하면 입마)
     facilities: ['train', 'rest'], restCost: 0, needGate: 'cultTrial',
-    train: [{ id: 'bloodPool', name: '혈지 운공', main: 'qi', sub: 'power', grade: 'secret', curseRisk: 80 }],
+    train: [{ id: 'bloodPool', name: '혈지 운공', main: 'qi', sub: 'power', grade: 'mid', curseRisk: 80 }], // 18-C: 비전 → 중급 (마교 편은 맹세 뒤 총단에서 길을 나서지 않고 수련해 능력치 합 195 vs 다른 편 140)
   },
   alliance: {
     bg: 'hall', name: '무림맹 지부', short: '맹 지부', lean: 'orthodox', x: 76, y: 52,

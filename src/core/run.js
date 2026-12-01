@@ -35,6 +35,8 @@ const REWARD_WEIGHTS = {
   elite: [['common', 35], ['uncommon', 45], ['rare', 20]],
   boss: [['uncommon', 30], ['rare', 70]],
 };
+// 18-C: 그날 밤의 적은 백 일 수련한 몸을 상대함 — 귀면·백리현 체력·기세 (봇: 밤에 닿은 판의 95% 이상이 이겼음)
+export const NIGHT_SCALE = { hp: 2.1, strength: 6 };
 export const TRUE_BOSS_HEAL = 0.75; // 귀면을 쓰러뜨린 뒤 백리현 전에 잃은 체력의 이만큼 회복
 const GOLD_REWARD = { normal: [12, 20], elite: [28, 36], boss: [55, 70] };
 export const ZONE_COUNT = 3; // 구역 셋을 지나면 그날 밤의 최종 결전
@@ -540,7 +542,7 @@ export function finishBattle(run, battle) {
     if (run.trueEnding && beaten !== TRUE_BOSS) {
       run.hp = Math.min(run.maxHp, run.hp + Math.ceil((run.maxHp - run.hp) * TRUE_BOSS_HEAL));
       // bridge: 백리현 등장 장면을 아직 안 봄 (새로고침해도 다시 보여 줌 — BUG-030)
-      run.encounter = { enemyId: TRUE_BOSS, tier: 'boss', final: true, scale: { hp: 1, strength: 0 }, bridge: true };
+      run.encounter = { enemyId: TRUE_BOSS, tier: 'boss', final: true, scale: { ...NIGHT_SCALE }, bridge: true };
       run.phase = 'battle';
       return;
     }
@@ -622,7 +624,7 @@ function startNight(run, meta) {
   run.place = NIGHT_PLACE;
   run.day = DAY_LIMIT; // 길·수련이 100일을 넘겨도 그날 밤은 100일 (리뷰 15)
   run.zone = ZONE_COUNT;
-  run.encounter = { enemyId: routeOf(run).finalBoss, tier: 'boss', final: true, scale: { hp: 1, strength: 0 } };
+  run.encounter = { enemyId: routeOf(run).finalBoss, tier: 'boss', final: true, scale: { ...NIGHT_SCALE } };
   run.trueEnding = !!meta && hasTrueClues(meta.clues ?? []);
   // 인연 (12단계): 문턱을 넘은 인물이 그날 밤을 바꿈
   run.allies = meta ? finaleAllies(meta) : [];
