@@ -75,3 +75,39 @@ test('BUG-108: 깨진 회귀 기록은 읽을 수 없다고 판정', async () =>
   assert.equal(metaReadable(serializeMeta(createMeta())), true);
   for (const t of ['{{{', '[]', 'null', '{"version":99}', '']) assert.equal(metaReadable(t), false, t);
 });
+
+test('BUG-094: 관문에서 쫓겨나면 최대 체력의 35%', async () => {
+  const { expelFromGate } = await import('../src/core/gates.js');
+  const run = createRun({ seed: 5 });
+  run.maxHp = 100;
+  run.hp = 0;
+  run.place = 'bandit';
+  run.phase = 'battle';
+  run.encounter = { gate: 'banditJoin' };
+  run.seenEvents = Object.keys(EVENTS); // 뒤이은 이야기 없이
+  expelFromGate(run);
+  assert.equal(run.hp, 35);
+  assert.equal(run.fatigue, 100);
+});
+
+test('BUG-095·097: 흑호권 조정·함정 피해 +2 값', async () => {
+  const { CARDS } = await import('../src/core/cards.js');
+  assert.equal(CARDS.uAlleyBoss.power.riposte, 1);
+  assert.equal(CARDS.uAlleyBoss.upgrade.power.riposte, 2);
+  assert.equal(CARDS.uStreetKing.power.riposte, 1);
+  assert.deepEqual([CARDS.uTigerDance.damage, CARDS.uTigerDance.upgrade.damage], [3, 4]);
+  assert.deepEqual([CARDS.uTigerLeap.damage, CARDS.uTigerLeap.upgrade.damage], [2, 3]);
+  assert.deepEqual([CARDS.uTripWire.trap.damage, CARDS.uTripWire.upgrade.trap.damage], [7, 9]);
+  assert.deepEqual([CARDS.uSnareNet.trap.damage, CARDS.uSnareNet.upgrade.trap.damage], [3, 5]);
+});
+
+test('BUG-096: 녹림 총채주 가입 쪽 체력 = 토벌 쪽', async () => {
+  const { ENEMIES } = await import('../src/core/enemies.js');
+  assert.equal(ENEMIES.nokrimRival.maxHp, ENEMIES.nokrimKing.maxHp);
+});
+
+test('BUG-101: 인연 그날 밤 효과 — 진소하 ×0.88, 복이 금창약 둘', async () => {
+  const { FINALE_EFFECT } = await import('../src/core/bonds.js');
+  assert.equal(FINALE_EFFECT.sooha.bossHp, 0.88);
+  assert.equal(FINALE_EFFECT.boki.items?.length ?? (FINALE_EFFECT.boki.item ? 1 : 0), 2);
+});

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRun, chooseEventOption, serializeRun, parseRun, beginNight, startEncounter , NIGHT_SCALE } from '../src/core/run.js';
 import { EVENTS, EVENT_IDS } from '../src/core/events.js';
 import { createMeta, addBonds, parseMeta, serializeMeta } from '../src/core/meta.js';
-import { finaleAllies, BOND_THRESHOLD } from '../src/core/bonds.js';
+import { finaleAllies, BOND_THRESHOLD, FINALE_EFFECT } from '../src/core/bonds.js';
 import { createBattle, startPlayerTurn, playCard } from '../src/core/battle.js';
 import { ENEMIES } from '../src/core/enemies.js';
 
@@ -29,7 +29,7 @@ test('api.addBond: 한 사건에서 같은 인물은 한 번, pendingBonds 로 �
   }
 });
 
-test('그날 밤: 문턱을 넘은 인연만 효과 (진소하 귀면 체력 ×0.85, 복이 금창약, 연화 2단계 기세 -2)', () => {
+test('그날 밤: 문턱을 넘은 인연만 효과 (진소하 귀면 체력 ×0.88, 복이 금창약 둘, 연화 2단계 기세 -2)', () => {
   const meta = createMeta();
   meta.bonds = { sooha: BOND_THRESHOLD.sooha, yeonhwa: BOND_THRESHOLD.yeonhwa, boki: BOND_THRESHOLD.boki - 1 };
   assert.deepEqual(finaleAllies(meta), ['sooha', 'yeonhwa']);
@@ -39,11 +39,11 @@ test('그날 밤: 문턱을 넘은 인연만 효과 (진소하 귀면 체력 ×0
   assert.ok(beginNight(run, meta));
   assert.ok(run.encounter.final);
   assert.deepEqual(run.allies, ['sooha', 'yeonhwa']);
-  assert.equal(run.encounter.scale.hp, NIGHT_SCALE.hp * 0.85);
+  assert.equal(run.encounter.scale.hp, NIGHT_SCALE.hp * FINALE_EFFECT.sooha.bossHp);
   assert.equal(run.encounter.p2Strength, -2);
   assert.ok(!run.bag.includes('geumchang'));
   const b = startEncounter(run);
-  assert.equal(b.enemy.maxHp, Math.round(ENEMIES.gwimyeon.maxHp * NIGHT_SCALE.hp * 0.85));
+  assert.equal(b.enemy.maxHp, Math.round(ENEMIES.gwimyeon.maxHp * NIGHT_SCALE.hp * FINALE_EFFECT.sooha.bossHp));
   // 2단계 기세: 5 - 2 = 3
   for (const [delta, want] of [[0, 5], [-2, 3]]) {
     const s = createBattle({ enemyId: 'gwimyeon', seed: 1, luck: false, phase2Strength: delta });

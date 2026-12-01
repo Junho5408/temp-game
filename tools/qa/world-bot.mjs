@@ -116,6 +116,17 @@ function pickTrain(run) {
   return best;
 }
 
+// BUG-092: 여기서 쉴 수 없으면(맹세 전 산채·총단) 쉴 수 있는 곳으로 걸어가 쉼 — 오가기만 하며 백 일을 버리지 않게
+const REST_AT = ['city', 'inn', 'heukdo', 'huashan', 'alliance', 'wineshop'];
+const weak = (run) => run.hp < run.maxHp * 0.6;
+function toRest(run) {
+  for (const p of REST_AT) {
+    const st = nextStep(run, p);
+    if (st) return st;
+  }
+  return null;
+}
+
 function rested(run) {
   if (!canDo(run, 'rest')) return false;
   if (run.fatigue >= 50 || run.hp < run.maxHp * 0.55) {
@@ -132,6 +143,11 @@ function oneDay(run) {
     const fr = FRONT_OF[run.faction];
     if (!run.gatesDone.includes(fr)) {
       const g = GATES[fr];
+      if (weak(run) && !canDo(run, 'rest')) {
+        const st = toRest(run);
+        if (st) return travel(run, st);
+      }
+      if (weak(run) && rested(run)) return true;
       if (run.place !== g.place) {
         const step = nextStep(run, g.place);
         if (step) return travel(run, step);
@@ -150,6 +166,12 @@ function oneDay(run) {
   }
   if (run.place === 'city' && gateOpen(run, 'tourney').open && (run.gateProgress.tourney ?? 0) > 0 && run.hp > run.maxHp * 0.5) return startGate(run, 'tourney');
   // 맹세 관문
+  if (goalGate && !run.faction && run.day >= GATE_DAY[STYLE][OATH] && weak(run)) {
+    if (!canDo(run, 'rest')) {
+      const st = toRest(run);
+      if (st) return travel(run, st);
+    } else if (rested(run) || rest(run, { rough: run.gold < 30 })) return true;
+  }
   if (goalGate && !run.faction && run.day >= GATE_DAY[STYLE][OATH]) {
     const g = GATES[goalGate];
     if (gateOpen(run, goalGate).open || run.place !== g.place) {
@@ -191,7 +213,16 @@ for (let seed = 1; seed <= N; seed++) {
   const run = createRun({ mode: 'world', seed, cls: CLS });
   stats.runs += 1;
   let oathDay = null;
+  // BUG-092 경고 지표: 맹세 전에 10일 넘게 같은 두 장소만 네 번 넘게 오가며 능력치 합이 그대로인 판 (맹세 뒤 능력치가 다 찬 판은 셈하지 않음)
+  const trail = [];
+  let pingPong = false;
   for (let i = 0; i < 400 && run.phase !== 'defeat' && run.phase !== 'victory'; i++) {
+    if (run.phase === 'place') {
+      trail.push({ day: run.day, place: run.place, sum: STAT_KEYS.reduce((a, k) => a + run.stats[k], 0) });
+      const back = trail.filter((t) => t.day >= run.day - 10);
+      const hops = back.filter((t, k) => k && t.place !== back[k - 1].place).length; // 오간 횟수 (비무대회·관문 연전은 한곳이라 제외)
+      if (!pingPong && !run.faction && hops >= 4 && run.day - back[0].day >= 10 && new Set(back.map((t) => t.place)).size === 2 && back[0].sum === back.at(-1).sum) pingPong = true;
+    }
     if (run.phase === 'nightfall') {
       stats.nightReached += 1;
       stats.statSum.push(STAT_KEYS.reduce((a, k) => a + run.stats[k], 0));
@@ -216,6 +247,7 @@ for (let seed = 1; seed <= N; seed++) {
     if (run.faction && oathDay === null) oathDay = run.day;
     settle(run);
   }
+  if (pingPong) stats.pingPong = (stats.pingPong ?? 0) + 1;
   if (run.phase === 'victory') stats.nightWins += 1;
   if (run.phase === 'defeat') {
     stats.deaths += 1;
@@ -236,7 +268,7 @@ const result = {
   deathBeforeNight: pct(stats.deaths - (stats.nightReached - stats.nightWins), N), avgDeathDay: avg(stats.deathDays),
   oathRate: pct(stats.oath, N), avgOathDay: avg(stats.oathDays), tourneyWin: pct(stats.tourney, N), frontClue: pct(stats.trueClue, N),
   expelsPerRun: Math.round((stats.expels / N) * 100) / 100, learnedPerRun: Math.round((stats.learned / N) * 100) / 100,
-  stuck: stats.stuck ?? 0, killers: Object.fromEntries(Object.entries(stats.killers ?? {}).sort((x, y) => y[1] - x[1])), avgStatSumAtNight: avg(stats.statSum), battlesPerRun: Math.round((stats.battles / N) * 10) / 10,
+  stuck: stats.stuck ?? 0, pingPongRuns: pct(stats.pingPong ?? 0, N), killers: Object.fromEntries(Object.entries(stats.killers ?? {}).sort((x, y) => y[1] - x[1])), avgStatSumAtNight: avg(stats.statSum), battlesPerRun: Math.round((stats.battles / N) * 10) / 10,
 };
 fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(result, null, 2));
 console.log(`중원 봇 ${N}판 · ${CLS} · 맹세 ${OATH} · ${STYLE}${SMART ? ' · smart' : ''}`);
@@ -244,3 +276,4 @@ console.log(`  그날 밤 도달 ${result.nightReached}% · 밤 승리 ${result.
 console.log(`  맹세 ${result.oathRate}% (평균 ${result.avgOathDay}일) · 비무대회 우승 ${result.tourneyWin}% · 핵심 단서 ${result.frontClue}% · 쫓겨남 ${result.expelsPerRun}/판 · 배우기 ${result.learnedPerRun}/판`);
 console.log(`  죽인 적: ${Object.entries(result.killers).slice(0, 6).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 console.log(`  밤의 능력치 합 ${result.avgStatSumAtNight} (시작 50) · 판당 전투 ${result.battlesPerRun}`);
+if (result.pingPongRuns > 25) console.log(`  ⚠ 맹세 전 같은 두 곳을 10일 넘게 오가며 능력치가 그대로인 판 ${result.pingPongRuns}% — 봇이 막혔을 수 있음 (BUG-092)`);

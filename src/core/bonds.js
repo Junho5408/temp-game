@@ -6,8 +6,8 @@ export const BOND_NAMES = { sooha: '진소하', yeonhwa: '연화', boki: '복이
 
 // 그날 밤 효과 (startNight 가 encounter·행낭에 반영)
 export const FINALE_EFFECT = {
-  sooha: { bossHp: 0.85 }, // 함께 싸움 → 귀면 체력 ×0.85
-  boki: { item: 'geumchang' }, // 부엌에서 몰래 금창약
+  sooha: { bossHp: 0.88 }, // 함께 싸움 → 귀면 체력 ×0.88 (BUG-101: 0.85 → 0.88)
+  boki: { items: ['geumchang', 'geumchang'] }, // 부엌에서 몰래 금창약 둘 (BUG-101: 하나 → 둘, 인연 셋의 무게를 비슷하게)
   yeonhwa: { phase2Strength: -2 }, // 혈영대 일부를 막아 귀면이 덜 달아오름
 };
 

@@ -1268,7 +1268,7 @@ export function finaleLines(meta = {}, { allies = finaleAllies(meta), giftKept =
     after((l) => l.who === 'me' && l.text.startsWith('…그래. 이번엔'), [
       { who: 'narr', text: '국수를 내려놓던 복이가, 그릇 밑으로 무언가를 슬쩍 밀어 넣었다.' },
       giftKept
-        ? { who: 'boki', text: '(소곤) 부엌에서 몰래 챙긴 금창약이에요. 비밀이에요! 오늘따라 주인 어른 얼굴이 무서워서요. …손님 얼굴도요.' }
+        ? { who: 'boki', text: '(소곤) 부엌에서 몰래 챙긴 금창약 두 개예요. 비밀이에요! 오늘따라 주인 어른 얼굴이 무서워서요. …손님 얼굴도요.' }
         : { who: 'boki', text: '(소곤) 금창약인데… 어, 짐이 꽉 찼네요? 그럼 국수라도 많이 드세요!' },
     ]);
   }

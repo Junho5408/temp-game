@@ -66,6 +66,19 @@ export function applyBalance8E(CARDS) {
   set('uAlleyBoss', { power: { riposte: 3 } }, { power: { riposte: 4 } });
   // BUG-064 (qa-20261130-1400 재측정): 고혈참 혼자 시작 덱 넣기 1구역 +24.9%p — 피해 5→4, 연마 7→6 (천독흡혈 수준)
   set('dWitherCut', { damage: 4 }, { damage: 6 });
+
+  // QA qa-20261201-0041 (최종 QA, 사용자 "추천대로 진행해줘")
+  // BUG-095 사파 권사 흑호권 과보정(BUG-059·062): 지속 반격과 희귀 연타를 QA 실험(exp-heukho3)값으로 — 골목대장 반격 3→1(연마 4→2), 뒷골목 왕 반격 2→1, 흑호난무 5→3(6→4), 맹호출림 4→2(5→3)
+  set('uAlleyBoss', { power: { riposte: 1 } }, { power: { riposte: 2 } });
+  set('uStreetKing', { power: { ...CARDS.uStreetKing.power, riposte: 1 } });
+  set('uTigerDance', { damage: 3 }, { damage: 4 });
+  set('uTigerLeap', { damage: 2 }, { damage: 3 });
+  // BUG-097 사파 살수 함정: 덫 피해 +2 (연마도 +2). 피해가 없던 그물 치기는 QA 실험(exp-trap)대로 3 (연마 5)
+  school('hamjeong', (c) => {
+    if (!c.trap) return;
+    c.trap = { ...c.trap, damage: (c.trap.damage ?? 1) + 2 };
+  });
+  CARDS.uSnareNet.upgrade.trap.damage = 5;
 }
 
 // QA qa-20261130-0100 · BUG-075·076 (사용자 승인 "추천안대로")

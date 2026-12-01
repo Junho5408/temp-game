@@ -71,7 +71,7 @@ test('비무대회: 14~22일만, 예선→본선(입상: 지부)→결승(초청
   l.day = 15;
   playStep(l, 'tourney', { lose: true });
   assert.equal(l.phase, 'place');
-  assert.equal(l.hp, 1);
+  assert.ok(l.hp > 1 && l.hp <= Math.round(l.maxHp * 0.35), `BUG-094: 쫓겨나면 최대 체력의 35% (뒤이은 장소 이야기로 조금 깎일 수 있음) ${l.hp}`);
   assert.equal(l.fatigue, 100);
   assert.equal(l.day, 15 + 1 + 3);
 });

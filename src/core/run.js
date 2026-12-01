@@ -638,7 +638,7 @@ function startNight(run, meta) {
     const fx = FINALE_EFFECT[id];
     if (fx.bossHp) run.encounter.scale.hp *= fx.bossHp;
     if (fx.phase2Strength) run.encounter.p2Strength = (run.encounter.p2Strength ?? 0) + fx.phase2Strength;
-    if (fx.item) run.bokiGift = addItem(run, fx.item); // 행낭이 가득하면 false — 대사가 달라짐
+    if (fx.items) run.bokiGift = fx.items.map((it) => addItem(run, it)).some(Boolean); // 하나도 못 넣으면(행낭 가득) false — 대사가 달라짐
   }
   run.phase = 'battle';
 }

@@ -96,8 +96,9 @@ export const GATES = {
 };
 export const GATE_IDS = Object.keys(GATES);
 export const GATE_STEP_DAYS = 1;
-// 관문에서 지면: 체력 1·피로 100·3일 (쫓겨나기)
-export const EXPEL = { hp: 1, fatigue: 100, days: 3 };
+// 관문에서 지면: 최대 체력의 35%·피로 100·3일 (쫓겨나기)
+// BUG-094: 체력 1 이면 맹세 전 산채·총단(쉴 수 없음)에서 위험 높은 길을 그 몸으로 걸어야 해 길 위 죽음으로 이어졌음 — 사흘 몸을 추스른 만큼
+export const EXPEL = { hpRatio: 0.35, fatigue: 100, days: 3 };
 
 // 맹세 특전 (옛 세력 고유 규칙 passive 를 옮김)
 export const OATH_GOLD = { unorthodox: 40 };
@@ -244,7 +245,7 @@ export function advanceGate(run, id, step = null) {
 
 // 관문에서 짐: 쫓겨남 (죽지 않음)
 export function expelFromGate(run) {
-  run.hp = EXPEL.hp;
+  run.hp = Math.max(1, Math.round(run.maxHp * EXPEL.hpRatio));
   run.fatigue = EXPEL.fatigue;
   run.day += EXPEL.days;
   (run.gateNotes ??= []).push('쫓겨났다 — 몸을 추스르는 데 사흘이 걸렸다');

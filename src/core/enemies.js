@@ -491,7 +491,7 @@ ENEMIES.nokrimRival = {
   ...ENEMIES.nokrimKing,
   title: '녹림 총채주 · 자리를 지키는 산군',
   clue: null,
-  maxHp: Math.round(ENEMIES.nokrimKing.maxHp * 1.2), // 사파 판은 1구역을 돌파한 뒤 열리는 길
+  maxHp: ENEMIES.nokrimKing.maxHp, // BUG-096: 토벌 쪽과 같게 (옛 1.2배는 1구역을 돌파한 뒤 열리던 옛 지도 판 근거)
 };
 
 // 3구역: 무림맹 지부 습격 — 이번엔 정파 고수들이 적
